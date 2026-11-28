@@ -1,0 +1,197 @@
+/// <reference types="jest" />
+import { execFile, execFileSync, spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+import { CompiladorLLVM } from '../fontes/compilador-llvm';
+
+// Valores `qualquer` com etiqueta de tipo em tempo de execução.
+
+describe('Compilador - qualquer etiquetado (IR)', () => {
+    it('aritmética com parâmetros sem tipo usa delegua_qualquer_operar', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['funcao media(a, b) { retorna (a + b) / 2 }', 'escreva(media(1, 2))']);
+
+        expect(resultado).toContain('call ptr @delegua_qualquer_operar(i32 1,');
+        expect(resultado).toContain('call ptr @delegua_qualquer_operar(i32 4,');
+        expect(resultado).not.toMatch(/fdiv ptr|fadd ptr|sitofp ptr/);
+    });
+
+    it('comparação com qualquer usa delegua_qualquer_comparar', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['funcao maior(a, b) { retorna a > b }', 'escreva(maior(3, 2))']);
+
+        expect(resultado).toContain('call i32 @delegua_qualquer_comparar(i32 5,');
+    });
+
+    it('argumento escalar para parâmetro sem tipo vai numa caixa etiquetada', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['funcao f(x) { retorna x }', 'escreva(f(2.5))', 'escreva(f(verdadeiro))']);
+
+        expect(resultado).toContain('call ptr @delegua_qualquer_de_numero(double 2.5');
+        expect(resultado).toContain('call ptr @delegua_qualquer_de_logico(i32');
+    });
+
+    it('literal de texto aponta para o descritor de texto', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['escreva("olá")']);
+
+        expect(resultado).toContain('@delegua_descritor_texto = external constant');
+        expect(resultado).toMatch(/i32 -1, i32 -1530864102, ptr @delegua_descritor_texto/);
+    });
+
+    it('vetor literal com elemento qualquer guarda valores etiquetados', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['funcao par(x) { retorna [x, 2] }', 'escreva(par("a"))']);
+
+        expect(resultado).toContain('call ptr @delegua_vetor_criar(i32 2, i32 8, i32 1)');
+        expect(resultado).toContain('call ptr @delegua_qualquer_de_numero(double 2');
+    });
+});
+
+// Precisa do clang para ligar o executável.
+const temClang = spawnSync('clang', ['--version'], { stdio: 'ignore' }).status === 0;
+const descrever = temClang ? describe : describe.skip;
+
+descrever('Compilador - qualquer etiquetado (execução)', () => {
+    let diretorio = '';
+    // Cada caso compila com o ilc e liga com o clang.
+    jest.setTimeout(120000);
+
+    beforeAll(() => {
+        diretorio = fs.mkdtempSync(path.join(os.tmpdir(), 'delegua-qualquer-'));
+    });
+
+    afterAll(() => {
+        // No Windows o executável recém-encerrado pode continuar travado por instantes.
+        fs.rmSync(diretorio, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    });
+
+    async function compilarEExecutar(nome: string, linhas: string[]): Promise<string[]> {
+        const fonte = path.join(diretorio, `${nome}.delegua`);
+        fs.writeFileSync(fonte, linhas.join('\n'));
+        const raiz = path.resolve(__dirname, '..');
+        const executavel = path.join(diretorio, process.platform === 'win32' ? `${nome}.exe` : nome);
+        execFileSync(
+            process.execPath,
+            [require.resolve('ts-node/dist/bin'), path.join(raiz, 'fontes', 'ilc.ts'), fonte, '-o', executavel],
+            { cwd: raiz, stdio: 'pipe' }
+        );
+        const saida = await new Promise<string>((resolver, rejeitar) =>
+            execFile(executavel, [], { encoding: 'utf-8' }, (erro, stdout) => (erro ? rejeitar(erro) : resolver(stdout)))
+        );
+        return saida.split(/\r?\n/).filter((linha) => linha !== '');
+    }
+
+    it('aritmética, comparação e texto com valores sem tipo', async () => {
+        const linhas = await compilarEExecutar('aritmetica', [
+            'funcao divide(a, b) { retorna a / b }',
+            'funcao subtrai(a, b) { retorna a - b }',
+            'funcao junta(a, b) { retorna a + b }',
+            'funcao maior(a, b) { retorna a > b }',
+            'funcao descreve(x) { retorna "x=" + texto(x) }',
+            'escreva(divide(100, 20))',
+            'escreva(divide(7, 2))',
+            'escreva(subtrai(5, 3.5))',
+            'escreva(junta("a", 1))',
+            'escreva(junta(2, 3))',
+            'escreva(texto(maior(3, 2)))',
+            'escreva(texto(maior("a", "b")))',
+            'escreva(descreve(1.5))',
+            'escreva(divide(0, 0) == divide(0, 0))',
+        ]);
+
+        expect(linhas).toEqual(['5', '3.5', '1.5', 'a1', '5', 'verdadeiro', 'falso', 'x=1.5', '0']);
+    });
+
+    it('vetores com valores sem tipo', async () => {
+        const linhas = await compilarEExecutar('vetores', [
+            'funcao par(x) { retorna [x, 2] }',
+            'funcao metades(n) {',
+            '    var v = []',
+            '    var i = 0',
+            '    enquanto i < n {',
+            '        v.adicionar(i * 0.5)',
+            '        i = i + 1',
+            '    }',
+            '    retorna v',
+            '}',
+            'escreva(par("a"))',
+            'escreva(metades(3))',
+        ]);
+
+        expect(linhas).toEqual(['[a, 2]', '[0, 0.5, 1]']);
+    });
+
+    it('métodos e índices em valores sem tipo (texto, vetor e dicionário)', async () => {
+        const linhas = await compilarEExecutar('metodos', [
+            'funcao descrever(x) {',
+            '    retorna texto(x.tamanho()) + " " + texto(x.contem("b"))',
+            '}',
+            'funcao primeiro(x) { retorna x[0] }',
+            'funcao avancar(cursor) {',
+            '    var i = cursor["posicao"]',
+            '    i = cursor["texto"].tamanho()',
+            '    cursor["posicao"] = i',
+            '    retorna cursor["texto"].subtexto(0, i).maiusculo()',
+            '}',
+            'funcao trocar(v) {',
+            '    v[0] = "x"',
+            '    v[2] = 3',
+            '    retorna v',
+            '}',
+            'funcao vazio(linha) {',
+            '    var i = 0',
+            '    enquanto i < linha.tamanho() {',
+            '        se texto(linha[i]).aparar().tamanho() > 0 { retorna falso }',
+            '        i = i + 1',
+            '    }',
+            '    retorna verdadeiro',
+            '}',
+            'escreva(descrever("abc"))',
+            'escreva(descrever(["a", "b"]))',
+            'escreva(descrever({"b": 1}))',
+            'escreva(primeiro("xyz"))',
+            'escreva(primeiro([7, 8]))',
+            'var cursor = {"texto": "abc", "posicao": 0}',
+            'escreva(avancar(cursor))',
+            'escreva(cursor)',
+            'escreva(trocar(["a", "b"]))',
+            'escreva(texto(vazio(["", " "])) + " " + texto(vazio(["a"])))',
+            'escreva("a,b".dividir(",").tamanho())',
+        ]);
+
+        expect(linhas).toEqual([
+            '3 verdadeiro',
+            '2 verdadeiro',
+            '1 verdadeiro',
+            'x',
+            '7',
+            'ABC',
+            '{texto: abc, posicao: 3}',
+            '[x, b, 3]',
+            'verdadeiro falso',
+            '2',
+        ]);
+    });
+
+    it('negação, `e`/`ou` e condições com valores sem tipo', async () => {
+        const linhas = await compilarEExecutar('logica', [
+            'funcao nega(x) { retorna nao x }',
+            'funcao ambos(x, y) { retorna x e y }',
+            'funcao algum(x, y) { retorna x ou y }',
+            'funcao oposto(x) { retorna -x }',
+            'funcao classificar(x) {',
+            '    se x { retorna "verdadeiro" }',
+            '    retorna "falso"',
+            '}',
+            'escreva(texto(nega(0)) + " " + texto(nega("a")))',
+            'escreva(texto(ambos(1, "")) + " " + texto(algum(nulo, 2)))',
+            'escreva(oposto(3), oposto(1.5))',
+            'escreva(classificar(""), classificar([1]), classificar(nulo))',
+        ]);
+
+        expect(linhas).toEqual(['verdadeiro falso', 'falso verdadeiro', '-3 -1.5', 'falso verdadeiro falso']);
+    });
+});

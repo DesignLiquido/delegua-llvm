@@ -56,14 +56,15 @@ static void dicionario_visitar_filhos(void* payload, void (*visitante)(void*, vo
     }
 }
 
-static const ArcDescritor DESCRITOR_DICIONARIO = {"Dicionario", dicionario_destruir, dicionario_visitar_filhos};
+// Exportado para identificar `qualquer` em tempo de execução (qualquer.c).
+const ArcDescritor delegua_descritor_dicionario = {"Dicionario", dicionario_destruir, dicionario_visitar_filhos};
 
 // ───────────────────────────────────────────────────────────
 // Implementações
 // ───────────────────────────────────────────────────────────
 
 Dicionario* delegua_dicionario_criar(void) {
-    Dicionario* d = (Dicionario*)delegua_arc_alocar(sizeof(Dicionario), &DESCRITOR_DICIONARIO);
+    Dicionario* d = (Dicionario*)delegua_arc_alocar(sizeof(Dicionario), &delegua_descritor_dicionario);
     d->capacidade = DICIONARIO_CAPACIDADE_INICIAL;
     d->tamanho = 0;
     d->primeiro = NULL;

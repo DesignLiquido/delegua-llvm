@@ -81,7 +81,8 @@ static void vetor_visitar_filhos(void* payload, void (*visitante)(void*, void*),
     }
 }
 
-static const ArcDescritor DESCRITOR_VETOR = {"Vetor", vetor_destruir, vetor_visitar_filhos};
+// Exportado para identificar `qualquer` em tempo de execução (qualquer.c).
+const ArcDescritor delegua_descritor_vetor = {"Vetor", vetor_destruir, vetor_visitar_filhos};
 
 // Elementos gerenciados só fazem sentido com tamanho de ponteiro.
 static int ehGerenciado(const Vetor* v) {
@@ -91,7 +92,7 @@ static int ehGerenciado(const Vetor* v) {
 Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado) {
     if (tamanho_inicial < 0) tamanho_inicial = 0;
     if (tam_elem <= 0) tam_elem = (int)sizeof(void*);
-    Vetor* v = (Vetor*)delegua_arc_alocar(sizeof(Vetor), &DESCRITOR_VETOR);
+    Vetor* v = (Vetor*)delegua_arc_alocar(sizeof(Vetor), &delegua_descritor_vetor);
     v->tam_elem = tam_elem;
     v->gerenciado = gerenciado && tam_elem == (int)sizeof(void*);
     v->tamanho = tamanho_inicial;

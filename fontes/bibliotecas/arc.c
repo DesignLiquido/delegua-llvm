@@ -53,6 +53,18 @@ static ArcCabecalho* cabecalho_valido(const void* p) {
     return (c->magia >> 8) == MAGIA_BASE ? c : NULL;
 }
 
+const ArcDescritor delegua_descritor_texto = {"texto", NULL, NULL};
+const ArcDescritor delegua_descritor_numero = {"número", NULL, NULL};
+const ArcDescritor delegua_descritor_inteiro = {"inteiro", NULL, NULL};
+const ArcDescritor delegua_descritor_longo = {"longo", NULL, NULL};
+const ArcDescritor delegua_descritor_logico = {"lógico", NULL, NULL};
+
+const ArcDescritor* delegua_arc_descritor(const void* p, int* gerenciado) {
+    ArcCabecalho* c = cabecalho_valido(p);
+    if (gerenciado) *gerenciado = c != NULL;
+    return c ? c->tipo : NULL;
+}
+
 static unsigned cor(const ArcCabecalho* c) { return c->magia & COR_MASCARA; }
 static void pintar(ArcCabecalho* c, unsigned nova) { c->magia = (c->magia & ~COR_MASCARA) | nova; }
 static int tem(const ArcCabecalho* c, unsigned marca) { return (c->magia & marca) != 0; }
@@ -489,7 +501,7 @@ int32_t delegua_arc_contagem(const void* p) {
 }
 
 char* delegua_arc_texto_criar(size_t tamanho) {
-    return (char*)delegua_arc_alocar(tamanho + 1, NULL);
+    return (char*)delegua_arc_alocar(tamanho + 1, &delegua_descritor_texto);
 }
 
 char* delegua_arc_texto_copiar_trecho(const char* s, size_t tamanho) {

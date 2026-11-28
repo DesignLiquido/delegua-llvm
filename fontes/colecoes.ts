@@ -4,6 +4,7 @@ import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { tipoEhDicionario, tipoEhVetor, tipoElementoVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
+import { tipoMetodoQualquer } from './qualquer';
 import type { CompiladorLLVM } from './compilador-llvm';
 
 /**
@@ -99,6 +100,16 @@ export function embalarValorParaDicionario(this: CompiladorLLVM, resolvido: any)
 // Aloca uma caixa ARC (delegua_arc_caixa) do tamanho do tipo dado e armazena o valor nela.
 export function embalarValorEmHeap(this: CompiladorLLVM, valor: llvm.Value, tipo: llvm.Type): llvm.Value {
     const construtorTipo = tipo?.constructor;
+    // Escalares vão para caixas etiquetadas (qualquer.ts), identificáveis em tempo de execução.
+    const tipoValor = valor?.getType?.();
+    if (
+        tipoValor === tipo ||
+        (tipoValor?.constructor === construtorTipo && construtorTipo !== llvm.StructType && construtorTipo !== llvm.PointerType)
+    ) {
+        if (construtorTipo === llvm.IntegerType || (construtorTipo === llvm.Type && tipo.isDoubleTy())) {
+            return this.embalarComoQualquer(valor);
+        }
+    }
     // Estruturas (ex.: %Vetor devolvido por valor por uma função) ocupam mais de 8 bytes.
     const tamanhoBytes = tipo?.isStructTy?.()
         ? this.layoutDados.getTypeAllocSize(tipo)
@@ -155,6 +166,15 @@ export async function chamarMetodoVetor(
     argumentos: ConstrutoInterface[],
     linha?: number
 ): Promise<llvm.Value> {
+    // Vetor de `qualquer`: métodos que comparam ou convertem elementos vão para o despacho em
+    // tempo de execução (qualquer.ts); tamanho e adicionar seguem o caminho tipado abaixo.
+    if (
+        tipoElem === 'qualquer' &&
+        tipoMetodoQualquer(nomeMetodo) &&
+        !['tamanho', 'adicionar', 'empilhar'].includes(nomeMetodo)
+    ) {
+        return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+    }
     const tamElem = this.constTamElem(tipoElem);
     const ehNumero = ConstantInt.get(
         this.contexto,
@@ -168,7 +188,13 @@ export async function chamarMetodoVetor(
             const tipoLlvmElem = this.obterTipoLlvm(tipoElem);
             const alocElem = this.criarAllocaNoBlocoEntrada(tipoLlvmElem, 'novo_elem');
             let valorElem: llvm.Value;
-            if (tipoElem === 'inteiro') {
+            if (tipoElem === 'qualquer') {
+                // Vetor de `qualquer`: o elemento é um valor etiquetado (qualquer.ts).
+                valorElem = this.operandoComoQualquer(
+                    await argumentos[0].aceitar(this),
+                    this.resolverTipoConstruto(argumentos[0])
+                );
+            } else if (tipoElem === 'inteiro') {
                 valorElem = await this.carregarArgumentoInteiro(argumentos[0]);
             } else if (tipoElem === 'número' || tipoElem === 'numero') {
                 valorElem = await this.carregarArgumentoNumero(argumentos[0]);
@@ -270,9 +296,8 @@ export async function chamarMetodoVetor(
                     'vetor_inclui'
                 );
             }
-            const erroInclui = new ErroCompilador(`Método 'inclui' só suportado para vetor<texto>.`);
-            erroInclui.linha = linha;
-            throw erroInclui;
+            // Outros elementos: comparação pela etiqueta em tempo de execução (qualquer.ts).
+            return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
         }
 
         default: {

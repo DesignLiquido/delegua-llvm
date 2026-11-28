@@ -184,11 +184,11 @@ describe('Compilador - longo em campos e conversões', () => {
 });
 
 describe('Compilador - escreva de valor de dicionário', () => {
-    it('sem tipo declarado é erro de compilação, com orientação', async () => {
+    it('sem tipo declarado, escreve pela etiqueta do valor em tempo de execução', async () => {
         const compilador = new CompiladorLLVM();
-        await expect(
-            compilador.compilar(['var d = {"tipo": "classe"}', 'escreva(d["tipo"])'])
-        ).rejects.toThrow(/valor de dicionário sem tipo conhecido/);
+        const resultado = await compilador.compilar(['var d = {"tipo": "classe"}', 'escreva(d["tipo"])']);
+
+        expect(resultado).toContain('call ptr @delegua_qualquer_para_texto');
     });
 
     it('com tipo declarado na variável, escreve normalmente', async () => {

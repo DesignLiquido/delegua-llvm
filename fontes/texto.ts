@@ -33,7 +33,8 @@ export function literalTextoArc(this: CompiladorLLVM, valor: string): llvm.Value
     const inicial = llvm.ConstantStruct.get(tipo, [
         ConstantInt.get(this.contexto, new APInt(32, -1, true)),
         ConstantInt.get(this.contexto, new APInt(32, ARC_MAGIA)),
-        llvm.ConstantPointerNull.get(ptr),
+        // Descritor de texto: identifica o literal quando guardado como `qualquer`.
+        this.obterDescritorQualquer('delegua_descritor_texto') as unknown as llvm.Constant,
         bytes,
     ]);
     const global = new llvm.GlobalVariable(
@@ -212,6 +213,10 @@ export async function chamarFuncaoTexto(this: CompiladorLLVM, argumentos: Constr
 
     if (resolvido instanceof VariavelEscopo && this.herdaDeExcecao(resolvido.tipo)) {
         return this.mensagemDeExcecao(this.carregarPtrClasseSePreciso(resolvido), resolvido.tipo);
+    }
+    if (this.ehOperandoQualquer(argumento, resolvido)) {
+        // `qualquer`: a conversão depende da etiqueta em tempo de execução (qualquer.ts).
+        return this.converterQualquerPara(this.operandoComoQualquer(resolvido as llvm.Value | VariavelEscopo, 'qualquer'), 'texto');
     }
     if (resolvido instanceof VariavelEscopo) {
         tipo = resolvido.tipo ?? argumento.tipo ?? 'número';

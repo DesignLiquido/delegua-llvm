@@ -14,6 +14,7 @@ import { tipoEhDicionario, tipoEhInteiroDelegua, tipoEhPonteiro, tipoEhVetor, ti
 import { ErroCompilador } from './erros/erro-compilador';
 import { idsDescendentes } from './excecoes';
 import { VariavelEscopo } from './variavel-escopo';
+import { tipoMetodoQualquer } from './qualquer';
 import { CompiladorLLVM } from './compilador-llvm';
 
 /**
@@ -335,7 +336,20 @@ export async function chamarMetodoInstancia(
         return await this.chamarMetodoVetor(nomeMetodo, vetorPtr, tipoElem, argumentos, acesso.linha);
     }
 
-    // Fallback: parâmetro tipado como qualquer, mas o método é de vetor (ex.: qualquer.tamanho())
+    // Alvo `qualquer` com método embutido de texto/vetor/dicionário (e que nenhuma classe
+    // define): despacho pela etiqueta em tempo de execução (qualquer.ts).
+    const ehSentinelaModulo = objetoResolvido instanceof VariavelEscopo && !objetoResolvido.variavelLlvm;
+    if (
+        (!nomeClasse || nomeClasse === 'qualquer') &&
+        !ehSentinelaModulo &&
+        tipoMetodoQualquer(nomeMetodo) &&
+        ![...this.metodosClasse.values()].some((metodos) => metodos.has(nomeMetodo))
+    ) {
+        return this.chamarMetodoQualquer(nomeMetodo, objetoResolvido as llvm.Value | VariavelEscopo, argumentos);
+    }
+
+    // Fallback: parâmetro tipado como qualquer, mas o método é de vetor sem despacho em tempo de
+    // execução (ordenar, fatiar, filtrarPor, mapear): presume um vetor.
     if ((!nomeClasse || nomeClasse === 'qualquer') && CompiladorLLVM.METODOS_VETOR_BUILTIN.has(nomeMetodo)) {
         return await this.chamarMetodoVetor(nomeMetodo, objetoPtr, 'qualquer', argumentos, acesso.linha);
     }
@@ -571,7 +585,11 @@ export async function chamarMetodoInstancia(
                     // que faz um load antes de reembalar) — por isso a caixa do heap ainda
                     // precisa ser colocada numa alloca temporária antes de passar.
                     const tipoLlvmArg = this.obterTipoLlvm(argResolvido.tipo);
-                    const valorCarregado = this.montador.CreateLoad(tipoLlvmArg, valVE, 'load_arg_escalar_ve');
+                    // Parâmetro escalar cru da função atual (ex.: `valor: lógico` repassado) já é o
+                    // valor, não um ponteiro para ele: só carrega de alloca/GEP.
+                    const valorCarregado = tipoEhPonteiro(valVE.getType())
+                        ? this.montador.CreateLoad(tipoLlvmArg, valVE, 'load_arg_escalar_ve')
+                        : valVE;
                     const caixaArg = this.embalarValorEmHeap(valorCarregado, tipoLlvmArg);
                     const tmpAllocaCaixa = this.criarAllocaNoBlocoEntrada(
                         this.montador.getPtrTy(),
