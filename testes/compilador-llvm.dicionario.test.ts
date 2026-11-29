@@ -72,18 +72,19 @@ describe('Compilador - Dicionário', () => {
         expect(resultado).not.toContain('call ptr @delegua_dicionario_obter');
     });
 
-    it('Campo bruto `qualquer` (nunca inferido como dicionário) continua barrando acesso por propriedade', async () => {
+    it('Campo bruto `qualquer`: acesso por propriedade resolvido pela etiqueta em tempo de execução', async () => {
         const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'classe Caixa {',
+            '    conteudo: qualquer',
+            '}',
+            'var c: Caixa = Caixa()',
+            'escreva(c.conteudo.rotulo)',
+        ]);
 
-        await expect(
-            compilador.compilar([
-                'classe Caixa {',
-                '    conteudo: qualquer',
-                '}',
-                'var c: Caixa = Caixa()',
-                'escreva(c.conteudo.rotulo)',
-            ])
-        ).rejects.toThrow(/não pode ser acessada em valor de tipo 'qualquer'/);
+        // Nenhuma classe tem `rotulo`: só um dicionário pode responder (senão, exceção).
+        expect(resultado).toContain('call ptr @__qualquer_obter_rotulo');
+        expect(resultado).toContain('call ptr @delegua_qualquer_propriedade_obter');
     });
 
     it('Valor lido de dicionário desembala com load ao ser atribuído a variável escalar concreta', async () => {

@@ -291,3 +291,29 @@ void delegua_qualquer_indice_definir(void* alvo, const void* indice, void* valor
     }
     falhar_metodo("[]=", tipo);
 }
+
+static void falhar_propriedade(const char* nome, int32_t tipo) {
+    char mensagem[256];
+    snprintf(mensagem, sizeof mensagem, "Propriedade '%s' não existe em valores do tipo %s.", nome, nome_do_tipo(tipo));
+    falhar(mensagem);
+}
+
+void* delegua_qualquer_propriedade_obter(void* alvo, const char* nome) {
+    int32_t tipo = delegua_qualquer_tipo(alvo);
+    if (tipo == DELEGUA_TIPO_DICIONARIO) {
+        void* valor = delegua_dicionario_obter((Dicionario*)alvo, nome);
+        delegua_arc_reter(valor);
+        return valor;
+    }
+    falhar_propriedade(nome, tipo);
+    return NULL;
+}
+
+void delegua_qualquer_propriedade_definir(void* alvo, const char* nome, void* valor) {
+    int32_t tipo = delegua_qualquer_tipo(alvo);
+    if (tipo == DELEGUA_TIPO_DICIONARIO) {
+        delegua_dicionario_definir((Dicionario*)alvo, nome, valor);
+        return;
+    }
+    falhar_propriedade(nome, tipo);
+}

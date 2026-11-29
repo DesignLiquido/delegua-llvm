@@ -481,29 +481,14 @@ export async function chamarMetodoInstancia(
             nomeSuperAtual = this.superClasses.get(nomeSuperAtual);
         }
     }
-    if (!funcaoLlvm && (!nomeClasse || nomeClasse === 'qualquer')) {
-        // Fallback para objetos tipados como 'qualquer': busca o método em classes registradas.
-        for (const [nomeClasseRegistrada] of this.metodosClasse) {
-            const candidata = this.modulo.getFunction(`${nomeClasseRegistrada}_${nomeMetodo}`);
-            if (candidata) {
-                funcaoLlvm = candidata;
-                break;
-            }
-        }
-        if (funcaoLlvm) {
-            // Para variáveis 'qualquer', variavelLlvm é alloca (ptr-to-ptr): carrega o ptr real.
-            // Só um slot (variável, campo, parâmetro `qualquer`) precisa de load; o valor de um
-            // acesso encadeado (`isto.campo.metodo()`) já é o objeto.
-            const objPtr = this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer');
-            const argsQualquer: llvm.Value[] = [objPtr];
-            for (const argumento of argumentos) {
-                const argResolvido = await argumento.aceitar(this);
-                argsQualquer.push(
-                    argResolvido instanceof VariavelEscopo ? argResolvido.variavelLlvm : (argResolvido as llvm.Value)
-                );
-            }
-            return this.montador.CreateCall(funcaoLlvm, argsQualquer);
-        }
+    if (!funcaoLlvm && (!nomeClasse || nomeClasse === 'qualquer') && this.algumaClasseTemMetodo(nomeMetodo)) {
+        // Objeto em `qualquer`: o método da classe real, escolhida em tempo de execução pelo
+        // descritor ARC do objeto (objetos-qualquer.ts). Resultado `qualquer`.
+        return this.chamarMetodoObjetoQualquer(
+            this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+            nomeMetodo,
+            argumentos
+        );
     }
 
     // Despacho dinâmico: por uma interface, sempre; por uma classe, para que a chamada

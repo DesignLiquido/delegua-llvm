@@ -234,6 +234,15 @@ import {
     veracidadeQualquer,
 } from './qualquer';
 import {
+    AcessoQualquer,
+    algumaClasseTemCampo,
+    algumaClasseTemMetodo,
+    chamarMetodoObjetoQualquer,
+    definirPropriedadeQualquer,
+    obterPropriedadeQualquer,
+    preencherAcessosQualquer,
+} from './objetos-qualquer';
+import {
     concluirGlobalNivelSuperior,
     declararGlobaisNivelSuperior,
     liberarGlobaisNivelSuperior,
@@ -321,6 +330,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     parsearTemplateString: typeof parsearTemplateString;
     resolverTextoInterpolado: typeof resolverTextoInterpolado;
     buscarFormatoLeia: typeof buscarFormatoLeia;
+    // objetos-qualquer.ts
+    algumaClasseTemCampo: typeof algumaClasseTemCampo;
+    algumaClasseTemMetodo: typeof algumaClasseTemMetodo;
+    chamarMetodoObjetoQualquer: typeof chamarMetodoObjetoQualquer;
+    definirPropriedadeQualquer: typeof definirPropriedadeQualquer;
+    obterPropriedadeQualquer: typeof obterPropriedadeQualquer;
+    preencherAcessosQualquer: typeof preencherAcessosQualquer;
     // globais.ts
     declararGlobaisNivelSuperior: typeof declararGlobaisNivelSuperior;
     concluirGlobalNivelSuperior: typeof concluirGlobalNivelSuperior;
@@ -488,6 +504,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     protected prototiposFuncoes: Map<FuncaoDeclaracao, llvm.Function> = new Map();
     // Variáveis e constantes de nível superior compartilhadas com funções e métodos (globais.ts).
     globaisNivelSuperior: Map<Declaracao, llvm.GlobalVariable> = new Map();
+    // Auxiliares de acesso a membros de objetos em `qualquer`, por nome (objetos-qualquer.ts).
+    acessosQualquer: Map<string, AcessoQualquer> = new Map();
+    metodosDeclaradosClasses: Set<string> = new Set();
+    camposDeclaradosClasses: Set<string> = new Set();
     // Globais donos de referência ARC em qualquer função (não entram no quadro de uma função).
     globaisArc: Set<llvm.Value> = new Set();
     // Globais lidos ou alterados fora do ponto de entrada, e o global da declaração em compilação.
@@ -1716,6 +1736,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
         // Alvo é acesso a propriedade (isto.campo = valor): resolve GEP e armazena.
         const infoPropriedade = await this.resolverGepPropriedadeAlvo(expressao.alvo as ConstrutoInterface);
+        if (infoPropriedade?.objetoQualquer) {
+            const valorResolvido = await expressao.valor.aceitar(this);
+            const valorQualquer = this.operandoComoQualquer(
+                valorResolvido as llvm.Value | VariavelEscopo,
+                this.resolverTipoConstruto(expressao.valor)
+            );
+            this.definirPropriedadeQualquer(infoPropriedade.objetoQualquer, infoPropriedade.nomePropriedade, valorQualquer);
+            return Promise.resolve(valorResolvido);
+        }
         if (infoPropriedade) {
             this.tiparLiteralVetor(expressao.valor, infoPropriedade.tipoProp);
             const valorResolvido = await expressao.valor.aceitar(this);
@@ -1731,7 +1760,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     protected async resolverGepPropriedadeAlvo(
         expressao: ConstrutoInterface
-    ): Promise<{ gepPtr: llvm.Value; tipoProp: string; nomeClasse: string; nomePropriedade: string } | null> {
+    ): Promise<{
+        gepPtr?: llvm.Value;
+        tipoProp?: string;
+        nomeClasse?: string;
+        nomePropriedade: string;
+        // Objeto em `qualquer`: a escrita é feita pela classe real em tempo de execução.
+        objetoQualquer?: llvm.Value;
+    } | null> {
         const construtorExp = expressao.constructor;
         if (construtorExp !== AcessoPropriedade && construtorExp !== AcessoMetodoOuPropriedade) {
             return null;
@@ -1762,6 +1798,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const mapaTipos = this.tiposPropriedades.get(nomeClasse);
         const indice = mapaIndices?.get(nomePropriedade);
         const tipoProp = mapaTipos?.get(nomePropriedade);
+        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
+            return {
+                nomePropriedade,
+                objetoQualquer: this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+            };
+        }
         if (indice === undefined || !tipoProp) return null;
 
         const tipoStruct = this.registroClasses.get(nomeClasse);
@@ -1987,6 +2029,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const indice = mapaIndices?.get(nomeMembro);
         const tipoProp = mapaTipos?.get(nomeMembro);
 
+        // Objeto em `qualquer`: campo escolhido pela classe real em tempo de execução.
+        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
+            return this.obterPropriedadeQualquer(
+                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+                nomeMembro
+            );
+        }
+
         if (indice === undefined || !tipoProp) {
             const mensagem = nomeClasse === 'qualquer'
                 ? `Propriedade '${nomeMembro}' não pode ser acessada em valor de tipo 'qualquer': o compilador não conhece a estrutura em tempo de compilação.`
@@ -2041,6 +2091,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const mapaTipos = this.tiposPropriedades.get(nomeClasse);
         const indice = mapaIndices?.get(expressao.nomePropriedade);
         const tipoProp = mapaTipos?.get(expressao.nomePropriedade);
+
+        // Objeto em `qualquer`: campo escolhido pela classe real em tempo de execução.
+        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
+            return this.obterPropriedadeQualquer(
+                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+                expressao.nomePropriedade
+            );
+        }
 
         if (indice === undefined || !tipoProp) {
             const mensagem = nomeClasse === 'qualquer'
@@ -2284,6 +2342,18 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const mapaTipos = this.tiposPropriedades.get(nomeClasse);
         const indice = mapaIndices?.get(nomePropriedade);
         const tipoProp = mapaTipos?.get(nomePropriedade);
+
+        // Objeto em `qualquer`: campo escolhido pela classe real em tempo de execução.
+        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
+            const objetoQualquer = this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer');
+            const valorResolvido = await expressao.valor.aceitar(this);
+            const valorQualquer = this.operandoComoQualquer(
+                valorResolvido as llvm.Value | VariavelEscopo,
+                this.resolverTipoConstruto(expressao.valor)
+            );
+            this.definirPropriedadeQualquer(objetoQualquer, nomePropriedade, valorQualquer);
+            return Promise.resolve();
+        }
 
         if (indice === undefined || !tipoProp) {
             const erroDefinirValor = new ErroCompilador(`Propriedade '${nomePropriedade}' não encontrada na classe '${nomeClasse}'.`);
@@ -2690,6 +2760,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 // Literal/expressão número (double) → FPToSI para i32
                 valorFinal = this.montador.CreateFPToSI(valorFinal, this.montador.getInt32Ty(), 'double_para_int_ret');
             }
+        }
+
+        if (typeof (valorFinal as any)?.getType !== 'function') {
+            const erroRetorno = new ErroCompilador(
+                `Expressão de retorno não suportada pelo compilador (${(declaracao.valor as any)?.constructor?.name ?? 'desconhecida'}).`
+            );
+            erroRetorno.linha = declaracao.linha;
+            throw erroRetorno;
         }
 
         // `qualquer` × escalar entre o valor e o tipo de retorno da função (ex.: `retorna (a + b) / 2`
@@ -4035,12 +4113,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 ) {
                     const nomeMetodo = entidadeMetodo.nomeMetodo ?? entidadeMetodo.simbolo?.lexema;
                     const tipoMetodo = nomeMetodo ? tipoMetodoQualquer(nomeMetodo) : undefined;
-                    if (
-                        tipoMetodo &&
-                        this.resolverTipoConstruto(entidadeMetodo.objeto) === 'qualquer' &&
-                        ![...this.metodosClasse.values()].some((metodos) => metodos.has(nomeMetodo))
-                    ) {
+                    const objetoEhQualquer = this.resolverTipoConstruto(entidadeMetodo.objeto) === 'qualquer';
+                    const classeTemMetodo = !!nomeMetodo && this.algumaClasseTemMetodo(nomeMetodo);
+                    if (tipoMetodo && objetoEhQualquer && !classeTemMetodo) {
                         return tipoMetodo;
+                    }
+                    // Método de classe sobre objeto em `qualquer` (objetos-qualquer.ts).
+                    if (objetoEhQualquer && classeTemMetodo) {
+                        return 'qualquer';
                     }
                 }
                 if (chamada.entidadeChamada.constructor === Variavel) {
@@ -4159,6 +4239,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     const tipoProp = this.tiposPropriedades.get(tipoObjetoAP)?.get(acesso.nomePropriedade);
                     if (tipoProp) return tipoProp;
                 }
+                // Objeto em `qualquer`: o campo é lido pela classe real em tempo de execução.
+                if (
+                    tipoObjetoAP === 'qualquer' ||
+                    (!tipoObjetoAP && acesso.objeto && this.resolverTipoConstruto(acesso.objeto as ConstrutoInterface) === 'qualquer')
+                ) {
+                    return 'qualquer';
+                }
                 return construto.tipo ?? 'qualquer';
             }
             case AcessoMetodoOuPropriedade: {
@@ -4182,6 +4269,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 if (tipoObjetoAMOP && nomeProp) {
                     const tipoProp = this.tiposPropriedades.get(tipoObjetoAMOP)?.get(nomeProp);
                     if (tipoProp) return tipoProp;
+                }
+                // Objeto em `qualquer`: o campo é lido pela classe real em tempo de execução.
+                if (
+                    tipoObjetoAMOP === 'qualquer' ||
+                    (!tipoObjetoAMOP && acesso.objeto && this.resolverTipoConstruto(acesso.objeto as ConstrutoInterface) === 'qualquer')
+                ) {
+                    return 'qualquer';
                 }
                 return construto.tipo ?? 'qualquer';
             }
@@ -5545,6 +5639,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         // Classes primeiro: os structs e métodos devem existir antes de qualquer uso.
         const declaracoesClasses = todasDeclaracoes.filter((d) => d instanceof Classe);
         this.registrarMetodosSobrescritos(declaracoesClasses as Classe[]);
+        // Membros de todas as classes, antes de compilá-las: um método pode acessar `x.membro`
+        // com `x: qualquer` de uma classe declarada mais adiante (objetos-qualquer.ts).
+        for (const classe of declaracoesClasses as Classe[]) {
+            for (const metodo of classe.metodos ?? []) this.metodosDeclaradosClasses.add(metodo.simbolo.lexema);
+            for (const propriedade of classe.propriedades ?? []) this.camposDeclaradosClasses.add(propriedade.nome.lexema);
+        }
         for (const declaracao of declaracoesClasses) {
             await declaracao.aceitar(this);
         }
@@ -5563,6 +5663,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         await this.criarPontoEntrada(outrasDeclaracoes);
 
         this.preencherDespachos();
+        await this.preencherAcessosQualquer();
 
         if (llvm.verifyModule(this.modulo)) {
             throw new Error('Falha ao verificar módulo LLVM.');
@@ -5692,6 +5793,12 @@ CompiladorLLVM.prototype.embalarValorParaDicionario = embalarValorParaDicionario
 CompiladorLLVM.prototype.embalarValorEmHeap = embalarValorEmHeap;
 CompiladorLLVM.prototype.ajustarQualquerAoTipoLlvm = ajustarQualquerAoTipoLlvm;
 CompiladorLLVM.prototype.declararGlobaisNivelSuperior = declararGlobaisNivelSuperior;
+CompiladorLLVM.prototype.algumaClasseTemCampo = algumaClasseTemCampo;
+CompiladorLLVM.prototype.algumaClasseTemMetodo = algumaClasseTemMetodo;
+CompiladorLLVM.prototype.chamarMetodoObjetoQualquer = chamarMetodoObjetoQualquer;
+CompiladorLLVM.prototype.definirPropriedadeQualquer = definirPropriedadeQualquer;
+CompiladorLLVM.prototype.obterPropriedadeQualquer = obterPropriedadeQualquer;
+CompiladorLLVM.prototype.preencherAcessosQualquer = preencherAcessosQualquer;
 CompiladorLLVM.prototype.concluirGlobalNivelSuperior = concluirGlobalNivelSuperior;
 CompiladorLLVM.prototype.liberarGlobaisNivelSuperior = liberarGlobaisNivelSuperior;
 CompiladorLLVM.prototype.prepararGlobalNivelSuperior = prepararGlobalNivelSuperior;

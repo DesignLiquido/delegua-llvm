@@ -304,6 +304,7 @@ export function retornoPonteiroEhProprio(this: CompiladorLLVM, tipo: string | un
 // Funções do tempo de execução C que devolvem um ponteiro emprestado (não +1).
 const EMPRESTADOS_TEMPO_EXECUCAO = new Set([
     'delegua_dicionario_obter',
+    'delegua_arc_descritor',
     'delegua_vetor_definir_indice',
     'delegua_excecao_atual',
     'delegua_excecao_mensagem_atual',

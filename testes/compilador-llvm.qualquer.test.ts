@@ -194,4 +194,46 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['verdadeiro falso', 'falso verdadeiro', '-3 -1.5', 'falso verdadeiro falso']);
     });
+
+    it('campos e métodos de instâncias de classe em valores sem tipo', async () => {
+        const linhas = await compilarEExecutar('objetos', [
+            'funcao lerX(o) { retorna o.x }',
+            'funcao lerAno(o) { retorna o.ano }',
+            'funcao mudar(o, v) {',
+            '    o.x = v',
+            '    o.nome = "q"',
+            '}',
+            'funcao somar(o) { retorna o.soma() }',
+            'funcao somar2(o, n) { retorna o.soma(n) }',
+            'funcao descricao(o) { retorna o.descrever() }',
+            // Classes declaradas depois das funções que as usam.
+            'classe Ponto {',
+            '    x: número',
+            '    y: número',
+            '    nome: texto',
+            '    construtor(x: número, y: número) {',
+            '        isto.x = x',
+            '        isto.y = y',
+            '        isto.nome = "p"',
+            '    }',
+            '    soma(d = 1) { retorna isto.x + isto.y + d }',
+            '    descrever() { retorna isto.nome + "(" + texto(isto.x) + ")" }',
+            '}',
+            'classe Data {',
+            '    ano: inteiro',
+            '    construtor(a: inteiro) { isto.ano = a }',
+            '    soma(d = 0) { retorna isto.ano + d }',
+            '}',
+            'var p = Ponto(1, 2)',
+            'escreva(lerX(p))',
+            'mudar(p, 10)',
+            'escreva(p.x, p.nome)',
+            'escreva(somar(p), somar2(p, 5))',
+            'escreva(somar(Data(2020)), lerAno(Data(1999)))',
+            'escreva(lerX({"x": 7}))',
+            'escreva(descricao(p))',
+        ]);
+
+        expect(linhas).toEqual(['1', '10 q', '13 17', '2020 1999', '7', 'q(10)']);
+    });
 });

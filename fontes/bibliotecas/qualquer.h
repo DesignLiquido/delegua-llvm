@@ -81,3 +81,8 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
 void* delegua_qualquer_indice_obter(void* alvo, const void* indice);
 // `alvo[indice] = valor`.
 void delegua_qualquer_indice_definir(void* alvo, const void* indice, void* valor);
+
+// `alvo.nome` / `alvo.nome = valor` quando nenhuma classe do programa tem o campo (Etapa 3):
+// dicionário por chave; outros valores lançam exceção. `_obter` devolve +1.
+void* delegua_qualquer_propriedade_obter(void* alvo, const char* nome);
+void delegua_qualquer_propriedade_definir(void* alvo, const char* nome, void* valor);
