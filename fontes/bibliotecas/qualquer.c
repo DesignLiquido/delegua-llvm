@@ -220,7 +220,10 @@ static int32_t tipo_prevalente(int32_t a, int32_t b) {
 }
 
 static void* embalar_inteiro_ou_longo(int32_t tipo, int64_t valor) {
-    return tipo == DELEGUA_TIPO_LONGO ? delegua_qualquer_de_longo(valor) : delegua_qualquer_de_inteiro((int32_t)valor);
+    if (tipo == DELEGUA_TIPO_LONGO) return delegua_qualquer_de_longo(valor);
+    // Fora da faixa de `inteiro` (32 bits): número, como no interpretador, em vez de transbordar.
+    if (valor < INT32_MIN || valor > INT32_MAX) return delegua_qualquer_de_numero((double)valor);
+    return delegua_qualquer_de_inteiro((int32_t)valor);
 }
 
 static void* concatenar(const void* esquerdo, const void* direito) {
@@ -327,6 +330,20 @@ int32_t delegua_qualquer_comparar(int32_t operador, const void* esquerdo, const 
     }
     // Ordem entre tipos incomparáveis: sempre falso (como o interpretador com NaN).
     return 0;
+}
+
+void* delegua_qualquer_truncar(const void* valor) {
+    int32_t tipo = delegua_qualquer_tipo(valor);
+    if (tipo == DELEGUA_TIPO_INTEIRO || tipo == DELEGUA_TIPO_LONGO) {
+        delegua_arc_reter((void*)valor);
+        return (void*)valor;
+    }
+    double truncado = trunc(delegua_qualquer_para_numero(valor));
+    if (truncado != truncado) return delegua_qualquer_de_numero(truncado); // NaN
+    if (truncado >= (double)INT32_MIN && truncado <= (double)INT32_MAX) {
+        return delegua_qualquer_de_inteiro((int32_t)truncado);
+    }
+    return delegua_qualquer_de_numero(truncado);
 }
 
 void* delegua_qualquer_negar(const void* valor) {

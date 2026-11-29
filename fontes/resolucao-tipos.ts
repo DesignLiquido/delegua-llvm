@@ -169,6 +169,10 @@ function resolverTipoChamadaDeVariavel(this: CompiladorLLVM, chamada: Chamada, e
     }
     if (this.registroClasses.has(nome)) return nome;
     if (nome === 'longo' && chamada.argumentos.length === 1) return 'longo';
+    // `inteiro(x)` com `x: qualquer`: valor etiquetado (ver delegua_qualquer_truncar).
+    if (nome === 'inteiro' && chamada.argumentos.length === 1 && this.resolverTipoConstruto(chamada.argumentos[0]) === 'qualquer') {
+        return 'qualquer';
+    }
 
     // Tipo de retorno a partir da declaração da função no escopo.
     if (!variavel?.construtoVariavel) return undefined;

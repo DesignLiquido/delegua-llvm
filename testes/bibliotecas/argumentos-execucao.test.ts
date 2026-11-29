@@ -52,8 +52,8 @@ descrever('Biblioteca argumentos - execução', () => {
 
         expect(linhas[0]).toBe(String(entradas.length));
         entradas.forEach((entrada, indice) => {
-            // tamanho() conta bytes UTF-8.
-            expect(linhas[indice + 1]).toBe(`[${entrada}] ${Buffer.byteLength(entrada, 'utf-8')}`);
+            // tamanho() conta caracteres (pontos de código), não bytes UTF-8.
+            expect(linhas[indice + 1]).toBe(`[${entrada}] ${Array.from(entrada).length}`);
         });
     }, 300000);
 });

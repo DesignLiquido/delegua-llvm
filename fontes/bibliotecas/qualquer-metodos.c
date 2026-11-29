@@ -83,7 +83,7 @@ static void gravar_elemento(const Vetor* v, char* destino, void* valor) {
 }
 
 static void* metodo_texto(const char* nome, const char* s, int32_t quantidade, void** argumentos) {
-    if (strcmp(nome, "tamanho") == 0) return delegua_qualquer_de_inteiro((int32_t)strlen(s));
+    if (strcmp(nome, "tamanho") == 0) return delegua_qualquer_de_inteiro(delegua_texto_tamanho(s));
     if (nome_eh(nome, "aparar", NULL)) return delegua_texto_aparar(s);
     if (nome_eh(nome, "apararInicio", "apararInício")) return delegua_texto_aparar_inicio(s);
     if (nome_eh(nome, "apararFim", NULL)) return delegua_texto_aparar_fim(s);
@@ -92,7 +92,7 @@ static void* metodo_texto(const char* nome, const char* s, int32_t quantidade, v
     if (nome_eh(nome, "inverter", NULL)) return delegua_texto_inverter(s);
     if (nome_eh(nome, "subtexto", NULL)) {
         int32_t inicio = delegua_qualquer_para_inteiro(argumento(quantidade, argumentos, 0));
-        int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : (int32_t)strlen(s);
+        int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : delegua_texto_tamanho(s);
         return delegua_texto_subtexto(s, inicio, fim);
     }
 

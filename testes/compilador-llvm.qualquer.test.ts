@@ -398,4 +398,29 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['a 1', 'b 2', '[1, 2, 0]']);
     });
+
+    it('texto conta caracteres; inteiro() de valor sem tipo não transborda; caixa com acentos', async () => {
+        const linhas = await compilarEExecutar('texto-caracteres', [
+            'var t: texto = "Açaí é ótimo"',
+            'escreva(t.tamanho(), t[1], t[3], t.subtexto(0, 4), t.encontrar("ótimo"), t.inverter())',
+            'var letras = ""',
+            'para cada c em "ãé" { letras = letras + "[" + c + "]" }',
+            'escreva(letras)',
+            'escreva("JOÃO ÇÉ".minusculo(), "joão çé".maiusculo())',
+            // Parte inteira de valor sem tipo além de 32 bits.
+            'funcao piso(x) {',
+            '    var truncado = inteiro(x)',
+            '    se truncado > x { retorna truncado - 1 }',
+            '    retorna truncado',
+            '}',
+            'escreva(texto(piso(100000000000000.7) == 100000000000000), texto(piso(-2.5)))',
+        ]);
+
+        expect(linhas).toEqual([
+            '12 ç í Açaí 7 omitó é íaçA',
+            '[ã][é]',
+            'joão çé JOÃO ÇÉ',
+            'verdadeiro -3',
+        ]);
+    });
 });

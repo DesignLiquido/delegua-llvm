@@ -119,14 +119,10 @@ export async function chamarMetodoTexto(
 
         case 'subtexto': {
             const inicio = await this.carregarArgumentoInteiro(argumentos[0]);
-            // Sem o fim: até o final do texto.
+            // Sem o fim: até o final do texto (em caracteres).
             const fim = argumentos[1]
                 ? await this.carregarArgumentoInteiro(argumentos[1])
-                : this.montador.CreateTrunc(
-                      this.montador.CreateCall(this.funcaoStrlen, [strPtr], 'subtexto_strlen'),
-                      this.montador.getInt32Ty(),
-                      'subtexto_fim'
-                  );
+                : this.tamanhoDeTexto(strPtr);
             return this.montador.CreateCall(this.funcaoTextoSubtexto, [strPtr, inicio, fim]);
         }
 
@@ -137,8 +133,7 @@ export async function chamarMetodoTexto(
         }
 
         case 'tamanho': {
-            const len64 = this.montador.CreateCall(this.funcaoStrlen, [strPtr], 'strlen_res');
-            return this.montador.CreateTrunc(len64, this.montador.getInt32Ty(), 'strlen_i32');
+            return this.tamanhoDeTexto(strPtr);
         }
 
         case 'aparar':
@@ -359,4 +354,17 @@ export function buscarFormatoLeia(this: CompiladorLLVM, tipoDelegua: string): ll
     }
 
     return formatoScanf;
+}
+
+/** Tamanho de um texto em caracteres (pontos de código UTF-8), como no interpretador. */
+export function tamanhoDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value): llvm.Value {
+    const funcao = this.obterFuncaoRuntime('delegua_texto_tamanho', this.montador.getInt32Ty(), [this.montador.getPtrTy()]);
+    return this.montador.CreateCall(funcao, [textoPtr], 'texto_tamanho');
+}
+
+/** Caractere na posição `indice` (em caracteres) como texto gerenciado (+1). */
+export function caractereDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value, indice: llvm.Value): llvm.Value {
+    const ptr = this.montador.getPtrTy();
+    const funcao = this.obterFuncaoRuntime('delegua_texto_caractere_em', ptr, [ptr, this.montador.getInt32Ty()]);
+    return this.montador.CreateCall(funcao, [textoPtr, indice], 'texto_caractere');
 }

@@ -204,6 +204,8 @@ import {
     parsearTemplateString,
     resolverTextoInterpolado,
     buscarFormatoLeia,
+    caractereDeTexto,
+    tamanhoDeTexto,
 } from './texto';
 import {
     chamarMetodoDicionario,
@@ -340,6 +342,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
     chamarMetodoTexto: typeof chamarMetodoTexto;
     chamarFuncaoTexto: typeof chamarFuncaoTexto;
+    caractereDeTexto: typeof caractereDeTexto;
+    tamanhoDeTexto: typeof tamanhoDeTexto;
     parsearTemplateString: typeof parsearTemplateString;
     resolverTextoInterpolado: typeof resolverTextoInterpolado;
     buscarFormatoLeia: typeof buscarFormatoLeia;
@@ -1560,8 +1564,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 ? iteravelResolvido.variavelLlvm
                 : this.montador.CreateLoad(this.montador.getPtrTy(), iteravelResolvido.variavelLlvm, 'texto_ptr');
             this.armazenarVariavelArc(slotIteravel, textoPtr, 'texto');
-            const len64 = this.montador.CreateCall(this.funcaoStrlen, [textoPtr], 'strlen_res');
-            tamanho = this.montador.CreateTrunc(len64, this.montador.getInt32Ty(), 'para_cada_tam');
+            // Em caracteres (pontos de código), como no interpretador.
+            tamanho = this.tamanhoDeTexto(textoPtr);
         }
 
         // Blocos.
@@ -1609,16 +1613,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const iCorpo = this.montador.CreateLoad(this.montador.getInt32Ty(), alocIndice, 'i_corpo');
             // Lê o texto retido antes do laço (mesmo texto cujo tamanho foi medido).
             const textoPtr2 = this.montador.CreateLoad(this.montador.getPtrTy(), slotIteravel, 'texto_ptr2');
-            // O índice já está limitado pelo tamanho calculado antes do laço: lê o byte direto
-            // (sem strlen por iteração) e o copia num texto gerenciado próprio.
-            const gepCaractere = this.montador.CreateInBoundsGEP(
-                this.montador.getInt8Ty(),
-                textoPtr2,
-                [iCorpo],
-                'ptr_char'
-            );
-            const caractere = this.montador.CreateLoad(this.montador.getInt8Ty(), gepCaractere, 'char_val');
-            const charTexto = this.textoDeCaractere(caractere, 'char_texto');
+            // Caractere `i` (em caracteres) como texto gerenciado próprio; o índice de
+            // caracteres do texto fica em cache entre as iterações (texto.c).
+            const charTexto = this.caractereDeTexto(textoPtr2, iCorpo);
             this.armazenarVariavelArc(alocElemento, charTexto, 'texto');
         }
 
@@ -1952,17 +1949,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 indiceValor = this.indiceComoInteiro(indiceResolvido as llvm.Value, 'txt');
             }
 
-            const gepChar = this.montador.CreateInBoundsGEP(
-                this.montador.getInt8Ty(),
-                textoPtr,
-                [indiceValor],
-                'txt_char_ptr'
-            );
-            const charVal = this.montador.CreateLoad(this.montador.getInt8Ty(), gepChar, 'txt_char');
-
-            // Texto gerenciado de 1 caractere: sobrevive ao retorno da função (uma alloca
-            // seria um ponteiro pendente) e é liberado pelo ARC.
-            const heapBuf = this.textoDeCaractere(charVal, 'txt_char_buf');
+            // Texto gerenciado com o caractere `indiceValor` (em caracteres, não bytes):
+            // sobrevive ao retorno da função e é liberado pelo ARC.
+            const heapBuf = this.caractereDeTexto(textoPtr, indiceValor);
 
             const alocPtr = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'txt_char_ptr_alloca');
             this.montador.CreateStore(heapBuf, alocPtr);
@@ -2805,7 +2794,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 return Promise.resolve();
             }
             if (tipoEhPonteiro(valorResolvido.variavelLlvm.getType())) {
-                const tipoLlvmRetorno = this.obterTipoLlvm(tipoRetorno);
+                // Carrega com o tipo real do slot (o do AST pode ser só o palpite do avaliador,
+                // ex.: `inteiro` para uma variável criada como `qualquer`).
+                const slotRetorno = valorResolvido.variavelLlvm;
+                const tipoLlvmRetorno =
+                    slotRetorno.constructor === llvm.AllocaInst
+                        ? (slotRetorno as llvm.AllocaInst).getAllocatedType()
+                        : slotRetorno.constructor === llvm.GlobalVariable
+                          ? (slotRetorno as llvm.GlobalVariable).getValueType()
+                          : this.obterTipoLlvm(valorResolvido.tipo || tipoRetorno);
                 const valorCarregado = this.montador.CreateLoad(
                     tipoLlvmRetorno,
                     valorResolvido.variavelLlvm,
@@ -4650,23 +4647,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     /**
-     * Novo texto gerenciado (ARC, +1) contendo só o byte `caractere`:
-     * `delegua_arc_texto_criar(1)` já zera o terminador.
-     */
-    protected textoDeCaractere(caractere: llvm.Value, nome: string): llvm.Value {
-        const funcaoTextoCriar = this.obterFuncaoRuntime('delegua_arc_texto_criar', this.montador.getPtrTy(), [
-            llvm.Type.getInt64Ty(this.contexto),
-        ]);
-        const texto = this.montador.CreateCall(
-            funcaoTextoCriar,
-            [ConstantInt.get(this.contexto, new APInt(64, 1))],
-            nome
-        );
-        this.montador.CreateStore(caractere, texto);
-        return texto;
-    }
-
-    /**
      * Literal de vetor gravado num destino tipado (variável, campo, retorno): assume o tipo de
      * elemento do destino. Além do layout (inteiro vs número), isso decide se o vetor é
      * gerenciado: `isto.simbolos = []` num campo `Simbolo[]` precisa reter os objetos que
@@ -4929,6 +4909,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 this.resolverTipoConstruto(expressao.argumentos[0]) === 'qualquer'
             ) {
                 const valor = this.operandoComoQualquer(await expressao.argumentos[0].aceitar(this), 'qualquer');
+                if (nomeEntidadeChamada === 'inteiro') {
+                    // Parte inteira etiquetada: um `número` quando não cabe em 32 bits.
+                    const ptr = this.montador.getPtrTy();
+                    return this.montador.CreateCall(
+                        this.obterFuncaoRuntime('delegua_qualquer_truncar', ptr, [ptr]),
+                        [valor],
+                        'qualquer_truncado'
+                    );
+                }
                 return this.converterQualquerPara(valor, conversoesQualquer[nomeEntidadeChamada]);
             }
             // inteiro(x) com x numérico converte o valor; com texto, chama a função C (atoi).
@@ -5737,6 +5726,8 @@ CompiladorLLVM.prototype.garantirPonteiroTextoNaoNulo = garantirPonteiroTextoNao
 CompiladorLLVM.prototype.normalizarOperandoParaTextoSeguro = normalizarOperandoParaTextoSeguro;
 CompiladorLLVM.prototype.chamarMetodoTexto = chamarMetodoTexto;
 CompiladorLLVM.prototype.chamarFuncaoTexto = chamarFuncaoTexto;
+CompiladorLLVM.prototype.caractereDeTexto = caractereDeTexto;
+CompiladorLLVM.prototype.tamanhoDeTexto = tamanhoDeTexto;
 CompiladorLLVM.prototype.parsearTemplateString = parsearTemplateString;
 CompiladorLLVM.prototype.resolverTextoInterpolado = resolverTextoInterpolado;
 CompiladorLLVM.prototype.buscarFormatoLeia = buscarFormatoLeia;

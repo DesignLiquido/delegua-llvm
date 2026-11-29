@@ -82,7 +82,11 @@ static void sem_memoria(size_t tamanho) {
 }
 
 // Desaloca a memória de um cabeçalho cujo destrutor já rodou.
+void delegua_texto_esquecer(const void* texto); // texto.c
+
 static void desalocar(ArcCabecalho* c) {
+    // Texto liberado: o índice de caracteres guardado para o endereço deixa de valer.
+    if (c->tipo == &delegua_descritor_texto) delegua_texto_esquecer(payload_de(c));
     // Apaga a magia: um uso após a liberação deixa de ser reconhecido como gerenciado.
     c->magia = 0;
     free(c);
