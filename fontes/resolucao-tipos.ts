@@ -226,8 +226,11 @@ function resolverTipoChamadaDeMetodo(
 function resolverTipoVetor(this: CompiladorLLVM, vetor: Vetor): string {
     const valores = (vetor.valores || []).filter((v) => v.constructor !== Separador);
     if (this.elementosVetorSaoQualquer(valores)) return 'vetor<qualquer>';
+    // O tipo do literal no AST é o do vetor ('inteiro[]', 'vetor<texto>' ou só 'vetor'): o do
+    // elemento sai dele, como em visitarExpressaoVetor (`vetor` sozinho: elementos `qualquer`).
     let tipoElemento =
         vetor.tipo ?? (vetor.valores?.length > 0 ? this.resolverTipoConstruto(vetor.valores[0]) : 'inteiro');
+    if (vetor.tipo && tipoEhVetor(vetor.tipo)) tipoElemento = tipoElementoVetor(vetor.tipo);
     // Normaliza 'inteiro[]' → 'inteiro' para produzir 'vetor<inteiro>'.
     if (tipoElemento?.endsWith('[]')) tipoElemento = tipoElemento.slice(0, -2);
     return `vetor<${tipoElemento}>`;

@@ -363,4 +363,39 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[10, 20]',
         ]);
     });
+
+    it('literal de vetor de dicionários e escrita por índice em vetor de qualquer', async () => {
+        const linhas = await compilarEExecutar('vetor-dicionarios', [
+            // O literal tem tipo `vetor` no AST: os elementos são dicionários, não vetores.
+            'var tabela = [{"nome": "a", "dia": 1}, {"nome": "b", "dia": 2}]',
+            'funcao listar() {',
+            '    var i = 0',
+            '    enquanto i < tabela.tamanho() {',
+            '        var item = tabela[i]',
+            '        escreva(item["nome"], item["dia"])',
+            '        i = i + 1',
+            '    }',
+            '}',
+            'listar()',
+            // `posicoes[q] = p` com `p` número num vetor sem tipo: o valor vai etiquetado.
+            'funcao ordenarPosicoes(dias) {',
+            '    var posicoes = []',
+            '    var p = 0',
+            '    enquanto p < dias.tamanho() {',
+            '        var q = posicoes.tamanho()',
+            '        posicoes.adicionar(p)',
+            '        enquanto q > 0 e dias[posicoes[q - 1]] > dias[p] {',
+            '            posicoes[q] = posicoes[q - 1]',
+            '            q = q - 1',
+            '        }',
+            '        posicoes[q] = p',
+            '        p = p + 1',
+            '    }',
+            '    retorna posicoes',
+            '}',
+            'escreva(ordenarPosicoes([30, 10, 20]))',
+        ]);
+
+        expect(linhas).toEqual(['a 1', 'b 2', '[1, 2, 0]']);
+    });
 });

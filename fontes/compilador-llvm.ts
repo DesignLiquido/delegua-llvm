@@ -2281,7 +2281,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             // só carrega se a origem for AllocaInst/GEP (ptr* que aponta PARA o valor);
             // Argument/CallInst/LoadInst já SÃO o ponteiro direto.
             let valorFinal: llvm.Value;
-            if (valorResolvido instanceof VariavelEscopo) {
+            if (tipoElementoStr === 'qualquer') {
+                // Vetor de `qualquer`: o elemento é um valor etiquetado (escalares em caixa).
+                valorFinal = this.operandoComoQualquer(
+                    valorResolvido as llvm.Value | VariavelEscopo,
+                    this.resolverTipoConstruto(valorBruto as ConstrutoInterface)
+                );
+            } else if (valorResolvido instanceof VariavelEscopo) {
                 const construtorInstValor = valorResolvido.variavelLlvm?.constructor;
                 const ehPonteiroDiretoUnico =
                     this.ehTipoObjeto(valorResolvido.tipo) || tipoEhVetor(valorResolvido.tipo);
