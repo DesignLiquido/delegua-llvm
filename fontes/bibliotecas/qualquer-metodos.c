@@ -5,6 +5,7 @@
 
 #include "arc.h"
 #include "dicionario.h"
+#include "funcoes.h"
 #include "padrao.h"
 #include "qualquer.h"
 #include "texto.h"
@@ -156,7 +157,125 @@ static void* juntar_vetor(Vetor* v, int32_t quantidade, void** argumentos) {
     return resultado;
 }
 
+// ─── ordenar, fatiar, filtrarPor, mapear ─────────────────────────────────────
+
+// Chama a função `funcao` (valor de função) com os argumentos dados; resultado +1.
+static void* chamar(void* funcao, int32_t quantidade, void** argumentos) {
+    return delegua_funcao_chamar(funcao, quantidade, argumentos);
+}
+
+typedef struct {
+    void** valores;  // elementos como `qualquer` (+1 cada)
+    void* funcao;    // comparador opcional (valor de função)
+} ContextoOrdenacao;
+
+// 1 se o elemento `a` deve vir depois de `b`: resultado do comparador maior que zero (ou
+// verdadeiro), como na ordenação tipada; sem comparador, `a > b` pela etiqueta.
+static int deve_vir_depois(ContextoOrdenacao* contexto, int a, int b) {
+    void* va = contexto->valores[a];
+    void* vb = contexto->valores[b];
+    if (!contexto->funcao) return delegua_qualquer_comparar(DELEGUA_CMP_MAIOR, va, vb);
+    void* argumentos[2] = {va, vb};
+    void* resultado = chamar(contexto->funcao, 2, argumentos);
+    int depois = delegua_qualquer_tipo(resultado) == DELEGUA_TIPO_LOGICO
+                     ? delegua_qualquer_para_logico(resultado)
+                     : delegua_qualquer_para_numero(resultado) > 0.0;
+    delegua_arc_liberar(resultado);
+    return depois;
+}
+
+// Ordenação por mescla (estável) de índices.
+static void ordenar_indices(ContextoOrdenacao* contexto, int* indices, int* auxiliar, int quantidade) {
+    if (quantidade < 2) return;
+    int meio = quantidade / 2;
+    ordenar_indices(contexto, indices, auxiliar, meio);
+    ordenar_indices(contexto, indices + meio, auxiliar, quantidade - meio);
+    int i = 0, j = meio, k = 0;
+    while (i < meio && j < quantidade) {
+        if (deve_vir_depois(contexto, indices[i], indices[j])) auxiliar[k++] = indices[j++];
+        else auxiliar[k++] = indices[i++];
+    }
+    while (i < meio) auxiliar[k++] = indices[i++];
+    while (j < quantidade) auxiliar[k++] = indices[j++];
+    memcpy(indices, auxiliar, (size_t)quantidade * sizeof(int));
+}
+
+static void* ordenar_vetor(Vetor* v, void* funcao) {
+    int n = v->tamanho;
+    if (n > 1) {
+        ContextoOrdenacao contexto = {(void**)calloc((size_t)n, sizeof(void*)), funcao};
+        int* indices = (int*)calloc((size_t)n, sizeof(int));
+        int* auxiliar = (int*)calloc((size_t)n, sizeof(int));
+        char* copia = (char*)malloc((size_t)n * (size_t)v->tam_elem);
+        if (!contexto.valores || !indices || !auxiliar || !copia) abort();
+        for (int i = 0; i < n; i++) {
+            contexto.valores[i] = elemento_vetor(v, i);
+            indices[i] = i;
+        }
+        ordenar_indices(&contexto, indices, auxiliar, n);
+        // Reordena os bytes dos elementos (ponteiros de vetores gerenciados mudam só de lugar).
+        memcpy(copia, v->ptr, (size_t)n * (size_t)v->tam_elem);
+        for (int i = 0; i < n; i++) {
+            memcpy((char*)v->ptr + (size_t)i * (size_t)v->tam_elem,
+                   copia + (size_t)indices[i] * (size_t)v->tam_elem,
+                   (size_t)v->tam_elem);
+        }
+        for (int i = 0; i < n; i++) delegua_arc_liberar(contexto.valores[i]);
+        free(copia);
+        free(auxiliar);
+        free(indices);
+        free(contexto.valores);
+    }
+    // Ordena no próprio vetor e o devolve (+1), como a ordenação tipada.
+    delegua_arc_reter(v);
+    return v;
+}
+
+static void* filtrar_vetor(Vetor* v, void* funcao) {
+    Vetor* saida = delegua_vetor_criar(0, v->tam_elem, v->gerenciado);
+    for (int i = 0; i < v->tamanho; i++) {
+        void* elemento = elemento_vetor(v, i);
+        void* resultado = chamar(funcao, 1, &elemento);
+        if (delegua_qualquer_para_logico(resultado)) {
+            // Copia o elemento no formato do vetor (adicionar retém em vetores gerenciados).
+            delegua_vetor_adicionar(saida, (char*)v->ptr + (size_t)i * (size_t)v->tam_elem, v->tam_elem);
+        }
+        delegua_arc_liberar(resultado);
+        delegua_arc_liberar(elemento);
+    }
+    return saida;
+}
+
+static void* mapear_vetor(Vetor* v, void* funcao) {
+    // Os resultados podem ter qualquer tipo: vetor de `qualquer`.
+    Vetor* saida = delegua_vetor_criar(0, (int)sizeof(void*), 1);
+    for (int i = 0; i < v->tamanho; i++) {
+        void* elemento = elemento_vetor(v, i);
+        void* resultado = chamar(funcao, 1, &elemento);
+        delegua_vetor_adicionar(saida, &resultado, (int)sizeof(void*));
+        delegua_arc_liberar(resultado);
+        delegua_arc_liberar(elemento);
+    }
+    return saida;
+}
+
 static void* metodo_vetor(const char* nome, Vetor* v, int32_t quantidade, void** argumentos) {
+    if (nome_eh(nome, "ordenar", NULL)) return ordenar_vetor(v, argumento(quantidade, argumentos, 0));
+    if (nome_eh(nome, "fatiar", NULL)) {
+        int32_t inicio = delegua_qualquer_para_inteiro(argumento(quantidade, argumentos, 0));
+        int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : 0x7fffffff;
+        return delegua_vetor_fatiar(v, inicio, fim, v->tam_elem);
+    }
+    if (nome_eh(nome, "filtrarPor", NULL) || nome_eh(nome, "mapear", NULL)) {
+        void* funcao = argumento(quantidade, argumentos, 0);
+        if (delegua_qualquer_tipo(funcao) != DELEGUA_TIPO_FUNCAO) {
+            char mensagem[160];
+            snprintf(mensagem, sizeof mensagem, "Método '%s' espera uma função como argumento.", nome);
+            falhar(mensagem);
+            return NULL;
+        }
+        return nome[0] == 'f' ? filtrar_vetor(v, funcao) : mapear_vetor(v, funcao);
+    }
     if (strcmp(nome, "tamanho") == 0) return delegua_qualquer_de_inteiro(v->tamanho);
     if (nome_eh(nome, "adicionar", "empilhar")) {
         char elemento[8] = {0};

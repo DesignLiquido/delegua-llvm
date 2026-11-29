@@ -349,12 +349,6 @@ export async function chamarMetodoInstancia(
         return this.chamarMetodoQualquer(nomeMetodo, objetoResolvido as llvm.Value | VariavelEscopo, argumentos);
     }
 
-    // Fallback: parâmetro tipado como qualquer, mas o método é de vetor sem despacho em tempo de
-    // execução (ordenar, fatiar, filtrarPor, mapear): presume um vetor.
-    if ((!nomeClasse || nomeClasse === 'qualquer') && CompiladorLLVM.METODOS_VETOR_BUILTIN.has(nomeMetodo)) {
-        return await this.chamarMetodoVetor(nomeMetodo, objetoPtr, 'qualquer', argumentos, acesso.linha);
-    }
-
     // Despacho de módulo importado:
     //   var mod = importar('nome')         → tipo 'modulo:nome'
     //   importar tudo como mod de 'nome'   → tipo 'modulo:nome'

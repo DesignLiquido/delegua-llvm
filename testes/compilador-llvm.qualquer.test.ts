@@ -331,4 +331,36 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['[[seno, [-1], -0.84], [x, [2], 1]]', 'verdadeiro', '2', 'ab', 'verdadeiro falso']);
     });
+
+    it('ordenar, fatiar, filtrarPor e mapear em vetores sem tipo', async () => {
+        const linhas = await compilarEExecutar('metodos-vetor', [
+            'funcao ordenarCopia(v) {',
+            '    var copia = v.fatiar(0)',
+            '    copia.ordenar()',
+            '    retorna copia',
+            '}',
+            'funcao pares(v) { retorna v.filtrarPor(funcao(x) { retorna x % 2 == 0 }) }',
+            'funcao dobros(v) { retorna v.mapear(funcao(x) { retorna x * 2 }) }',
+            'funcao decrescente(v) { retorna v.ordenar(funcao(a, b) { retorna b - a }) }',
+            'funcao porTamanho(v) { retorna v.ordenar(funcao(a, b) { retorna a.tamanho() > b.tamanho() }) }',
+            'var numeros = [5, 3, 8, 1]',
+            'escreva(ordenarCopia(numeros), numeros)',
+            'escreva(pares(numeros), dobros(numeros))',
+            'escreva(decrescente([2, 9, 4]))',
+            'escreva(porTamanho(["ccc", "a", "bb"]))',
+            'escreva(ordenarCopia(["pera", "uva", "abacaxi"]))',
+            'var fator = 10',
+            'funcao escalar(v) { retorna v.mapear(funcao(x) { retorna x * fator }) }',
+            'escreva(escalar([1, 2]))',
+        ]);
+
+        expect(linhas).toEqual([
+            '[1, 3, 5, 8] [5, 3, 8, 1]',
+            '[8] [10, 6, 16, 2]',
+            '[9, 4, 2]',
+            '[a, bb, ccc]',
+            '[abacaxi, pera, uva]',
+            '[10, 20]',
+        ]);
+    });
 });

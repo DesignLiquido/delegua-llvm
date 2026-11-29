@@ -319,6 +319,10 @@ const TIPOS_METODOS_QUALQUER: { [metodo: string]: string } = {
     desempilhar: 'qualquer',
     removerPrimeiro: 'qualquer',
     inverter: 'qualquer',
+    ordenar: 'qualquer',
+    fatiar: 'qualquer',
+    filtrarPor: 'qualquer',
+    mapear: 'qualquer',
 };
 
 /** Tipo do resultado de `alvo.metodo()` com `alvo: qualquer`, ou undefined se o método não é embutido. */
