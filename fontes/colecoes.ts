@@ -129,6 +129,8 @@ export function embalarValorEmHeap(this: CompiladorLLVM, valor: llvm.Value, tipo
 
 export function tamElementoEmBytes(this: CompiladorLLVM, tipoElem: string): number {
     if (tipoElem === 'inteiro') return 4;
+    // lógico (i1) ocupa 1 byte, como no GEP sobre i1; o tempo de execução lê 1 byte como lógico.
+    if (tipoElem === 'lógico' || tipoElem === 'logico') return 1;
     // número, longo, texto (ponteiro 64-bit) → 8 bytes
     return 8;
 }

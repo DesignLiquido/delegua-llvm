@@ -2460,7 +2460,21 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.tiparLiteralVetor(expressao.valor, tipoProp);
         const novoValor = await expressao.valor.aceitar(this);
         let novoValorLlvm: llvm.Value;
-        if (novoValor instanceof VariavelEscopo) {
+        const valorEhQualquer =
+            this.resolverTipoConstruto(expressao.valor) === 'qualquer' &&
+            (novoValor instanceof VariavelEscopo || ehValorLlvm(novoValor));
+        if (valorEhQualquer) {
+            // Valor `qualquer` (etiquetado): convertido para o tipo do campo pela etiqueta; campos
+            // de ponteiro (texto, vetor, objeto, qualquer) guardam o próprio valor.
+            const valorQualquer = this.operandoComoQualquer(novoValor as llvm.Value | VariavelEscopo, 'qualquer');
+            const tipoCampoLlvm = this.obterTipoLlvm(tipoProp);
+            novoValorLlvm =
+                tipoProp === 'texto'
+                    ? this.converterQualquerPara(valorQualquer, 'texto')
+                    : tipoEhPonteiro(tipoCampoLlvm)
+                      ? valorQualquer
+                      : this.ajustarQualquerAoTipoLlvm(valorQualquer, tipoCampoLlvm);
+        } else if (novoValor instanceof VariavelEscopo) {
             novoValorLlvm = this.carregarValorSeNecessario(novoValor, tipoProp, 'load_val');
         } else if (!ehValorLlvm(novoValor)) {
             // Dicionários, objetos JS e outros não-LLVM: ponteiro nulo como sentinela.
@@ -4676,11 +4690,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     protected carregarPtrClasseSePreciso(objVar: VariavelEscopo): llvm.Value {
         const llvmVal = objVar.variavelLlvm;
-        if (
+        // Slot que guarda o ponteiro do objeto: variável local, global ou célula de variável
+        // capturada por função anônima (funcoes-valor.ts).
+        const ehSlot =
             llvmVal &&
-            (llvmVal.constructor === llvm.AllocaInst || llvmVal.constructor === llvm.GlobalVariable) &&
-            this.ehTipoObjeto(objVar.tipo)
-        ) {
+            (llvmVal.constructor === llvm.AllocaInst ||
+                llvmVal.constructor === llvm.GlobalVariable ||
+                this.celulaDoSlot.has(llvmVal));
+        if (ehSlot && this.ehTipoObjeto(objVar.tipo)) {
             return this.montador.CreateLoad(this.montador.getPtrTy(), llvmVal, 'load_obj_ptr');
         }
         return llvmVal;

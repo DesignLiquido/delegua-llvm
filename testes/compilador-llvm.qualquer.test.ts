@@ -423,4 +423,37 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'verdadeiro -3',
         ]);
     });
+
+    it('classes com argumentos sem tipo, campos tipados recebendo qualquer e vetores de lógico', async () => {
+        const linhas = await compilarEExecutar('campos-tipados', [
+            'funcao civil(d) { retorna [2024, d, 15] }',
+            'classe Data {',
+            '    ano: número',
+            '    dia: inteiro',
+            '    nome: texto',
+            '    construtor(d, sufixo = "!") {',
+            '        var c = civil(d)',
+            '        isto.ano = c[0]',
+            '        isto.dia = c[2]',
+            '        isto.nome = texto(c[1]) + sufixo',
+            '    }',
+            '    dobroDoDia() { retorna isto.dia * 2 }',
+            '}',
+            'var x = Data(3)',
+            'escreva(x.ano, x.dia, x.nome)',
+            // Instância capturada por função anônima: o slot é uma célula.
+            'funcao executar(f) { f() }',
+            'executar(funcao() {',
+            '    var p = Data(4, "?")',
+            '    executar(funcao() { escreva(p.nome, p.dobroDoDia()) })',
+            '})',
+            // Vetor de lógico: 1 byte por elemento, lido igual pelo código tipado e pelo `qualquer`.
+            'var m = [verdadeiro, falso, verdadeiro]',
+            'm.adicionar(falso)',
+            'funcao terceiro(v) { retorna v[2] }',
+            'escreva(m, texto(terceiro(m)))',
+        ]);
+
+        expect(linhas).toEqual(['2024 15 3!', '4? 30', '[verdadeiro, falso, verdadeiro, falso] verdadeiro']);
+    });
 });

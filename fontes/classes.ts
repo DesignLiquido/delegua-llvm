@@ -1,19 +1,14 @@
 import {
     AcessoMetodo,
     AcessoMetodoOuPropriedade,
-    Classe,
     Literal,
-    Para,
-    Se,
     Super,
-    Variavel,
-    Vetor,
+    Variavel
 } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { tipoEhDicionario, tipoEhInteiroDelegua, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
-import { idsDescendentes } from './excecoes';
 import { VariavelEscopo } from './variavel-escopo';
 import { tipoMetodoQualquer } from './qualquer';
 import { CompiladorLLVM } from './compilador-llvm';
@@ -112,6 +107,9 @@ export async function instanciarClasse(
         const totalParamsConstrutor = funcaoConstrutor.arg_size() - 1;
         for (let i = 0; i < totalParamsConstrutor; i++) {
             const tipoEsperado = funcaoConstrutor.getArg(i + 1).getType();
+            // Parâmetro declarado sem tipo: `qualquer` (ptr*, valor etiquetado), como nas
+            // funções e nos métodos.
+            const parametroSemTipo = !!paramDefsConstrutor[i] && !paramDefsConstrutor[i].tipoDado;
             let argResolvido: llvm.Value | VariavelEscopo;
             let noArgumento: ConstrutoInterface | undefined;
             if (i < argumentos.length) {
@@ -122,10 +120,25 @@ export async function instanciarClasse(
                 if (paramDef?.valorPadrao !== undefined) {
                     noArgumento = paramDef.valorPadrao;
                     argResolvido = await noArgumento.aceitar(this);
+                } else if (parametroSemTipo) {
+                    // Omitido sem valor padrão: nulo, numa caixa (o construtor lê o valor dela).
+                    const caixaNula = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_construtor_nulo', true);
+                    args.push(caixaNula);
+                    continue;
                 } else {
                     args.push(llvm.Constant.getNullValue(tipoEsperado) as unknown as llvm.Value);
                     continue;
                 }
+            }
+            if (parametroSemTipo) {
+                const valorQualquer = this.operandoComoQualquer(
+                    argResolvido,
+                    noArgumento ? this.resolverTipoConstruto(noArgumento) : 'qualquer'
+                );
+                const caixa = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_construtor_qualquer');
+                this.montador.CreateStore(valorQualquer, caixa);
+                args.push(caixa);
+                continue;
             }
             let valor: llvm.Value;
             // Construtores Délégua fazem "load ptr, ptr %arg" para parâmetros texto/lógico/
