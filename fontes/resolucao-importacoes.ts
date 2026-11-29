@@ -8,7 +8,7 @@ import { Declaracao, Classe, FuncaoDeclaracao, InterfaceDeclaracao, Var, Const }
 import { InformacaoElementoSintatico } from '@designliquido/delegua/informacao-elemento-sintatico';
 
 import { ehModuloEmbutido } from './bibliotecas-compilacao';
-import { localizarPacote, PacoteLocalizado } from './pacotes';
+import { localizarPacote, pacoteDeclaradoPrevalece, PacoteLocalizado } from './pacotes';
 import {
     coletarImportacoesLocais,
     criarEstadoEspacosNomes,
@@ -118,7 +118,9 @@ function resolvedorCaminhos(contexto: ContextoResolucao) {
     return (especificador: string, diretorioBase: string): string | null => {
         const relativo = resolverArquivoRelativo(especificador, diretorioBase);
         if (relativo) return relativo;
-        if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(especificador) || ehModuloEmbutido(especificador)) return null;
+        if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(especificador) || ehModuloEmbutidoEm(especificador, diretorioBase)) {
+            return null;
+        }
         const pacote = contexto.pacotes.get(especificador) ?? localizarPacote(especificador, diretorioBase);
         return pacote?.pontoDeEntrada ?? null;
     };
@@ -145,7 +147,7 @@ function extrairPacoteImportado(linha: string, diretorioBase: string, contexto: 
     const correspondencia = regexImportacaoNomeada.exec(linha);
     if (!correspondencia) return null;
     const nome = correspondencia[1];
-    if (ehModuloEmbutido(nome)) return null;
+    if (ehModuloEmbutidoEm(nome, diretorioBase)) return null;
     if (contexto.pacotes.has(nome)) return contexto.pacotes.get(nome);
     return localizarPacote(nome, diretorioBase);
 }
@@ -159,9 +161,18 @@ export function ehImportacaoResolvida(linha: string, diretorioBase: string, cont
     return extrairPacoteImportado(linha, diretorioBase, contexto ?? criarContextoResolucao()) !== null;
 }
 
-function registrarModuloEmbutido(linha: string, contexto: ContextoResolucao): void {
+/**
+ * Verdadeiro se `nome`, importado de um arquivo em `diretorioBase`, é o módulo embutido do
+ * compilador. Um pacote de mesmo nome prevalece quando o pacote que importa o declara como
+ * dependência e ele está instalado (ex.: `estatistica` depende do pacote `matematica`).
+ */
+function ehModuloEmbutidoEm(nome: string, diretorioBase: string): boolean {
+    return ehModuloEmbutido(nome) && !pacoteDeclaradoPrevalece(nome, diretorioBase);
+}
+
+function registrarModuloEmbutido(linha: string, diretorioBase: string, contexto: ContextoResolucao): void {
     const correspondencia = regexImportacaoDinamica.exec(linha) || regexImportacaoNomeada.exec(linha);
-    if (correspondencia && ehModuloEmbutido(correspondencia[1])) {
+    if (correspondencia && ehModuloEmbutidoEm(correspondencia[1], diretorioBase)) {
         contexto.modulosEmbutidos.add(correspondencia[1]);
     }
 }
@@ -251,7 +262,7 @@ export async function resolverEMesclarDeclaracoes(
     }
 
     for (const linha of codigo) {
-        registrarModuloEmbutido(linha, contexto);
+        registrarModuloEmbutido(linha, diretorioBase, contexto);
 
         let caminhoAbsoluto: string;
         const caminhoImportado = extrairCaminhoImportacao(linha);

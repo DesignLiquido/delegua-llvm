@@ -514,13 +514,21 @@ export async function chamarMetodoInstancia(
     const paramDefsMetodo = this.parametrosMetodosClasse.get(nomeClasse)?.get(nomeMetodo) ?? [];
     const args: llvm.Value[] = [objetoPtr];
     // Argumentos omitidos: valor padrão do parâmetro (`metodo(n = 5)`), ou nulo.
-    const argumentosComPadroes: ConstrutoInterface[] = [...argumentos];
+    // Parâmetro variádico (`metodo(...resto)`): os argumentos excedentes num vetor.
+    const argumentosComPadroes: ConstrutoInterface[] = this.agruparArgumentosVariadicos(
+        argumentos,
+        paramDefsMetodo,
+        acesso.hashArquivo,
+        acesso.linha
+    );
     for (let indice = argumentosComPadroes.length; indice < paramDefsMetodo.length; indice++) {
         const padrao = paramDefsMetodo[indice]?.valorPadrao;
         argumentosComPadroes.push(padrao?.aceitar ? padrao : new Literal(acesso.hashArquivo, acesso.linha, padrao ?? null));
     }
     for (const [indiceArgumento, argumentoOriginal] of argumentosComPadroes.entries()) {
         const tipoParamDeclarado = paramDefsMetodo[indiceArgumento]?.tipoDado;
+        // Parâmetro declarado sem tipo: `qualquer` (ptr*, valor etiquetado), como no escopo do método.
+        const parametroSemTipo = !!paramDefsMetodo[indiceArgumento] && !tipoParamDeclarado;
         const argumento = tipoParamDeclarado
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
             : argumentoOriginal;
@@ -542,7 +550,7 @@ export async function chamarMetodoInstancia(
             // — `load ptr, ptr %2`); nesse caso NÃO tratamos como classe direta mesmo que o
             // tipo inferido do argumento seja uma classe conhecida, senão esse load lê os
             // primeiros 8 bytes do próprio objeto como se fossem um ponteiro (lixo).
-            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer';
+            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer' || parametroSemTipo;
             const paramEsperaClasseOuVetorDireto =
                 this.ehTipoObjeto(tipoParamDeclarado) || tipoEhVetor(tipoParamDeclarado);
             if (
@@ -664,7 +672,7 @@ export async function chamarMetodoInstancia(
             // argumento como uma instância de classe passada a um parâmetro `valor: qualquer`
             // (ex.: `criarValor("funcao", instanciaDeClasse)`) corrompe o ponteiro guardado.
             const tipoArgBruto = this.resolverTipoConstruto(argumento as ConstrutoInterface);
-            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer';
+            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer' || parametroSemTipo;
             const paramEsperaClasseOuVetorDireto =
                 this.ehTipoObjeto(tipoParamDeclarado) || tipoEhVetor(tipoParamDeclarado);
             const podeTratarComoClasseOuVetorDireto =

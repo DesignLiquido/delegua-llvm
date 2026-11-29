@@ -826,6 +826,23 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     /**
+     * Com um parâmetro variádico no fim (`...resto`), agrupa os argumentos a partir dele num
+     * literal de vetor de `qualquer`; sem ele, devolve os argumentos como estão.
+     */
+    agruparArgumentosVariadicos(
+        argumentos: ConstrutoInterface[],
+        parametros: ParametroInterface[],
+        hashArquivo: number,
+        linha: number
+    ): ConstrutoInterface[] {
+        const ultimo = parametros?.[parametros.length - 1];
+        if (ultimo?.abrangencia !== 'multiplo') return [...argumentos];
+        const fixos = argumentos.slice(0, parametros.length - 1);
+        const restantes = argumentos.slice(parametros.length - 1);
+        return [...fixos, new Vetor(hashArquivo, linha, restantes, 'qualquer[]')];
+    }
+
+    /**
      * Elementos de um literal de vetor guardados como `qualquer`: algum é `qualquer`, ou há tipos
      * diferentes entre eles (números inteiros e reais contam como o mesmo tipo).
      */
@@ -5287,8 +5304,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 tiposParametros.push(parametro.tipoDado);
             }
 
+            // Parâmetro variádico (`funcao f(a, ...resto)`): os argumentos excedentes num vetor.
             // Argumentos omitidos: valor padrão do parâmetro (`funcao f(a, b = 2)`), ou nulo.
-            const argumentosChamada: ConstrutoInterface[] = [...expressao.argumentos];
+            const argumentosChamada: ConstrutoInterface[] = this.agruparArgumentosVariadicos(
+                expressao.argumentos,
+                construtoCorrespondente.parametros,
+                expressao.hashArquivo,
+                expressao.linha
+            );
             for (let indice = argumentosChamada.length; indice < construtoCorrespondente.parametros.length; indice++) {
                 const padrao = construtoCorrespondente.parametros[indice].valorPadrao;
                 argumentosChamada.push(

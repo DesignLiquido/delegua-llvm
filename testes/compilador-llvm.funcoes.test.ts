@@ -178,3 +178,21 @@ describe('Compilador - Funções', () => {
         expect(resultado).toContain('ret i1');
     });
 });
+
+describe('Compilador - parâmetros variádicos', () => {
+    it('agrupa os argumentos excedentes num vetor, em funções e métodos', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'funcao media(...vetores) { retorna vetores.tamanho() }',
+            'escreva(media([1, 2], [3]))',
+            'classe R {',
+            '    rota(nome, ...funcoes) { retorna funcoes.tamanho() }',
+            '}',
+            'escreva(R().rota("a", 1, 2, 3))',
+        ]);
+
+        // Uma chamada de `media` com um único argumento (o vetor dos excedentes).
+        expect(resultado).toMatch(/call [^(]*@media\(ptr [^,)]*\)/);
+        expect(resultado).toMatch(/call [^(]*@R_rota\(ptr [^,]*, ptr [^,]*, ptr [^,)]*\)/);
+    });
+});
