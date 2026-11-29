@@ -2,6 +2,7 @@ import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 
 import type { CompiladorLLVM } from './compilador-llvm';
 import { VariavelEscopo } from './variavel-escopo';
+import { ErroCompilador } from './erros/erro-compilador';
 import { tipoEhPonteiro, tipoEhVetor } from './ajudantes';
 
 /**
@@ -49,7 +50,11 @@ export function operadorEhComparacao(operador: string): boolean {
  * `+` com texto é `texto`, o resto é `qualquer` (o tipo do resultado só se sabe em tempo de
  * execução). Devolve undefined se nenhum lado é `qualquer`.
  */
-export function tipoOperacaoComQualquer(operador: string, tipoEsquerdo: string, tipoDireito: string): string | undefined {
+export function tipoOperacaoComQualquer(
+    operador: string,
+    tipoEsquerdo: string,
+    tipoDireito: string
+): string | undefined {
     if (tipoEsquerdo !== 'qualquer' && tipoDireito !== 'qualquer') return undefined;
     if (!operadorAceitaQualquer(operador)) return undefined;
     if (operadorEhComparacao(operador)) return 'lógico';
@@ -78,6 +83,12 @@ export function obterDescritorQualquer(this: CompiladorLLVM, nome: string): llvm
  * vão para uma caixa etiquetada (+1, rastreada pelo ARC como temporário).
  */
 export function embalarComoQualquer(this: CompiladorLLVM, valor: llvm.Value): llvm.Value {
+    if (typeof (valor as any)?.getType !== 'function') {
+        // Ex.: função anônima passada a parâmetro sem tipo (valores de função: Etapa 4).
+        throw new ErroCompilador(
+            'Este valor ainda não pode ser usado como `qualquer` (ex.: função anônima passada a parâmetro sem tipo).'
+        );
+    }
     const tipo = valor.getType();
     const construtorTipo = tipo?.constructor;
     if (construtorTipo === llvm.PointerType) return valor;
@@ -86,7 +97,11 @@ export function embalarComoQualquer(this: CompiladorLLVM, valor: llvm.Value): ll
     if (construtorTipo === llvm.IntegerType) {
         if (tipo.isIntegerTy(1)) {
             const funcao = this.obterFuncaoRuntime('delegua_qualquer_de_logico', this.montador.getPtrTy(), [i32]);
-            return this.montador.CreateCall(funcao, [this.montador.CreateZExt(valor, i32, 'logico_i32')], 'qualquer_logico');
+            return this.montador.CreateCall(
+                funcao,
+                [this.montador.CreateZExt(valor, i32, 'logico_i32')],
+                'qualquer_logico'
+            );
         }
         if (tipo.isIntegerTy(64)) {
             const funcao = this.obterFuncaoRuntime('delegua_qualquer_de_longo', this.montador.getPtrTy(), [
@@ -139,9 +154,11 @@ export function operandoComoQualquer(
             const tipoCarregado =
                 construtor === llvm.AllocaInst
                     ? (variavel as llvm.AllocaInst).getAllocatedType()
-                    : TIPOS_ESCALARES.has(tipoDelegua)
-                      ? this.obterTipoLlvm(tipoDelegua)
-                      : this.montador.getPtrTy();
+                    : construtor === llvm.GlobalVariable
+                      ? (variavel as llvm.GlobalVariable).getValueType()
+                      : TIPOS_ESCALARES.has(tipoDelegua)
+                        ? this.obterTipoLlvm(tipoDelegua)
+                        : this.montador.getPtrTy();
             const carregado = this.montador.CreateLoad(tipoCarregado, variavel, 'qualquer_operando');
             return this.embalarComoQualquer(carregado);
         }
@@ -173,7 +190,11 @@ export function operarQualquer(
         const funcao = this.obterFuncaoRuntime('delegua_qualquer_comparar', i32, [i32, ptr, ptr]);
         const codigo = ConstantInt.get(this.contexto, new APInt(32, OPERADORES_COMPARACAO[operador]));
         const resultado = this.montador.CreateCall(funcao, [codigo, esquerdo, direito], 'qualquer_cmp');
-        return this.montador.CreateICmpNE(resultado, ConstantInt.get(this.contexto, new APInt(32, 0)), 'qualquer_cmp_i1');
+        return this.montador.CreateICmpNE(
+            resultado,
+            ConstantInt.get(this.contexto, new APInt(32, 0)),
+            'qualquer_cmp_i1'
+        );
     }
     const funcao = this.obterFuncaoRuntime('delegua_qualquer_operar', ptr, [i32, ptr, ptr]);
     const codigo = ConstantInt.get(this.contexto, new APInt(32, OPERADORES_ARITMETICOS[operador]));
@@ -223,10 +244,14 @@ export function converterQualquerPara(this: CompiladorLLVM, valor: llvm.Value, t
 /**
  * Ajusta um valor ao tipo LLVM esperado pelo contexto (retorno, argumento, variável), quando a
  * diferença é só a de `qualquer` × escalar: um ponteiro onde se espera escalar é um `qualquer`
- * convertido em tempo de execução; um escalar onde se espera ponteiro vai numa caixa etiquetada.
- * Outros casos voltam inalterados.
+ * convertido em tempo de execução; um escalar onde se espera ponteiro vai numa caixa etiquetada;
+ * escalares de tipos diferentes são convertidos (coagirEscalar). Outros casos voltam inalterados.
  */
-export function ajustarQualquerAoTipoLlvm(this: CompiladorLLVM, valor: llvm.Value, tipoEsperado: llvm.Type): llvm.Value {
+export function ajustarQualquerAoTipoLlvm(
+    this: CompiladorLLVM,
+    valor: llvm.Value,
+    tipoEsperado: llvm.Type
+): llvm.Value {
     const construtorValor = valor.getType()?.constructor;
     const construtorEsperado = tipoEsperado?.constructor;
     if (construtorValor === llvm.PointerType && construtorEsperado !== llvm.PointerType) {
@@ -235,11 +260,20 @@ export function ajustarQualquerAoTipoLlvm(this: CompiladorLLVM, valor: llvm.Valu
             if (tipoEsperado.isIntegerTy(64)) return this.converterQualquerPara(valor, 'longo');
             if (tipoEsperado.isIntegerTy(32)) return this.converterQualquerPara(valor, 'inteiro');
         }
-        if (construtorEsperado === llvm.Type && tipoEsperado.isDoubleTy()) return this.converterQualquerPara(valor, 'número');
+        if (construtorEsperado === llvm.Type && tipoEsperado.isDoubleTy())
+            return this.converterQualquerPara(valor, 'número');
         return valor;
     }
-    if (construtorEsperado === llvm.PointerType && construtorValor !== llvm.PointerType && construtorValor !== llvm.StructType) {
+    if (
+        construtorEsperado === llvm.PointerType &&
+        construtorValor !== llvm.PointerType &&
+        construtorValor !== llvm.StructType
+    ) {
         return this.embalarComoQualquer(valor);
+    }
+    // Dois escalares (ex.: `retorna truncado - 1`, inteiro, numa função tipada como número).
+    if (construtorValor !== llvm.PointerType && construtorEsperado !== llvm.PointerType) {
+        return this.coagirEscalar(valor, tipoEsperado, 'ajuste_escalar');
     }
     return valor;
 }
@@ -282,7 +316,9 @@ const TIPOS_METODOS_QUALQUER: { [metodo: string]: string } = {
 
 /** Tipo do resultado de `alvo.metodo()` com `alvo: qualquer`, ou undefined se o método não é embutido. */
 export function tipoMetodoQualquer(metodo: string): string | undefined {
-    return Object.prototype.hasOwnProperty.call(TIPOS_METODOS_QUALQUER, metodo) ? TIPOS_METODOS_QUALQUER[metodo] : undefined;
+    return Object.prototype.hasOwnProperty.call(TIPOS_METODOS_QUALQUER, metodo)
+        ? TIPOS_METODOS_QUALQUER[metodo]
+        : undefined;
 }
 
 /** Vetor temporário (na pilha) com os argumentos como `qualquer`, para o tempo de execução. */
@@ -294,7 +330,12 @@ async function argumentosComoQualquer(
     const ptr = compilador.montador.getPtrTy();
     const valores: llvm.Value[] = [];
     for (const argumento of argumentos) {
-        valores.push(compilador.operandoComoQualquer(await argumento.aceitar(compilador), compilador.resolverTipoConstruto(argumento)));
+        valores.push(
+            compilador.operandoComoQualquer(
+                await argumento.aceitar(compilador),
+                compilador.resolverTipoConstruto(argumento)
+            )
+        );
     }
     const quantidade = ConstantInt.get(compilador.contexto, new APInt(32, valores.length));
     if (valores.length === 0) return { quantidade, vetor: llvm.Constant.getNullValue(ptr) as unknown as llvm.Value };
@@ -304,7 +345,10 @@ async function argumentosComoQualquer(
         const posicao = compilador.montador.CreateInBoundsGEP(
             tipoVetor,
             vetor,
-            [ConstantInt.get(compilador.contexto, new APInt(32, 0)), ConstantInt.get(compilador.contexto, new APInt(32, indice))],
+            [
+                ConstantInt.get(compilador.contexto, new APInt(32, 0)),
+                ConstantInt.get(compilador.contexto, new APInt(32, indice)),
+            ],
             'qualquer_argumento'
         );
         compilador.montador.CreateStore(valor, posicao);
@@ -339,9 +383,18 @@ export function obterIndiceQualquer(this: CompiladorLLVM, alvo: llvm.Value, indi
 }
 
 /** `alvo[indice] = valor` com `alvo: qualquer`. */
-export function definirIndiceQualquer(this: CompiladorLLVM, alvo: llvm.Value, indice: llvm.Value, valor: llvm.Value): void {
+export function definirIndiceQualquer(
+    this: CompiladorLLVM,
+    alvo: llvm.Value,
+    indice: llvm.Value,
+    valor: llvm.Value
+): void {
     const ptr = this.montador.getPtrTy();
-    const funcao = this.obterFuncaoRuntime('delegua_qualquer_indice_definir', llvm.Type.getVoidTy(this.contexto), [ptr, ptr, ptr]);
+    const funcao = this.obterFuncaoRuntime('delegua_qualquer_indice_definir', llvm.Type.getVoidTy(this.contexto), [
+        ptr,
+        ptr,
+        ptr,
+    ]);
     this.montador.CreateCall(funcao, [alvo, indice, valor]);
 }
 
@@ -353,5 +406,9 @@ export function veracidadeQualquer(this: CompiladorLLVM, valor: llvm.Value): llv
         [valor],
         'qualquer_logico'
     );
-    return this.montador.CreateICmpNE(resultado, ConstantInt.get(this.contexto, new APInt(32, 0)), 'qualquer_verdadeiro');
+    return this.montador.CreateICmpNE(
+        resultado,
+        ConstantInt.get(this.contexto, new APInt(32, 0)),
+        'qualquer_verdadeiro'
+    );
 }

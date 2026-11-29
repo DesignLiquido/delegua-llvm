@@ -119,7 +119,14 @@ export async function chamarMetodoTexto(
 
         case 'subtexto': {
             const inicio = await this.carregarArgumentoInteiro(argumentos[0]);
-            const fim = await this.carregarArgumentoInteiro(argumentos[1]);
+            // Sem o fim: até o final do texto.
+            const fim = argumentos[1]
+                ? await this.carregarArgumentoInteiro(argumentos[1])
+                : this.montador.CreateTrunc(
+                      this.montador.CreateCall(this.funcaoStrlen, [strPtr], 'subtexto_strlen'),
+                      this.montador.getInt32Ty(),
+                      'subtexto_fim'
+                  );
             return this.montador.CreateCall(this.funcaoTextoSubtexto, [strPtr, inicio, fim]);
         }
 

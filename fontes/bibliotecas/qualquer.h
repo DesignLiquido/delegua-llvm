@@ -66,6 +66,10 @@ int32_t delegua_qualquer_comparar(int32_t operador, const void* esquerdo, const 
 // Menos unário (+1).
 void* delegua_qualquer_negar(const void* valor);
 
+// `tipo de valor` pela etiqueta (+1): "nulo", "texto", "número", "inteiro", "longo", "lógico",
+// "vetor", "dicionário" ou o nome da classe/objeto.
+char* delegua_qualquer_nome_tipo(const void* valor);
+
 // ─── Métodos e índices (Etapa 2) ─────────────────────────────────────────────
 
 // `alvo.nome(argumentos...)` com `alvo: qualquer`: escolhe a implementação de texto, vetor ou

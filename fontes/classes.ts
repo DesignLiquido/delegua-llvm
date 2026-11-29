@@ -2,6 +2,7 @@ import {
     AcessoMetodo,
     AcessoMetodoOuPropriedade,
     Classe,
+    Literal,
     Para,
     Se,
     Super,
@@ -160,7 +161,7 @@ export async function instanciarClasse(
                     // precisa embrulhar em alloca para o construtor poder fazer load.
                     const valorEhPtrDireto =
                         construtorInstanciaValor !== llvm.GetElementPtrInst &&
-                        construtorInstanciaValor !== llvm.AllocaInst;
+                        (construtorInstanciaValor !== llvm.AllocaInst && construtorInstanciaValor !== llvm.GlobalVariable);
                     if (construtorEsperaPtr && valor && tipoEhPonteiro(valor.getType()) && valorEhPtrDireto) {
                         const tmpAlloca = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'box_arg_ptr');
                         this.montador.CreateStore(valor, tmpAlloca);
@@ -318,7 +319,7 @@ export async function chamarMetodoInstancia(
         let textoSlot = objetoPtr;
         const construtorObjPtr = objetoPtr?.constructor;
         const ehSlotTexto =
-            construtorObjPtr === llvm.AllocaInst ||
+            (construtorObjPtr === llvm.AllocaInst || construtorObjPtr === llvm.GlobalVariable) ||
             construtorObjPtr === llvm.Argument ||
             construtorObjPtr === llvm.GetElementPtrInst;
         if (!ehSlotTexto) {
@@ -491,9 +492,9 @@ export async function chamarMetodoInstancia(
         }
         if (funcaoLlvm) {
             // Para variáveis 'qualquer', variavelLlvm é alloca (ptr-to-ptr): carrega o ptr real.
-            const objPtr = tipoEhPonteiro(objetoPtr?.getType?.())
-                ? this.montador.CreateLoad(this.montador.getPtrTy(), objetoPtr, 'qualquer_obj')
-                : objetoPtr;
+            // Só um slot (variável, campo, parâmetro `qualquer`) precisa de load; o valor de um
+            // acesso encadeado (`isto.campo.metodo()`) já é o objeto.
+            const objPtr = this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer');
             const argsQualquer: llvm.Value[] = [objPtr];
             for (const argumento of argumentos) {
                 const argResolvido = await argumento.aceitar(this);
@@ -527,7 +528,13 @@ export async function chamarMetodoInstancia(
 
     const paramDefsMetodo = this.parametrosMetodosClasse.get(nomeClasse)?.get(nomeMetodo) ?? [];
     const args: llvm.Value[] = [objetoPtr];
-    for (const [indiceArgumento, argumentoOriginal] of argumentos.entries()) {
+    // Argumentos omitidos: valor padrão do parâmetro (`metodo(n = 5)`), ou nulo.
+    const argumentosComPadroes: ConstrutoInterface[] = [...argumentos];
+    for (let indice = argumentosComPadroes.length; indice < paramDefsMetodo.length; indice++) {
+        const padrao = paramDefsMetodo[indice]?.valorPadrao;
+        argumentosComPadroes.push(padrao?.aceitar ? padrao : new Literal(acesso.hashArquivo, acesso.linha, padrao ?? null));
+    }
+    for (const [indiceArgumento, argumentoOriginal] of argumentosComPadroes.entries()) {
         const tipoParamDeclarado = paramDefsMetodo[indiceArgumento]?.tipoDado;
         const argumento = tipoParamDeclarado
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
@@ -562,7 +569,7 @@ export async function chamarMetodoInstancia(
                 // AllocaInst e GEP apontam PARA o ponteiro (precisam de load);
                 // Argument/CallInst/LoadInst já SÃO o ponteiro.
                 const precisaCarregar =
-                    construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GetElementPtrInst;
+                    (construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GlobalVariable) || construtorInstVE === llvm.GetElementPtrInst;
                 args.push(
                     precisaCarregar ? this.montador.CreateLoad(this.montador.getPtrTy(), valVE, 'load_obj_arg') : valVE
                 );
@@ -607,7 +614,7 @@ export async function chamarMetodoInstancia(
                     !tipoEhPonteiro(tipoParamEsperado) &&
                     valVE &&
                     tipoEhPonteiro(valVE.getType()) &&
-                    (construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GetElementPtrInst)
+                    ((construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GlobalVariable) || construtorInstVE === llvm.GetElementPtrInst)
                 ) {
                     args.push(this.montador.CreateLoad(tipoParamEsperado, valVE, 'load_arg_escalar'));
                     continue;
@@ -619,7 +626,7 @@ export async function chamarMetodoInstancia(
                 // temporária para o callee poder fazer o load.
                 const valVEEhPtrDireto =
                     construtorInstVE !== llvm.GetElementPtrInst &&
-                    construtorInstVE !== llvm.AllocaInst &&
+                    (construtorInstVE !== llvm.AllocaInst && construtorInstVE !== llvm.GlobalVariable) &&
                     construtorInstVE !== llvm.Argument;
                 if (valVE && tipoEhPonteiro(valVE?.getType?.()) && valVEEhPtrDireto) {
                     const tmpAllocaVE = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_ptr_box_ve');
@@ -688,7 +695,7 @@ export async function chamarMetodoInstancia(
             // AllocaInst e GetElementPtrInst já são ptr* — passam direto.
             const construtorInstVal = val?.constructor;
             const valEhPtrDireto =
-                construtorInstVal !== llvm.GetElementPtrInst && construtorInstVal !== llvm.AllocaInst;
+                construtorInstVal !== llvm.GetElementPtrInst && (construtorInstVal !== llvm.AllocaInst && construtorInstVal !== llvm.GlobalVariable);
             if (val && tipoEhPonteiro(val.getType()) && valEhPtrDireto) {
                 const tmpAlloca = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_ptr_box');
                 this.montador.CreateStore(val, tmpAlloca);

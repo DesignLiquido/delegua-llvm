@@ -167,6 +167,8 @@ export function compatibilizarIrComLlvm(ir: string, versaoMaior?: number): strin
         '-inf': '0xFFF0000000000000',
     };
     resultado = resultado.replace(/(?<=[\s(,])([+-](?:qnan|inf))\b/g, (literal) => HEX_ESPECIAIS[literal]);
+    // Hexadecimal de double na sintaxe nova (`f0x400921FB54442D18`) → forma antiga (`0x...`).
+    resultado = resultado.replace(/(?<=[\s(,])f0x([0-9A-Fa-f]{16})\b/g, '0x$1');
     // `icmp samesign` (LLVM 20+) é só uma indicação para o otimizador: removê-la mantém a
     // comparação correta.
     if (versaoMaior === undefined || versaoMaior < 20) {

@@ -252,12 +252,12 @@ export async function carregarArgumentoPonteiro(this: CompiladorLLVM, argumento:
         if (tipoEhVetor(tipo)) return this.resolverPonteiroEstruturaVetor(valor);
         if (tipoEhDicionario(tipo)) return this.resolverPonteiroDireto(resolvido);
         if (tipo === 'texto') {
-            return valor.constructor === llvm.Argument || valor.constructor === llvm.AllocaInst
+            return valor.constructor === llvm.Argument || (valor.constructor === llvm.AllocaInst || valor.constructor === llvm.GlobalVariable)
                 ? this.montador.CreateLoad(this.montador.getPtrTy(), valor, 'texto_ptr')
                 : valor;
         }
         // ponteiro / opaco / qualquer: alloca ou GEP guarda o valor; argumento de função já é o valor.
-        if (valor.constructor === llvm.AllocaInst || valor.constructor === llvm.GetElementPtrInst) {
+        if ((valor.constructor === llvm.AllocaInst || valor.constructor === llvm.GlobalVariable) || valor.constructor === llvm.GetElementPtrInst) {
             return this.montador.CreateLoad(this.montador.getPtrTy(), valor, 'ponteiro_val');
         }
         return valor;

@@ -234,6 +234,14 @@ import {
     veracidadeQualquer,
 } from './qualquer';
 import {
+    concluirGlobalNivelSuperior,
+    declararGlobaisNivelSuperior,
+    liberarGlobaisNivelSuperior,
+    prepararGlobalNivelSuperior,
+    registrarUsoGlobal,
+    slotGlobalEmDeclaracao,
+} from './globais';
+import {
     tipoGerenciadoArc,
     emitirArcReter,
     emitirArcLiberar,
@@ -313,6 +321,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     parsearTemplateString: typeof parsearTemplateString;
     resolverTextoInterpolado: typeof resolverTextoInterpolado;
     buscarFormatoLeia: typeof buscarFormatoLeia;
+    // globais.ts
+    declararGlobaisNivelSuperior: typeof declararGlobaisNivelSuperior;
+    concluirGlobalNivelSuperior: typeof concluirGlobalNivelSuperior;
+    liberarGlobaisNivelSuperior: typeof liberarGlobaisNivelSuperior;
+    prepararGlobalNivelSuperior: typeof prepararGlobalNivelSuperior;
+    registrarUsoGlobal: typeof registrarUsoGlobal;
+    slotGlobalEmDeclaracao: typeof slotGlobalEmDeclaracao;
     // qualquer.ts
     ajustarQualquerAoTipoLlvm: typeof ajustarQualquerAoTipoLlvm;
     chamarMetodoQualquer: typeof chamarMetodoQualquer;
@@ -471,6 +486,20 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     protected contemExcecoes: boolean = false;
     /** Funções LLVM já criadas por declararPrototipoFuncao, por declaração. */
     protected prototiposFuncoes: Map<FuncaoDeclaracao, llvm.Function> = new Map();
+    // Variáveis e constantes de nível superior compartilhadas com funções e métodos (globais.ts).
+    globaisNivelSuperior: Map<Declaracao, llvm.GlobalVariable> = new Map();
+    // Globais donos de referência ARC em qualquer função (não entram no quadro de uma função).
+    globaisArc: Set<llvm.Value> = new Set();
+    // Globais lidos ou alterados fora do ponto de entrada, e o global da declaração em compilação.
+    globaisUsados: Set<llvm.Value> = new Set();
+    tiposGlobais: Map<llvm.GlobalVariable, string> = new Map();
+    // `var x = nomeDeFuncao` de nível superior: apelidos resolvidos em tempo de compilação, e o
+    // escopo antes da declaração das funções do programa (funções embutidas).
+    apelidosFuncao: Set<Declaracao> = new Set();
+    escopoAntesDasFuncoes: Map<string, VariavelEscopo> = new Map();
+    globalEmDeclaracao: { nome: string; global: llvm.GlobalVariable } | null = null;
+    // Verdadeiro enquanto o corpo do ponto de entrada (não de funções aninhadas) é compilado.
+    compilandoPontoEntrada = false;
     // Tipo de retorno esperado da função sendo compilada no momento (null = main / desconhecido).
     // Usado para converter i1 → i32 quando a função declara retorno 'inteiro'/'lógico'.
     protected tipoRetornoFuncaoAtual: string | null = null;
@@ -749,6 +778,17 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return valor;
     }
 
+    /**
+     * Tipo de retorno de um método. Sem tipo declarado, o avaliador às vezes informa `vazio` mesmo
+     * com `retorna valor` no corpo: o método devolve então `qualquer` (valor etiquetado).
+     */
+    protected tipoRetornoMetodo(funcao: FuncaoConstruto, ehConstrutor: boolean): string {
+        if (ehConstrutor) return 'vazio';
+        const tipo = funcao.tipo ?? this.inferirTipoRetornoCorpo(funcao.corpo);
+        if (tipo === 'vazio' && this.inferirTipoRetornoCorpo(funcao.corpo) !== 'vazio') return 'qualquer';
+        return tipo;
+    }
+
     protected inferirTipoRetornoCorpo(corpo: Declaracao[]): string {
         if (!corpo) return 'vazio';
         for (const instr of corpo) {
@@ -855,7 +895,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarDeclaracaoClasse(declaracao: Classe): Promise<any> {
         const nomeClasse = declaracao.simbolo.lexema;
-
         // Classe estrangeira com @definicao: emite `declare` via getOrInsertFunction
         // e registra no mapaModulos para despacho sem ponteiro self.
         if (declaracao.estrangeira) {
@@ -1001,9 +1040,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 );
             }
 
-            const tipoRetornoStr: string = ehConstrutor
-                ? 'vazio'
-                : (metodo.funcao.tipo ?? this.inferirTipoRetornoCorpo(metodo.funcao.corpo));
+            const tipoRetornoStr: string = this.tipoRetornoMetodo(metodo.funcao, ehConstrutor);
             // 'vazio' → void; 'nulo' e 'qualquer' → ptr (null pointer / opaque any).
             const tipoRetorno =
                 tipoRetornoStr === 'vazio'
@@ -1020,7 +1057,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             funcoesMetodos.set(metodo.simbolo.lexema, objetoLlvmFuncaoPre);
             this.registrarFuncaoDeleguaArc(objetoLlvmFuncaoPre, nomeFuncaoLlvm, tipoRetornoStr);
 
-            this.metodosClasse.get(nomeClasse).set(metodo.simbolo.lexema, ehConstrutor ? 'vazio' : metodo.funcao.tipo);
+            this.metodosClasse.get(nomeClasse).set(metodo.simbolo.lexema, tipoRetornoStr);
             this.parametrosMetodosClasse.get(nomeClasse).set(metodo.simbolo.lexema, metodo.funcao.parametros);
         }
 
@@ -1029,9 +1066,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const ehConstrutor = metodo.simbolo.lexema === 'construtor';
             const objetoLlvmFuncao = funcoesMetodos.get(metodo.simbolo.lexema);
 
-            const tipoRetornoStr: string = ehConstrutor
-                ? 'vazio'
-                : (metodo.funcao.tipo ?? this.inferirTipoRetornoCorpo(metodo.funcao.corpo));
+            const tipoRetornoStr: string = this.tipoRetornoMetodo(metodo.funcao, ehConstrutor);
 
             // Escopo do método: arg 0 = %self (isto), restantes = parâmetros
             const mapaVariaveis: Map<string, VariavelEscopo> = new Map();
@@ -1657,7 +1692,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const tipoSlot =
                 slotAlvo?.constructor === llvm.AllocaInst
                     ? (slotAlvo as llvm.AllocaInst).getAllocatedType()
-                    : tipoAlvo === 'qualquer' && slotAlvo?.constructor === llvm.Argument
+                    : slotAlvo?.constructor === llvm.GlobalVariable
+                      ? (slotAlvo as llvm.GlobalVariable).getValueType()
+                      : tipoAlvo === 'qualquer' && slotAlvo?.constructor === llvm.Argument
                       ? this.montador.getPtrTy()
                       : undefined;
             if (tipoSlot && ehValorLlvm(valorLlvm)) {
@@ -1773,7 +1810,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             // mesma convenção de dupla indireção). LoadInst/CallInst já são o ptr direto.
             const ehPtrDiretoTexto =
                 construtorInstTexto !== llvm.GetElementPtrInst &&
-                construtorInstTexto !== llvm.AllocaInst &&
+                (construtorInstTexto !== llvm.AllocaInst && construtorInstTexto !== llvm.GlobalVariable) &&
                 construtorInstTexto !== llvm.Argument;
             const textoPtr = ehPtrDiretoTexto
                 ? varLlvmTexto
@@ -2113,8 +2150,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 const ehPonteiroDiretoUnico =
                     this.ehTipoObjeto(valorResolvido.tipo) || tipoEhVetor(valorResolvido.tipo);
                 const origemPrecisaCarregar = ehPonteiroDiretoUnico
-                    ? construtorInstValor === llvm.AllocaInst || construtorInstValor === llvm.GetElementPtrInst
-                    : construtorInstValor === llvm.AllocaInst ||
+                    ? (construtorInstValor === llvm.AllocaInst || construtorInstValor === llvm.GlobalVariable) || construtorInstValor === llvm.GetElementPtrInst
+                    : (construtorInstValor === llvm.AllocaInst || construtorInstValor === llvm.GlobalVariable) ||
                       construtorInstValor === llvm.GetElementPtrInst ||
                       construtorInstValor === llvm.Argument;
                 valorFinal =
@@ -2759,6 +2796,17 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             return Promise.resolve(tipoInferido);
         }
 
+        // `qualquer`: o tipo real só se sabe em tempo de execução, pela etiqueta (qualquer.ts).
+        if (alvo && tipoInferido === 'qualquer') {
+            const ptr = this.montador.getPtrTy();
+            const valor = this.operandoComoQualquer(await alvo.aceitar(this), 'qualquer');
+            return this.montador.CreateCall(
+                this.obterFuncaoRuntime('delegua_qualquer_nome_tipo', ptr, [ptr]),
+                [valor],
+                'qualquer_nome_tipo'
+            );
+        }
+
         return Promise.resolve(
             this.literalTextoArc(tipoInferido)
         );
@@ -3094,7 +3142,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             // por isso usam apenas o tipo LLVM (`tipoEhPonteiro`) para decidir.
             if (this.ehTipoObjeto(tipoDelegua) || tipoEhVetor(tipoDelegua)) {
                 const construtorInst = valor.variavelLlvm?.constructor;
-                const precisaCarregar = construtorInst === llvm.AllocaInst || construtorInst === llvm.GetElementPtrInst;
+                const precisaCarregar = (construtorInst === llvm.AllocaInst || construtorInst === llvm.GlobalVariable) || construtorInst === llvm.GetElementPtrInst;
                 return precisaCarregar
                     ? this.montador.CreateLoad(this.montador.getPtrTy(), valor.variavelLlvm, nomeLoad)
                     : valor.variavelLlvm;
@@ -3241,7 +3289,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarDeclaracaoDefinicaoFuncao(declaracao: FuncaoDeclaracao): Promise<void> {
         const tipoRetorno = this.obterTipoLlvm(declaracao.funcao.tipo);
-
         // Cria a função e a registra no escopo (também permite recursão), a menos que o
         // protótipo já tenha sido declarado.
         const objetoLlvmFuncao = this.declararPrototipoFuncao(declaracao);
@@ -3729,7 +3776,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const ehPonteiroGenerico =
                 inicializadorResolvido instanceof VariavelEscopo &&
                 (inicializadorResolvido.tipo === 'ponteiro' || inicializadorResolvido.tipo === 'qualquer') &&
-                inicializadorResolvido.variavelLlvm?.constructor === llvm.AllocaInst;
+                (inicializadorResolvido.variavelLlvm?.constructor === llvm.AllocaInst || inicializadorResolvido.variavelLlvm?.constructor === llvm.GlobalVariable);
             const objetoPtr = ehPonteiroGenerico
                 ? this.montador.CreateLoad(
                       this.montador.getPtrTy(),
@@ -3931,6 +3978,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         switch (construto.constructor) {
             case Leia:
                 return 'texto';
+            case Agrupamento:
+                // Parênteses têm o tipo da expressão interna (inclusive `qualquer`).
+                return this.resolverTipoConstruto((construto as Agrupamento).expressao) ?? construto.tipo;
             case Binario: {
                 // Só quando o avaliador não inferiu (ex.: operandos vindos de funções de módulo):
                 // aritmética segue o tipo prevalente dos operandos; comparação é lógico.
@@ -4150,7 +4200,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 // Vetores e instâncias de classe são ponteiros diretos (single indirection):
                 // AllocaInst/GEP apontam PARA o ponteiro e precisam de load.
                 const construtorInst = variavelEscopo.variavelLlvm?.constructor;
-                if (construtorInst === llvm.AllocaInst || construtorInst === llvm.GetElementPtrInst) {
+                if ((construtorInst === llvm.AllocaInst || construtorInst === llvm.GlobalVariable) || construtorInst === llvm.GetElementPtrInst) {
                     const valorCarregado = this.montador.CreateLoad(
                         this.montador.getPtrTy(),
                         variavelEscopo.variavelLlvm,
@@ -4554,7 +4604,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     protected resolverPonteiroEstruturaVetor(valor: llvm.Value): llvm.Value {
         if (!valor) return valor;
         const construtor = valor.constructor;
-        if (construtor === llvm.AllocaInst || construtor === llvm.GetElementPtrInst) {
+        if ((construtor === llvm.AllocaInst || construtor === llvm.GlobalVariable) || construtor === llvm.GetElementPtrInst) {
             return this.montador.CreateLoad(this.montador.getPtrTy(), valor, 'vetor_ptr');
         }
         return valor;
@@ -4567,6 +4617,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         nome: string,
         inicializarNulo: boolean = false
     ): llvm.AllocaInst {
+        // Slot da variável de nível superior em declaração: o global (globais.ts).
+        const slotGlobal = this.slotGlobalEmDeclaracao(tipo, nome);
+        if (slotGlobal) return slotGlobal as unknown as llvm.AllocaInst;
+
         const funcaoAtual = this.montador.GetInsertBlock().getParent();
         const blocoEntrada = funcaoAtual.getEntryBlock();
 
@@ -4646,7 +4700,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const llvmVal = objVar.variavelLlvm;
         if (
             llvmVal &&
-            llvmVal.constructor === llvm.AllocaInst &&
+            (llvmVal.constructor === llvm.AllocaInst || llvmVal.constructor === llvm.GlobalVariable) &&
             this.ehTipoObjeto(objVar.tipo)
         ) {
             return this.montador.CreateLoad(this.montador.getPtrTy(), llvmVal, 'load_obj_ptr');
@@ -4695,7 +4749,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 return valorLlvm;
             }
             const ehPtrDireto =
-                construtorInst !== llvm.GetElementPtrInst && construtorInst !== llvm.AllocaInst && construtorInst !== llvm.Argument;
+                construtorInst !== llvm.GetElementPtrInst && (construtorInst !== llvm.AllocaInst && construtorInst !== llvm.GlobalVariable) && construtorInst !== llvm.Argument;
             return ehPtrDireto ? valorLlvm : this.montador.CreateLoad(this.montador.getPtrTy(), valorLlvm, 'ptr_direto');
         }
         return resolvido as llvm.Value;
@@ -4816,6 +4870,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         if (valor.getType()?.constructor === llvm.Type) {
             return this.montador.CreateFPToSI(valor, this.montador.getInt32Ty(), 'double_para_int');
         }
+        // `qualquer` (ponteiro): convertido pela etiqueta em tempo de execução.
+        if (valor.getType()?.constructor === llvm.PointerType) {
+            return this.converterQualquerPara(valor, 'inteiro');
+        }
         return valor;
     }
 
@@ -4838,6 +4896,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         } else {
             valor = resolvido as llvm.Value;
         }
+        // `qualquer` (ponteiro): convertido pela etiqueta em tempo de execução.
+        if (valor.getType()?.constructor === llvm.PointerType) {
+            return this.converterQualquerPara(valor, 'número');
+        }
         // Converte i32 → double se necessário
         if ((resolvido instanceof VariavelEscopo ? resolvido.tipo : argumento.tipo) === 'inteiro') {
             return this.montador.CreateSIToFP(valor, this.montador.getDoubleTy(), 'int_para_double');
@@ -4852,6 +4914,24 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const nomeEntidadeChamada = (expressao.entidadeChamada as Variavel).simbolo.lexema;
             if (this.registroClasses.has(nomeEntidadeChamada)) {
                 return await this.instanciarClasse(nomeEntidadeChamada, expressao.argumentos);
+            }
+            // inteiro(x), longo(x), numero(x), real(x) com x `qualquer`: conversão pela etiqueta
+            // (número é truncado; texto é interpretado), em tempo de execução (qualquer.ts).
+            const conversoesQualquer: { [nome: string]: string } = {
+                inteiro: 'inteiro',
+                longo: 'longo',
+                numero: 'número',
+                número: 'número',
+                real: 'número',
+                decimal: 'número',
+            };
+            if (
+                conversoesQualquer[nomeEntidadeChamada] &&
+                expressao.argumentos.length === 1 &&
+                this.resolverTipoConstruto(expressao.argumentos[0]) === 'qualquer'
+            ) {
+                const valor = this.operandoComoQualquer(await expressao.argumentos[0].aceitar(this), 'qualquer');
+                return this.converterQualquerPara(valor, conversoesQualquer[nomeEntidadeChamada]);
             }
             // inteiro(x) com x numérico converte o valor; com texto, chama a função C (atoi).
             if (nomeEntidadeChamada === 'inteiro' && expressao.argumentos.length === 1) {
@@ -4936,7 +5016,16 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 tiposParametros.push(parametro.tipoDado);
             }
 
-            for (const [indice, argumento] of expressao.argumentos.entries()) {
+            // Argumentos omitidos: valor padrão do parâmetro (`funcao f(a, b = 2)`), ou nulo.
+            const argumentosChamada: ConstrutoInterface[] = [...expressao.argumentos];
+            for (let indice = argumentosChamada.length; indice < construtoCorrespondente.parametros.length; indice++) {
+                const padrao = construtoCorrespondente.parametros[indice].valorPadrao;
+                argumentosChamada.push(
+                    padrao?.aceitar ? padrao : new Literal(expressao.hashArquivo, expressao.linha, padrao ?? null)
+                );
+            }
+
+            for (const [indice, argumento] of argumentosChamada.entries()) {
                 // Parâmetros texto/dicionário seguem a convenção ptr* (dupla indireção): o corpo
                 // da função faz `load ptr, ptr %arg` antes de usar o valor — a mesma convenção
                 // das chamadas de método. O valor vai numa caixa temporária própria, para que
@@ -5034,7 +5123,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarExpressaoDeVariavel(expressao: Variavel | Constante): Promise<VariavelEscopo> {
         try {
-            return Promise.resolve(this.pilhaVariaveisEscopo.obterValor(expressao.simbolo.lexema));
+            const variavel = this.pilhaVariaveisEscopo.obterValor(expressao.simbolo.lexema);
+            this.registrarUsoGlobal(variavel);
+            return Promise.resolve(variavel);
         } catch {
             // Classes estrangeiras são espaços de nome, não variáveis: retorna sentinela.
             if (this.classesEstrangeiras.has(expressao.simbolo.lexema)) {
@@ -5103,12 +5194,23 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.criarSubprogramaDebug(funcaoInicio, 'main', 1);
         this.iniciarQuadroArc();
 
+        this.compilandoPontoEntrada = true;
         for (const declaracao of declaracoes) {
+            // Variável de nível superior: o slot dela é o global compartilhado com as funções.
+            // Apelido de função (globais.ts): já resolvido, não gera código.
+            if (this.apelidosFuncao.has(declaracao)) continue;
+            const ehVariavelNivelSuperior = declaracao instanceof Var || declaracao instanceof Const;
+            if (ehVariavelNivelSuperior) this.prepararGlobalNivelSuperior(declaracao as Var | Const);
             await declaracao.aceitar(this);
+            if (ehVariavelNivelSuperior) this.concluirGlobalNivelSuperior(declaracao as Var | Const);
         }
+        this.compilandoPontoEntrada = false;
 
         this.finalizarSubprogramaDebug();
 
+
+        // Globais de nível superior não pertencem ao quadro do ponto de entrada: solta-os aqui.
+        this.liberarGlobaisNivelSuperior();
 
         // Término normal: o modo estrito de DELEGUA_ARC_DEPURACAO só acusa vazamentos nesse caso.
         this.montador.CreateCall(this.obterFuncaoRuntime('delegua_arc_fim_normal', llvm.Type.getVoidTy(this.contexto), []), []);
@@ -5425,10 +5527,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
         // Assinaturas de todas as funções do nível superior, antes de classes e corpos: métodos
         // e funções podem chamar funções declaradas mais adiante.
+        this.escopoAntesDasFuncoes = new Map(this.pilhaVariaveisEscopo.topoDaPilha());
         const declaracoesFuncoesNivelSuperior = todasDeclaracoes.filter((d) => d instanceof FuncaoDeclaracao);
         for (const declaracao of declaracoesFuncoesNivelSuperior) {
             this.declararPrototipoFuncao(declaracao as FuncaoDeclaracao);
         }
+
+        // Variáveis e constantes de nível superior como globais, antes de classes e corpos de
+        // funções, que podem lê-las e alterá-las (globais.ts).
+        this.declararGlobaisNivelSuperior(todasDeclaracoes);
 
         // Interfaces antes das classes: métodos e funções podem receber parâmetros de interface.
         for (const declaracao of todasDeclaracoes) {
@@ -5584,6 +5691,12 @@ CompiladorLLVM.prototype.coletarDicionarioEmVetor = coletarDicionarioEmVetor;
 CompiladorLLVM.prototype.embalarValorParaDicionario = embalarValorParaDicionario;
 CompiladorLLVM.prototype.embalarValorEmHeap = embalarValorEmHeap;
 CompiladorLLVM.prototype.ajustarQualquerAoTipoLlvm = ajustarQualquerAoTipoLlvm;
+CompiladorLLVM.prototype.declararGlobaisNivelSuperior = declararGlobaisNivelSuperior;
+CompiladorLLVM.prototype.concluirGlobalNivelSuperior = concluirGlobalNivelSuperior;
+CompiladorLLVM.prototype.liberarGlobaisNivelSuperior = liberarGlobaisNivelSuperior;
+CompiladorLLVM.prototype.prepararGlobalNivelSuperior = prepararGlobalNivelSuperior;
+CompiladorLLVM.prototype.registrarUsoGlobal = registrarUsoGlobal;
+CompiladorLLVM.prototype.slotGlobalEmDeclaracao = slotGlobalEmDeclaracao;
 CompiladorLLVM.prototype.chamarMetodoQualquer = chamarMetodoQualquer;
 CompiladorLLVM.prototype.definirIndiceQualquer = definirIndiceQualquer;
 CompiladorLLVM.prototype.obterIndiceQualquer = obterIndiceQualquer;

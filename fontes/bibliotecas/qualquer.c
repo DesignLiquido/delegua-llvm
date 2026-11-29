@@ -333,3 +333,34 @@ void* delegua_qualquer_negar(const void* valor) {
         default: return delegua_qualquer_de_numero(-delegua_qualquer_para_numero(valor));
     }
 }
+
+DELEGUA_TEXTO_ESTATICO(nome_nulo, "nulo");
+DELEGUA_TEXTO_ESTATICO(nome_texto, "texto");
+DELEGUA_TEXTO_ESTATICO(nome_numero, "número");
+DELEGUA_TEXTO_ESTATICO(nome_inteiro, "inteiro");
+DELEGUA_TEXTO_ESTATICO(nome_longo, "longo");
+DELEGUA_TEXTO_ESTATICO(nome_logico, "lógico");
+DELEGUA_TEXTO_ESTATICO(nome_vetor, "vetor");
+DELEGUA_TEXTO_ESTATICO(nome_dicionario, "dicionário");
+DELEGUA_TEXTO_ESTATICO(nome_funcao, "função");
+DELEGUA_TEXTO_ESTATICO(nome_objeto, "objeto");
+
+char* delegua_qualquer_nome_tipo(const void* valor) {
+    switch (delegua_qualquer_tipo(valor)) {
+        case DELEGUA_TIPO_NULO: return DELEGUA_TEXTO(nome_nulo);
+        case DELEGUA_TIPO_TEXTO:
+        case DELEGUA_TIPO_DESCONHECIDO: return DELEGUA_TEXTO(nome_texto);
+        case DELEGUA_TIPO_NUMERO: return DELEGUA_TEXTO(nome_numero);
+        case DELEGUA_TIPO_INTEIRO: return DELEGUA_TEXTO(nome_inteiro);
+        case DELEGUA_TIPO_LONGO: return DELEGUA_TEXTO(nome_longo);
+        case DELEGUA_TIPO_LOGICO: return DELEGUA_TEXTO(nome_logico);
+        case DELEGUA_TIPO_VETOR: return DELEGUA_TEXTO(nome_vetor);
+        case DELEGUA_TIPO_DICIONARIO: return DELEGUA_TEXTO(nome_dicionario);
+        case DELEGUA_TIPO_FUNCAO: return DELEGUA_TEXTO(nome_funcao);
+        default: {
+            const ArcDescritor* descritor = delegua_arc_descritor(valor, NULL);
+            if (descritor && descritor->nome) return delegua_arc_texto_copiar(descritor->nome);
+            return DELEGUA_TEXTO(nome_objeto);
+        }
+    }
+}
