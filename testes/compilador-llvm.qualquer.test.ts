@@ -236,4 +236,99 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['1', '10 q', '13 17', '2020 1999', '7', 'q(10)']);
     });
+
+    it('valores de função e fechamentos (capturas por referência, inclusive depois de retornar)', async () => {
+        const linhas = await compilarEExecutar('fechamentos', [
+            'funcao aplicar(f, x) { retorna f(x) }',
+            'funcao dobro(n) { retorna n * 2 }',
+            'escreva(aplicar(dobro, 21))',
+            'escreva(aplicar(funcao(n) { retorna n + 1 }, 41))',
+            'funcao contador() {',
+            '    var total = 0',
+            '    retorna funcao() {',
+            '        total = total + 1',
+            '        retorna total',
+            '    }',
+            '}',
+            'var c = contador()',
+            'c()',
+            'c()',
+            'escreva(c())',
+            'var chamado = falso',
+            'funcao executar(f) { f() }',
+            'executar(funcao() { chamado = verdadeiro })',
+            'escreva(chamado)',
+            'var lista = []',
+            'funcao registrar(nome, f) { lista.adicionar({"nome": nome, "f": f}) }',
+            'var prefixo = ">"',
+            'registrar("a", funcao() { retorna prefixo + "a" })',
+            'registrar("b", funcao() { retorna prefixo + "b" })',
+            'prefixo = "#"',
+            'var i = 0',
+            'enquanto i < lista.tamanho() {',
+            '    var item = lista[i]',
+            '    var f = item["f"]',
+            '    escreva(item["nome"], f())',
+            '    i = i + 1',
+            '}',
+        ]);
+
+        expect(linhas).toEqual(['42', '42', '3', '1', 'a #a', 'b #b']);
+    });
+
+    it('laço cujo corpo termina em retorna', async () => {
+        const linhas = await compilarEExecutar('laco-retorna', [
+            'funcao primeiroPar(v) {',
+            '    var i = 0',
+            '    enquanto verdadeiro {',
+            '        se v[i] % 2 == 0 { retorna v[i] }',
+            '        i = i + 1',
+            '        se i >= v.tamanho() { retorna -1 }',
+            // O corpo do laço termina em `retorna`: não pode haver salto de volta depois dele.
+            '        retorna primeiroPar([v[i]])',
+            '    }',
+            '}',
+            'escreva(primeiroPar([3, 8]))',
+            'escreva(primeiroPar([3, 5]))',
+        ]);
+
+        expect(linhas).toEqual(['8', '-1']);
+    });
+
+    it('tipos inferidos pelo avaliador corrigidos pelo compilador', async () => {
+        const linhas = await compilarEExecutar('inferencia', [
+            // Literal com elementos de tipos diferentes: vetor de qualquer.
+            'var casos = [["seno", [-1.0], -0.84], ["x", [2.0], 1.0]]',
+            'escreva(casos)',
+            // NaN é diferente de si mesmo.
+            'var n = 0 / 0',
+            'escreva(texto(n != n))',
+            // inteiro (tamanho - 1) numa variável que o avaliador tipou como número.
+            'funcao ultimo(v) {',
+            '    var ultima = v.tamanho() - 1',
+            '    retorna ultima',
+            '}',
+            'escreva(ultimo(["a", "b", "c"]))',
+            // `retorna` dentro de `se` dentro de `enquanto`: o valor devolvido continua vivo.
+            'funcao entreAspas(t) {',
+            '    var i = 1',
+            '    var resultado = ""',
+            '    enquanto i < t.tamanho() {',
+            '        se t[i] == "x" { retorna resultado }',
+            '        resultado = resultado + t[i]',
+            '        i = i + 1',
+            '    }',
+            '    retorna nulo',
+            '}',
+            'escreva(entreAspas("\'abxcd"))',
+            // `nao` guardado em variável.
+            'funcao normal(c) {',
+            '    var resultado = nao (c == " ")',
+            '    retorna resultado',
+            '}',
+            'escreva(texto(normal("a")), texto(normal(" ")))',
+        ]);
+
+        expect(linhas).toEqual(['[[seno, [-1], -0.84], [x, [2], 1]]', 'verdadeiro', '2', 'ab', 'verdadeiro falso']);
+    });
 });

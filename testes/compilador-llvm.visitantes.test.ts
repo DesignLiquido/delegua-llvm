@@ -465,7 +465,9 @@ describe('Compilador LLVM - visitantes', () => {
         it('tipoElementoVetor extrai tipo de vetor<T> e T[]', () => {
             expect(tipoElementoVetor('inteiro[]')).toBe('inteiro');
             expect(tipoElementoVetor('vetor<número>')).toBe('número');
-            expect(tipoElementoVetor('vetor')).toBe('inteiro');
+            // `vetor` sem tipo de elemento guarda valores de qualquer tipo (etiquetados).
+            expect(tipoElementoVetor('vetor')).toBe('qualquer');
+            expect(tipoElementoVetor('desconhecido')).toBe('inteiro');
         });
 
         it('incrementoEhPositivo retorna falso para incremento não-unário', () => {

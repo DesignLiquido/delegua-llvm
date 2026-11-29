@@ -133,6 +133,13 @@ export function operandoComoQualquer(
     operando: llvm.Value | VariavelEscopo,
     tipoDelegua: string
 ): llvm.Value {
+    // Função nomeada usada como valor (ex.: passada a parâmetro sem tipo): objeto de função.
+    if (operando instanceof VariavelEscopo && operando.variavelLlvm?.constructor === llvm.Function) {
+        return this.criarValorFuncaoNomeada(operando.variavelLlvm as llvm.Function, operando.construtoVariavel);
+    }
+    if ((operando as llvm.Value)?.constructor === llvm.Function) {
+        return this.criarValorFuncaoNomeada(operando as llvm.Function);
+    }
     if (operando instanceof VariavelEscopo) {
         const variavel = operando.variavelLlvm;
         const construtor = variavel?.constructor;

@@ -43,6 +43,16 @@ function tipoVariavelNivelSuperior(
         }
     }
     let tipo = declaracao.tipo;
+    // Mesma regra de visitarDeclaracaoVar: tipo só inferido e inicializador `qualquer`.
+    if (
+        declaracao instanceof Var &&
+        !declaracao.tipoExplicito &&
+        (tipo !== 'qualquer') &&
+        inicializador &&
+        compilador.resolverTipoConstruto(inicializador) === 'qualquer'
+    ) {
+        tipo = 'qualquer';
+    }
     if (declaracao instanceof Const) {
         return tipo === 'qualquer' ? (compilador.resolverTipoConstruto(inicializador) ?? 'qualquer') : tipo;
     }

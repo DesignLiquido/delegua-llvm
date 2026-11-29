@@ -119,7 +119,7 @@ function comoQualquerProprio(this: CompiladorLLVM, valor: llvm.Value, jaProprio:
 }
 
 /** Converte um `qualquer` para o argumento LLVM de um parâmetro Delégua (mesma convenção das chamadas). */
-function argumentoParaParametro(
+export function argumentoParaParametro(
     this: CompiladorLLVM,
     valor: llvm.Value,
     tipoParametro: string | undefined,

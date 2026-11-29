@@ -13,6 +13,7 @@
 
 extern const ArcDescritor delegua_descritor_vetor;
 extern const ArcDescritor delegua_descritor_dicionario;
+extern const ArcDescritor delegua_descritor_funcao;
 
 int32_t delegua_qualquer_tipo(const void* valor) {
     if (!valor) return DELEGUA_TIPO_NULO;
@@ -26,6 +27,7 @@ int32_t delegua_qualquer_tipo(const void* valor) {
     if (descritor == &delegua_descritor_logico) return DELEGUA_TIPO_LOGICO;
     if (descritor == &delegua_descritor_vetor) return DELEGUA_TIPO_VETOR;
     if (descritor == &delegua_descritor_dicionario) return DELEGUA_TIPO_DICIONARIO;
+    if (descritor == &delegua_descritor_funcao) return DELEGUA_TIPO_FUNCAO;
     return DELEGUA_TIPO_OBJETO;
 }
 
@@ -182,6 +184,7 @@ static void formatar(Construtor* c, const void* valor, int profundidade) {
         case DELEGUA_TIPO_LOGICO: acrescentar(c, *(const uint8_t*)valor ? "verdadeiro" : "falso"); return;
         case DELEGUA_TIPO_VETOR: formatar_vetor(c, (const Vetor*)valor, profundidade); return;
         case DELEGUA_TIPO_DICIONARIO: formatar_dicionario(c, (Dicionario*)valor, profundidade); return;
+        case DELEGUA_TIPO_FUNCAO: acrescentar(c, "<função>"); return;
         default: {
             const ArcDescritor* descritor = delegua_arc_descritor(valor, NULL);
             acrescentar(c, "<objeto ");

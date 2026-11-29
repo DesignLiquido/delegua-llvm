@@ -8,7 +8,7 @@ interface BibliotecaCompilacao {
 }
 
 const BIBLIOTECAS_NUCLEO: BibliotecaCompilacao = {
-    arquivosC: ['arc.c', 'padrao.c', 'texto.c', 'vetor.c', 'dicionario.c', 'excecoes.c', 'qualquer.c', 'qualquer-metodos.c'],
+    arquivosC: ['arc.c', 'padrao.c', 'texto.c', 'vetor.c', 'dicionario.c', 'excecoes.c', 'qualquer.c', 'qualquer-metodos.c', 'funcoes.c'],
     // -lm: necessário para pow() (operador **), que é sintaxe núcleo, não opcional.
     flagsLink: ['-lm'],
 };
