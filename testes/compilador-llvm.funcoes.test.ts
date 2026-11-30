@@ -69,8 +69,9 @@ describe('Compilador - Funções', () => {
 
         expect(resultado).toBeTruthy();
         expect(resultado).toContain('define i32 @divisao_inteira(i32 %0, i32 %1)');
-        expect(resultado).toContain('  %2 = sdiv i32 %0, %1');
-        expect(resultado).toContain('  ret i32 %2');
+        // Arredonda para baixo, como no interpretador: quociente truncado menos o ajuste.
+        expect(resultado).toContain('  %divisao_quociente = sdiv i32 %0, %1');
+        expect(resultado).toContain('  ret i32 %divisao_inteira');
     });
 
     it('Operações encadeadas, operandos inteiros', async () => {

@@ -592,13 +592,6 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'var d = {"a": 1}',
             'd["a"] += 2',
             'escreva(v, w, d["a"])',
-            // Divisão inteira.
-            'var i: inteiro = 7',
-            'var dois: inteiro = 2',
-            'funcao dividir(a, b) { retorna a \\ b }',
-            'escreva(i \\ dois, 9 \\ dois, dividir(i, dois), 7.5 \\ 2)',
-            'i \\= 2',
-            'escreva(i)',
         ]);
 
         expect(linhas).toEqual([
@@ -608,8 +601,28 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '6 3 ab1!',
             '8 cd',
             '[6, 2] [ax1] 3',
-            '3 4 3 3',
-            '3',
         ]);
+    });
+
+    it('divisão inteira arredonda para baixo, como no interpretador', async () => {
+        const linhas = await compilarEExecutar('divisao-inteira', [
+            'var i: inteiro = -7',
+            'var s: inteiro = 7',
+            'var dois: inteiro = 2',
+            'var menos: inteiro = -2',
+            'escreva(i \\ dois, s \\ menos, i \\ menos, s \\ dois, i \\ 7, s \\ 2)',
+            'funcao dividir(a, b) { retorna a \\ b }',
+            'escreva(dividir(i, dois), dividir(s, menos), dividir(i, menos), dividir(-7.5, 2), dividir(7.5, 2))',
+            'var x: número = -7.5',
+            'escreva(x \\ 2, 7.5 \\ 2)',
+            'var l: longo = -7',
+            'var m: longo = 2',
+            'escreva(l \\ m, dividir(l, m))',
+            'i \\= 2',
+            'x \\= 2',
+            'escreva(i, x)',
+        ]);
+
+        expect(linhas).toEqual(['-4 -4 3 3 -1 3', '-4 -4 3 -4 3', '-4 3', '-4 -4', '-4 -4']);
     });
 });

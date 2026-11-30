@@ -132,20 +132,35 @@ export function resolverDivisao(
     return Promise.resolve(this.montador.CreateFDiv(operandoEsquerdo.valor, operandoDireito.valor));
 }
 
-/** Divisão inteira (`\`): trunca em direção a zero, como delegua_qualquer_operar. */
+/**
+ * Divisão inteira (`\`), como no interpretador: arredonda para baixo (`-7 \ 2` é -4). Mesma regra
+ * de delegua_qualquer_operar.
+ */
 export function resolverDivisaoInteira(
     this: CompiladorLLVM,
     operandoEsquerdo: OperandoInterface,
     operandoDireito: OperandoInterface
 ): Promise<llvm.Value> {
     if (tipoEhInteiroDelegua(operandoEsquerdo.tipo) && tipoEhInteiroDelegua(operandoDireito.tipo)) {
-        return Promise.resolve(this.montador.CreateSDiv(operandoEsquerdo.valor, operandoDireito.valor));
+        const a = operandoEsquerdo.valor;
+        const b = operandoDireito.valor;
+        const quociente = this.montador.CreateSDiv(a, b, 'divisao_quociente');
+
+        // Com resto e sinais diferentes, o quociente truncado está 1 acima.
+        const zero = llvm.Constant.getNullValue(a.getType()) as unknown as llvm.Value;
+        const resto = this.montador.CreateSRem(a, b, 'divisao_resto');
+        const temResto = this.montador.CreateICmpNE(resto, zero, 'divisao_tem_resto');
+        const sinaisDiferentes = this.montador.CreateICmpSLT(this.montador.CreateXor(a, b), zero, 'divisao_sinais');
+        const ajustar = this.montador.CreateAnd(temResto, sinaisDiferentes, 'divisao_ajustar');
+        return Promise.resolve(
+            this.montador.CreateSub(quociente, this.montador.CreateZExt(ajustar, a.getType()), 'divisao_inteira')
+        );
     }
 
     const double = this.montador.getDoubleTy();
-    const funcaoTrunc = this.obterFuncaoRuntime('trunc', double, [double]);
+    const funcaoFloor = this.obterFuncaoRuntime('floor', double, [double]);
     const quociente = this.montador.CreateFDiv(operandoEsquerdo.valor, operandoDireito.valor);
-    return Promise.resolve(this.montador.CreateCall(funcaoTrunc, [quociente], 'divisao_inteira'));
+    return Promise.resolve(this.montador.CreateCall(funcaoFloor, [quociente], 'divisao_inteira'));
 }
 
 export function resolverModulo(
