@@ -51,11 +51,14 @@ descrever('Runtime - saída do console em UTF-8 (Windows)', () => {
         });
         const programa = path.join(diretorio, 'console.exe');
 
+        // windowsHide: console próprio, oculto. No console de quem executa os testes, os programas dos
+        // outros testes, em paralelo, também mudam e restauram a página de código (e o `chcp 850`
+        // ficaria nele depois do teste).
         const saida = await new Promise<string>((resolver, rejeitar) =>
             execFile(
                 'cmd.exe',
                 ['/d', '/s', '/c', `"chcp 850 >nul & "${programa}" & echo depois: & "${auxiliar}""`],
-                { encoding: 'utf-8', windowsVerbatimArguments: true },
+                { encoding: 'utf-8', windowsVerbatimArguments: true, windowsHide: true },
                 (erro, stdout) => (erro ? rejeitar(erro) : resolver(stdout))
             )
         );
