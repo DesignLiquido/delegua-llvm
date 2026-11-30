@@ -107,6 +107,24 @@ typedef struct ArcQuadroLimpeza {
 } ArcQuadroLimpeza;
 
 void delegua_arc_quadro_empilhar(ArcQuadroLimpeza* quadro);
+
+// Espaço na pilha para um quadro com `n` slots, para código C do tempo de execução que chama
+// de volta código Delégua: uma exceção (longjmp) que atravesse a função C pula as liberações
+// dela, e o quadro faz com que o desenrolar as faça. Uso:
+//     DELEGUA_ARC_QUADRO(limpeza, 1);
+//     limpeza.quadro.slots[0] = (void**)&variavel;
+//     delegua_arc_quadro_empilhar(&limpeza.quadro);
+//     ... chamadas ...
+//     delegua_arc_quadro_desempilhar(&limpeza.quadro);
+// Os slots devem conter um ponteiro +1 ou NULL sempre que uma chamada puder lançar.
+#define DELEGUA_ARC_QUADRO(nome, n)                                    \
+    union {                                                            \
+        ArcQuadroLimpeza quadro;                                       \
+        char espaco[sizeof(ArcQuadroLimpeza) + (n) * sizeof(void**)];  \
+    } nome;                                                            \
+    nome.quadro.anterior = NULL;                                       \
+    nome.quadro.quantidade = (n)
+
 // Saída normal da função (antes do `ret`).
 void delegua_arc_quadro_desempilhar(ArcQuadroLimpeza* quadro);
 // Topo atual (guardado por cada `tente` ao instalar o tratador).

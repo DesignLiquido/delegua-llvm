@@ -203,16 +203,24 @@ static void ordenar_indices(ContextoOrdenacao* contexto, int* indices, int* auxi
 static void* ordenar_vetor(Vetor* v, void* funcao) {
     int n = v->tamanho;
     if (n > 1) {
-        ContextoOrdenacao contexto = {(void**)calloc((size_t)n, sizeof(void*)), funcao};
-        int* indices = (int*)calloc((size_t)n, sizeof(int));
-        int* auxiliar = (int*)calloc((size_t)n, sizeof(int));
-        char* copia = (char*)malloc((size_t)n * (size_t)v->tam_elem);
-        if (!contexto.valores || !indices || !auxiliar || !copia) abort();
+        // Memória de trabalho em alocações ARC, num quadro de limpeza: o comparador pode lançar.
+        Vetor* valores = delegua_vetor_criar(n, (int)sizeof(void*), 1);
+        int* indices = (int*)delegua_arc_alocar((size_t)n * sizeof(int), NULL);
+        int* auxiliar = (int*)delegua_arc_alocar((size_t)n * sizeof(int), NULL);
+        char* copia = (char*)delegua_arc_alocar((size_t)n * (size_t)v->tam_elem, NULL);
+        DELEGUA_ARC_QUADRO(limpeza, 4);
+        limpeza.quadro.slots[0] = (void**)&valores;
+        limpeza.quadro.slots[1] = (void**)&indices;
+        limpeza.quadro.slots[2] = (void**)&auxiliar;
+        limpeza.quadro.slots[3] = (void**)&copia;
+        delegua_arc_quadro_empilhar(&limpeza.quadro);
+        ContextoOrdenacao contexto = {(void**)valores->ptr, funcao};
         for (int i = 0; i < n; i++) {
             contexto.valores[i] = elemento_vetor(v, i);
             indices[i] = i;
         }
         ordenar_indices(&contexto, indices, auxiliar, n);
+        delegua_arc_quadro_desempilhar(&limpeza.quadro);
         // Reordena os bytes dos elementos (ponteiros de vetores gerenciados mudam só de lugar).
         memcpy(copia, v->ptr, (size_t)n * (size_t)v->tam_elem);
         for (int i = 0; i < n; i++) {
@@ -220,11 +228,10 @@ static void* ordenar_vetor(Vetor* v, void* funcao) {
                    copia + (size_t)indices[i] * (size_t)v->tam_elem,
                    (size_t)v->tam_elem);
         }
-        for (int i = 0; i < n; i++) delegua_arc_liberar(contexto.valores[i]);
-        free(copia);
-        free(auxiliar);
-        free(indices);
-        free(contexto.valores);
+        delegua_arc_liberar(copia);
+        delegua_arc_liberar(auxiliar);
+        delegua_arc_liberar(indices);
+        delegua_arc_liberar(valores);
     }
     // Ordena no próprio vetor e o devolve (+1), como a ordenação tipada.
     delegua_arc_reter(v);
@@ -233,8 +240,13 @@ static void* ordenar_vetor(Vetor* v, void* funcao) {
 
 static void* filtrar_vetor(Vetor* v, void* funcao) {
     Vetor* saida = delegua_vetor_criar(0, v->tam_elem, v->gerenciado);
+    void* elemento = NULL;
+    DELEGUA_ARC_QUADRO(limpeza, 2);
+    limpeza.quadro.slots[0] = (void**)&saida;
+    limpeza.quadro.slots[1] = &elemento;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     for (int i = 0; i < v->tamanho; i++) {
-        void* elemento = elemento_vetor(v, i);
+        elemento = elemento_vetor(v, i);
         void* resultado = chamar(funcao, 1, &elemento);
         if (delegua_qualquer_para_logico(resultado)) {
             // Copia o elemento no formato do vetor (adicionar retém em vetores gerenciados).
@@ -242,20 +254,29 @@ static void* filtrar_vetor(Vetor* v, void* funcao) {
         }
         delegua_arc_liberar(resultado);
         delegua_arc_liberar(elemento);
+        elemento = NULL;
     }
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     return saida;
 }
 
 static void* mapear_vetor(Vetor* v, void* funcao) {
     // Os resultados podem ter qualquer tipo: vetor de `qualquer`.
     Vetor* saida = delegua_vetor_criar(0, (int)sizeof(void*), 1);
+    void* elemento = NULL;
+    DELEGUA_ARC_QUADRO(limpeza, 2);
+    limpeza.quadro.slots[0] = (void**)&saida;
+    limpeza.quadro.slots[1] = &elemento;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     for (int i = 0; i < v->tamanho; i++) {
-        void* elemento = elemento_vetor(v, i);
+        elemento = elemento_vetor(v, i);
         void* resultado = chamar(funcao, 1, &elemento);
         delegua_vetor_adicionar(saida, &resultado, (int)sizeof(void*));
         delegua_arc_liberar(resultado);
         delegua_arc_liberar(elemento);
+        elemento = NULL;
     }
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     return saida;
 }
 

@@ -477,4 +477,75 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '0.1;1e+100',
         ]);
     });
+
+    it('exceção que atravessa uma chamada de função, mapear, filtrarPor ou ordenar não vaza', async () => {
+        const linhas = await compilarEExecutar('excecao-atravessa-chamada', [
+            'funcao proteger(f) { tente { f() } pegue (erro) { escreva(erro.mensagem) } }',
+            'proteger(funcao() { falhar "chamada" })',
+            'funcao mapa(v, f) { tente { v.mapear(f) } pegue { escreva("mapear") } }',
+            'mapa([10, 20, 30], funcao(x) { se x > 15 { falhar "x" } retorna texto(x) })',
+            'funcao filtro(v, f) { tente { v.filtrarPor(f) } pegue { escreva("filtrar") } }',
+            'filtro([10, 20, 30], funcao(x) { se x > 15 { falhar "x" } retorna verdadeiro })',
+            'funcao ordem(v, f) { tente { v.ordenar(f) } pegue { escreva("ordenar", v) } }',
+            'ordem([30, 20, 10], funcao(a, b) { falhar "x" retorna a - b })',
+            // Versões tipadas.
+            'funcao dobro(x: inteiro): inteiro { se x > 1 { falhar "x" } retorna x * 2 }',
+            'funcao nome(x: texto): texto { se x == "b2" { falhar "x" } retorna x + "!" }',
+            'var v: inteiro[] = [1, 2, 3]',
+            'var t: texto[] = ["a" + texto(1), "b" + texto(2)]',
+            'tente { var r = v.mapear(dobro) } pegue { escreva("inteiros") }',
+            'tente { var r = t.mapear(nome) } pegue { escreva("textos", t) }',
+            // Comparador que lança no meio da intercalação: o vetor fica intacto.
+            'var chamadas = 0',
+            'funcao comparar(a: texto, b: texto): inteiro {',
+            '    chamadas = chamadas + 1',
+            '    se chamadas > 3 { falhar "x" }',
+            '    retorna 1',
+            '}',
+            'var o: texto[] = ["p" + texto(1), "q" + texto(2), "r" + texto(3), "s" + texto(4)]',
+            'tente { o.ordenar(comparar) } pegue { escreva("intercalação", o) }',
+        ]);
+
+        expect(linhas).toEqual([
+            'chamada',
+            'mapear',
+            'filtrar',
+            'ordenar [30, 20, 10]',
+            'inteiros',
+            'textos [a1, b2]',
+            'intercalação [p1, q2, r3, s4]',
+        ]);
+    });
+
+    it('mapear em vetor de texto e parâmetros reatribuídos não mudam a variável de quem chamou', async () => {
+        const linhas = await compilarEExecutar('parametros-reatribuidos', [
+            'funcao semTipo(x) { x = x + "!" x = x + "?" retorna x }',
+            'funcao comTexto(s: texto): texto { s = s + "!" retorna s }',
+            'funcao comVetor(v: texto[]): texto[] { v = ["n" + texto(9)] retorna v }',
+            'funcao comInteiro(n: inteiro): inteiro { n = n + 1 n++ retorna n }',
+            'funcao laco(s) { para (var i = 0; i < 3; i++) { s = s + texto(i) } retorna s }',
+            'classe P {',
+            '    nome: texto',
+            '    construtor(n: texto) { n = n + "c" isto.nome = n }',
+            '    sufixo(t) { t = t + "m" retorna t }',
+            '}',
+            'funcao comObjeto(p: P): texto { p = P("novo") retorna p.nome }',
+            'var a = "x" + texto(1)',
+            'var l: texto[] = ["k" + texto(1), "k" + texto(2)]',
+            'var k: inteiro = 5',
+            'var p = P(a)',
+            'var f = funcao(z) { z = z + "f" retorna z }',
+            'escreva(semTipo(a), comTexto(a), laco(a), f(a), a)',
+            'escreva(comVetor(l), l.mapear(comTexto), l)',
+            'escreva(comInteiro(k), k)',
+            'escreva(p.nome, p.sufixo(a), comObjeto(p), p.nome, a)',
+        ]);
+
+        expect(linhas).toEqual([
+            'x1!? x1! x1012 x1f x1',
+            '[n9] [k1!, k2!] [k1, k2]',
+            '7 5',
+            'x1c x1m novoc x1c x1',
+        ]);
+    });
 });

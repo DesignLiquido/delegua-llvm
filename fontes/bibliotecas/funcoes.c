@@ -53,9 +53,16 @@ void* delegua_funcao_chamar(void* valor, int32_t quantidade, void** argumentos) 
     }
     DeleguaFuncao* funcao = (DeleguaFuncao*)valor;
     // Mantém o fechamento vivo durante a chamada, mesmo que ele se substitua (ex.: f = nulo).
+    // A referência fica num quadro de limpeza: se a chamada lançar uma exceção, o
+    // desenrolar (delegua_excecao_lancar) a libera antes do longjmp.
+    void* retido = funcao;
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = &retido;
     delegua_arc_reter(funcao);
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     void* resultado = funcao->invocar(funcao, quantidade, argumentos);
-    delegua_arc_liberar(funcao);
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
+    delegua_arc_liberar(retido);
     return resultado;
 }
 

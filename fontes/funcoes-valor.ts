@@ -1,5 +1,5 @@
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { FuncaoConstruto, FuncaoDeclaracao, Isto, Variavel } from '@designliquido/delegua';
+import { Atribuir, FuncaoConstruto, FuncaoDeclaracao, Isto, Unario, Variavel } from '@designliquido/delegua';
 
 import type { CompiladorLLVM } from './compilador-llvm';
 import { ErroCompilador } from './erros/erro-compilador';
@@ -64,6 +64,74 @@ export function coletarNomesEmFuncoesAnonimas(raiz: unknown): Set<string> {
     return nomes;
 }
 
+/** Nomes de variáveis reatribuídas em `raiz` (`x = ...`, `x += ...`, `x++`), em qualquer profundidade. */
+function coletarNomesReatribuidos(raiz: unknown): Set<string> {
+    const nomes = new Set<string>();
+    const visitados = new Set<unknown>();
+    const visitar = (no: any) => {
+        if (!no || typeof no !== 'object' || visitados.has(no)) return;
+        visitados.add(no);
+        const alvo: unknown =
+            no instanceof Atribuir
+                ? no.alvo
+                : no instanceof Unario && ['INCREMENTAR', 'DECREMENTAR'].includes(no.operador?.tipo)
+                  ? no.operando
+                  : undefined;
+        if (alvo instanceof Variavel && alvo.simbolo?.lexema) nomes.add(alvo.simbolo.lexema);
+        for (const chave of Object.keys(no)) {
+            if (chave === 'hashArquivo' || chave === 'linha') continue;
+            visitar(no[chave]);
+        }
+    };
+    visitar(raiz);
+    return nomes;
+}
+
+/**
+ * Parâmetro de ponteiro duplo (texto, qualquer, dicionário): o argumento é o endereço do slot de
+ * quem chamou. Objetos e vetores chegam como o próprio ponteiro.
+ */
+function parametroEhPonteiroDuplo(this: CompiladorLLVM, variavel: VariavelEscopo): boolean {
+    return (
+        tipoEhPonteiro(variavel.variavelLlvm.getType()) &&
+        !(
+            this.ehTipoObjeto(variavel.tipo) ||
+            variavel.tipo?.endsWith?.('[]') ||
+            variavel.tipo?.startsWith?.('vetor')
+        )
+    );
+}
+
+/**
+ * Parâmetros reatribuídos no corpo ganham um slot local, dono de uma referência própria. Sem
+ * ele, a atribuição gravaria no slot de quem chamou (mudando a variável de quem chamou e sem
+ * ninguém para liberar o valor novo) ou, em escalares, não teria onde gravar.
+ */
+function copiarParametrosReatribuidos(this: CompiladorLLVM, corpo: unknown): void {
+    const reatribuidos = coletarNomesReatribuidos(corpo);
+    const ptr = this.montador.getPtrTy();
+    for (const [nome, variavel] of this.pilhaVariaveisEscopo.topoDaPilha()) {
+        const original: llvm.Value | undefined = variavel?.variavelLlvm;
+        const construtor: unknown = original?.constructor;
+        if (!reatribuidos.has(nome) || construtor !== llvm.Argument) continue;
+        const slot = this.criarAllocaNoBlocoEntrada(original.getType(), nome, true);
+        let valor: llvm.Value = original;
+        if (parametroEhPonteiroDuplo.call(this, variavel)) {
+            // Argumento omitido chega como endereço nulo: lê do slot local, que começa nulo.
+            const omitido = this.montador.CreateICmpEQ(
+                original,
+                llvm.Constant.getNullValue(ptr) as unknown as llvm.Value,
+                `${nome}_omitido`
+            );
+            const origem = this.montador.CreateSelect(omitido, slot, original, `${nome}_origem`);
+            valor = this.montador.CreateLoad(ptr, origem, `${nome}_valor`);
+        }
+        if (tipoEhPonteiro(valor.getType())) this.armazenarVariavelArc(slot, valor, variavel.tipo ?? 'qualquer');
+        else this.montador.CreateStore(valor, slot);
+        variavel.variavelLlvm = slot;
+    }
+}
+
 /**
  * Início do corpo de uma função (inclusive o ponto de entrada e funções anônimas), depois de
  * aberto o quadro ARC: registra os nomes capturados pelas funções anônimas do corpo, cria as
@@ -113,14 +181,7 @@ export function iniciarCapturasCorpo(this: CompiladorLLVM, corpo: unknown): void
         const slot = criarCelula.call(this, tipoSlot, nome);
         // Argument de ponteiro duplo (texto, qualquer, dicionário) é o slot de quem chamou:
         // a célula guarda o valor, não o endereço.
-        const ehPonteiroDuplo =
-            construtor === llvm.Argument &&
-            tipoEhPonteiro(original.getType()) &&
-            !(
-                this.ehTipoObjeto(variavel.tipo) ||
-                variavel.tipo?.endsWith?.('[]') ||
-                variavel.tipo?.startsWith?.('vetor')
-            );
+        const ehPonteiroDuplo = construtor === llvm.Argument && parametroEhPonteiroDuplo.call(this, variavel);
         const valor =
             construtor === llvm.AllocaInst
                 ? this.montador.CreateLoad(tipoSlot, original, `${nome}_capturado`)
@@ -134,6 +195,8 @@ export function iniciarCapturasCorpo(this: CompiladorLLVM, corpo: unknown): void
         }
         variavel.variavelLlvm = slot;
     }
+
+    copiarParametrosReatribuidos.call(this, corpo);
 }
 
 export function encerrarCapturasCorpo(this: CompiladorLLVM): void {

@@ -41,6 +41,90 @@ static void* payload_de(ArcCabecalho* c) {
     return (char*)c + sizeof(ArcCabecalho);
 }
 
+// ─── Rastro de alocações vivas (DELEGUA_ARC_DEPURACAO=vivas) ─────────────────
+//
+// Só na depuração: uma tabela lateral (endereçamento aberto) guarda cada cabeçalho vivo e a
+// ordem em que foi alocado; ao terminar, o relatório lista os que sobraram (tipo, rc, ordem e,
+// para textos, o conteúdo). Desligado, custa um teste de inteiro por alocação.
+
+typedef struct {
+    ArcCabecalho* cabecalho;  // NULL: vazio; RASTRO_REMOVIDO: removido.
+    int64_t ordem;
+} EntradaRastro;
+
+#define RASTRO_REMOVIDO ((ArcCabecalho*)(uintptr_t)1)
+static int arc_rastrear = 0;
+static EntradaRastro* rastro = NULL;
+static size_t rastro_capacidade = 0;
+static size_t rastro_ocupadas = 0;  // Inclui as removidas.
+
+static size_t rastro_posicao(const ArcCabecalho* c) {
+    uintptr_t h = (uintptr_t)c >> 4;
+    h ^= h >> 17;
+    h *= (uintptr_t)0x9E3779B97F4A7C15ull;
+    return (size_t)(h & (rastro_capacidade - 1));
+}
+
+static void rastro_inserir_sem_crescer(ArcCabecalho* c, int64_t ordem) {
+    size_t i = rastro_posicao(c);
+    while (rastro[i].cabecalho && rastro[i].cabecalho != RASTRO_REMOVIDO) i = (i + 1) & (rastro_capacidade - 1);
+    if (!rastro[i].cabecalho) rastro_ocupadas++;
+    rastro[i].cabecalho = c;
+    rastro[i].ordem = ordem;
+}
+
+static void rastro_adicionar(ArcCabecalho* c, int64_t ordem) {
+    if ((rastro_ocupadas + 1) * 2 > rastro_capacidade) {
+        EntradaRastro* antigo = rastro;
+        size_t capacidade_antiga = rastro_capacidade;
+        rastro_capacidade = capacidade_antiga ? capacidade_antiga * 2 : 1024;
+        rastro = (EntradaRastro*)calloc(rastro_capacidade, sizeof(EntradaRastro));
+        if (!rastro) abort();
+        rastro_ocupadas = 0;
+        for (size_t i = 0; i < capacidade_antiga; i++) {
+            if (antigo[i].cabecalho && antigo[i].cabecalho != RASTRO_REMOVIDO)
+                rastro_inserir_sem_crescer(antigo[i].cabecalho, antigo[i].ordem);
+        }
+        free(antigo);
+    }
+    rastro_inserir_sem_crescer(c, ordem);
+}
+
+// Remove `c` e devolve a ordem de alocação (-1 se não estava).
+static int64_t rastro_remover(const ArcCabecalho* c) {
+    if (!rastro_capacidade) return -1;
+    size_t i = rastro_posicao(c);
+    while (rastro[i].cabecalho) {
+        if (rastro[i].cabecalho == c) {
+            rastro[i].cabecalho = RASTRO_REMOVIDO;
+            return rastro[i].ordem;
+        }
+        i = (i + 1) & (rastro_capacidade - 1);
+    }
+    return -1;
+}
+
+static int comparar_ordem(const void* a, const void* b) {
+    int64_t x = ((const EntradaRastro*)a)->ordem, y = ((const EntradaRastro*)b)->ordem;
+    return x < y ? -1 : x > y;
+}
+
+static void rastro_relatar(void) {
+    size_t vivas = 0;
+    for (size_t i = 0; i < rastro_capacidade; i++)
+        if (rastro[i].cabecalho && rastro[i].cabecalho != RASTRO_REMOVIDO) rastro[vivas++] = rastro[i];
+    qsort(rastro, vivas, sizeof(EntradaRastro), comparar_ordem);
+    size_t limite = vivas < 200 ? vivas : 200;
+    for (size_t i = 0; i < limite; i++) {
+        ArcCabecalho* c = rastro[i].cabecalho;
+        const char* nome = c->tipo && c->tipo->nome ? c->tipo->nome : "?";
+        fprintf(stderr, "[DELEGUA ARC] viva #%lld %s rc=%d", (long long)rastro[i].ordem, nome, (int)c->rc);
+        if (c->tipo == &delegua_descritor_texto) fprintf(stderr, " \"%.60s\"", (const char*)payload_de(c));
+        fprintf(stderr, "\n");
+    }
+    if (vivas > limite) fprintf(stderr, "[DELEGUA ARC] ... e mais %lld\n", (long long)(vivas - limite));
+}
+
 // Leitura especulativa da magia: para ponteiros não gerenciados (memória de FFI, ponteiros
 // brutos guardados como `qualquer`) lê 12 bytes antes do início do bloco. Só esta leitura é
 // isenta do AddressSanitizer: os acessos a rc e ao descritor continuam verificados.
@@ -89,6 +173,7 @@ static void desalocar(ArcCabecalho* c) {
     if (c->tipo == &delegua_descritor_texto) delegua_texto_esquecer(payload_de(c));
     // Apaga a magia: um uso após a liberação deixa de ser reconhecido como gerenciado.
     c->magia = 0;
+    if (arc_rastrear) rastro_remover(c);
     free(c);
     arc_alocacoes_vivas--;
     arc_total_liberacoes++;
@@ -393,6 +478,7 @@ static void relatorio_depuracao(void) {
             (long long)arc_ciclos_coletados,
             (long long)arc_chamadas_reter,
             (long long)arc_chamadas_liberar);
+    if (arc_rastrear) rastro_relatar();
     fflush(stderr);
     if (modo && strcmp(modo, "estrito") == 0 && arc_fim_normal && arc_alocacoes_vivas > 0) {
         _Exit(99);
@@ -403,7 +489,10 @@ static void relatorio_depuracao(void) {
 __attribute__((constructor))
 #endif
 static void registrar_depuracao(void) {
-    if (getenv("DELEGUA_ARC_DEPURACAO")) atexit(relatorio_depuracao);
+    const char* modo = getenv("DELEGUA_ARC_DEPURACAO");
+    if (!modo) return;
+    arc_rastrear = strcmp(modo, "vivas") == 0;
+    atexit(relatorio_depuracao);
 }
 
 // ─── Primitivas ──────────────────────────────────────────────────────────────
@@ -418,6 +507,7 @@ void* delegua_arc_alocar(size_t tamanho, const ArcDescritor* descritor) {
     c->tipo = descritor;
     if (++arc_alocacoes_vivas > arc_pico_vivas) arc_pico_vivas = arc_alocacoes_vivas;
     arc_total_alocacoes++;
+    if (arc_rastrear) rastro_adicionar(c, arc_total_alocacoes);
     return payload_de(c);
 }
 
@@ -431,8 +521,10 @@ void* delegua_arc_realocar(void* p, size_t novo_tamanho) {
         fflush(stderr);
         abort();
     }
+    int64_t ordem = arc_rastrear ? rastro_remover(c) : -1;
     ArcCabecalho* novo = (ArcCabecalho*)realloc(c, sizeof(ArcCabecalho) + novo_tamanho);
     if (!novo) sem_memoria(novo_tamanho);
+    if (arc_rastrear) rastro_adicionar(novo, ordem);
     return payload_de(novo);
 }
 

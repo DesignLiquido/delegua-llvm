@@ -21,7 +21,7 @@ Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado);
 int delegua_vetor_tamanho(Vetor* v);
 
 // Mapeia elementos texto (char*→char*) — cria e retorna novo Vetor*.
-Vetor* delegua_vetor_mapear_texto(Vetor* v, char* (*fn)(char*));
+Vetor* delegua_vetor_mapear_texto(Vetor* v, char* (*fn)(char**));
 
 // Adiciona um elemento ao final do vetor. Retorna o novo tamanho.
 int delegua_vetor_adicionar(Vetor* v, void* elem, int tam_elem);
