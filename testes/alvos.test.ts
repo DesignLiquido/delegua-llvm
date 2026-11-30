@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import { ajustarAlvoParaZig, alvoDaMaquinaAtual, nomesAlvos, resolverAlvo } from '../fontes/alvos';
+import { obterBibliotecasParaCompilacao } from '../fontes/bibliotecas-compilacao';
 import {
     argumentosAlvo,
     compatibilizarIrComLlvm,
@@ -99,6 +100,21 @@ describe('cadeia de ferramentas', () => {
             'zig',
             ['cc', '-target', 'aarch64-linux-gnu', '-Wno-override-module', '-O2', 'p.ll', 'a.o', '-lm', '-o', 'p'],
         ]);
+    });
+
+    it('omite a libm automática na ABI MSVC e preserva a dependência explícita', () => {
+        const msvc = resolverCadeiaFerramentas({ ...naMaquina, existeNoPath: semZig });
+        const mingw = resolverCadeiaFerramentas({ ...naMaquina, compiladorC: 'zig cc' });
+        const modulos = ['matematica', 'rede'];
+        const flagsMsvc = obterBibliotecasParaCompilacao(modulos, '/b', msvc.alvo.sistema, msvc.alvo.triplo).flagsLink;
+        const flagsMingw = obterBibliotecasParaCompilacao(modulos, '/b', mingw.alvo.sistema, mingw.alvo.triplo).flagsLink;
+        const [, argumentosMsvc] = comandoLigar(msvc, 'p.ll', [], [...flagsMsvc, '-lm'], 'p.exe', []);
+
+        expect(flagsMsvc).toEqual(['-lws2_32']);
+        expect(flagsMingw).toEqual(['-lm', '-lws2_32']);
+        expect(argumentosMsvc).toContain('-lm');
+        expect(obterBibliotecasParaCompilacao([], '/b', 'linux').flagsLink).toEqual(['-lm']);
+        expect(obterBibliotecasParaCompilacao([], '/b', 'windows').flagsLink).toEqual([]);
     });
 
     it('remove o data layout do IR apenas na compilação cruzada', () => {
