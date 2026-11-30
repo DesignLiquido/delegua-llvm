@@ -1,11 +1,21 @@
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { Atribuir, FuncaoConstruto, FuncaoDeclaracao, Isto, Unario, Variavel } from '@designliquido/delegua';
+import {
+    ArgumentoReferenciaFuncao,
+    Atribuir,
+    FuncaoConstruto,
+    FuncaoDeclaracao,
+    Isto,
+    Literal,
+    ReferenciaFuncao,
+    Unario,
+    Variavel,
+} from '@designliquido/delegua';
 
 import type { CompiladorLLVM } from './compilador-llvm';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
 import { tipoEhPonteiro } from './ajudantes';
-import { argumentoParaParametro } from './objetos-qualquer';
+import { abrirQuadroLimpeza, argumentoParaParametro, vetorDeArgumentos } from './objetos-qualquer';
 
 /**
  * Valores de função e fechamentos (Etapa 4 de planos/PLANO-QUALQUER.md). Implementado como
@@ -36,6 +46,8 @@ interface TrampolimPendente {
     tiposParametros: (string | undefined)[];
     tipoRetorno: string | undefined;
     comAmbiente: boolean;
+    // Posição do parâmetro variádico (`...resto`), ou -1.
+    indiceVariadico: number;
 }
 
 /** Nomes referenciados dentro de funções anônimas (em qualquer profundidade) de `raiz`. */
@@ -52,7 +64,17 @@ export function coletarNomesEmFuncoesAnonimas(raiz: unknown): Set<string> {
         const dentroAgora = dentro || no instanceof FuncaoConstruto;
         if (dentroAgora) {
             if (no instanceof Variavel && no.simbolo?.lexema) nomes.add(no.simbolo.lexema);
+            // Chamada ou argumento de uma função declarada em volta (`fatorial(n - 1)`).
+            if (no instanceof ReferenciaFuncao || no instanceof ArgumentoReferenciaFuncao) {
+                if (no.simboloFuncao?.lexema) nomes.add(no.simboloFuncao.lexema);
+            }
             if (no instanceof Isto) nomes.add('isto');
+            // Nomes usados em textos interpolados (`"${nome}"`).
+            if (no instanceof Literal && typeof no.valor === 'string') {
+                for (const [, expressao] of no.valor.matchAll(/\$\{(.*?)\}/g)) {
+                    for (const [nome] of expressao.matchAll(/[a-zA-Z_À-ÿ][\wÀ-ÿ]*/g)) nomes.add(nome);
+                }
+            }
         }
         for (const chave of Object.keys(no)) {
             if (chave === 'hashArquivo' || chave === 'linha') continue;
@@ -250,13 +272,24 @@ export function slotCelulaCapturada(this: CompiladorLLVM, tipo: llvm.Type, nome:
  * `retorna` da função interna; o resultado real é um valor de função (`qualquer`).
  */
 export function corpoRetornaFuncaoAnonima(corpo: unknown): boolean {
+    // Funções nomeadas declaradas no próprio corpo também são valores de função.
+    const locais = new Set<string>();
+    if (Array.isArray(corpo)) {
+        for (const declaracao of corpo) {
+            if (declaracao instanceof FuncaoDeclaracao) locais.add(declaracao.simbolo.lexema);
+        }
+    }
     const visitados = new Set<unknown>();
     const visitar = (no: any): boolean => {
         if (!no || typeof no !== 'object' || visitados.has(no)) return false;
         visitados.add(no);
         if (Array.isArray(no)) return no.some(visitar);
         if (no instanceof FuncaoConstruto) return false;
-        if (no.constructor?.name === 'Retorna' && no.valor instanceof FuncaoConstruto) return true;
+        if (no.constructor?.name === 'Retorna') {
+            if (no.valor instanceof FuncaoConstruto) return true;
+            const nome = no.valor instanceof Variavel ? no.valor.simbolo?.lexema : no.valor?.simboloFuncao?.lexema;
+            if (nome && locais.has(nome)) return true;
+        }
         for (const chave of Object.keys(no)) {
             const valor = no[chave];
             if (valor && typeof valor === 'object' && visitar(valor)) return true;
@@ -343,7 +376,7 @@ export async function criarValorFuncaoAnonima(this: CompiladorLLVM, construto: F
     this.compilandoPontoEntrada = compilandoPontoEntradaAnterior;
     this.montador.SetInsertPoint(blocoAnterior);
 
-    const trampolim = obterTrampolim.call(this, funcao, tiposParametros, tipoRetorno, true);
+    const trampolim = obterTrampolim.call(this, funcao, tiposParametros, tipoRetorno, true, construto.parametros);
     const valor = criarObjetoFuncao.call(this, trampolim, capturas.length);
     capturas.forEach((captura, indice) => {
         this.montador.CreateCall(
@@ -368,7 +401,14 @@ export function criarValorFuncaoNomeada(this: CompiladorLLVM, funcao: llvm.Funct
             tiposParametros.push(funcaoDeclarada ? (funcaoDeclarada.parametros[i]?.tipoDado ?? 'qualquer') : undefined);
         }
         const tipoRetorno = funcaoDeclarada ? funcaoDeclarada.tipo : undefined;
-        trampolim = obterTrampolim.call(this, funcao, tiposParametros, tipoRetorno, false);
+        trampolim = obterTrampolim.call(
+            this,
+            funcao,
+            tiposParametros,
+            tipoRetorno,
+            false,
+            funcaoDeclarada?.parametros ?? []
+        );
         this.trampolinsFuncoesNomeadas.set(funcao, trampolim);
     }
     return criarObjetoFuncao.call(this, trampolim, 0);
@@ -389,7 +429,8 @@ function obterTrampolim(
     alvo: llvm.Function,
     tiposParametros: (string | undefined)[],
     tipoRetorno: string | undefined,
-    comAmbiente: boolean
+    comAmbiente: boolean,
+    parametros: { abrangencia?: string }[]
 ): llvm.Function {
     const ptr = this.montador.getPtrTy();
     const nome = `__invocar_${this.nomesFuncoesArc.get(alvo) ?? this.contadorLambda++}`;
@@ -399,7 +440,8 @@ function obterTrampolim(
         nome,
         this.modulo
     );
-    this.trampolinsPendentes.push({ trampolim, alvo, tiposParametros, tipoRetorno, comAmbiente });
+    const indiceVariadico = parametros.findIndex((parametro) => parametro.abrangencia === 'multiplo');
+    this.trampolinsPendentes.push({ trampolim, alvo, tiposParametros, tipoRetorno, comAmbiente, indiceVariadico });
     return trampolim;
 }
 
@@ -462,10 +504,18 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
         const vetor = trampolim.getArg(2);
         const argumentos: llvm.Value[] = comAmbiente ? [trampolim.getArg(0)] : [];
         const primeiro = comAmbiente ? 1 : 0;
+        // Vetores criados aqui para parâmetros variádicos (+1), soltos depois da chamada.
+        const proprios: llvm.Value[] = [];
         for (let i = primeiro; i < alvo.arg_size(); i++) {
             const indice = i - primeiro;
             const tipoLlvm = alvo.getArg(i).getType();
             const tipoDelegua = pendente.tiposParametros[indice] ?? tipoPeloLlvm(tipoLlvm);
+            if (indice === pendente.indiceVariadico) {
+                const excedentes = vetorDeArgumentos.call(this, vetor, indice, quantidade);
+                proprios.push(excedentes);
+                argumentos.push(argumentoParaParametro.call(this, excedentes, tipoDelegua, tipoLlvm));
+                continue;
+            }
             // Argumento ausente (menos argumentos que parâmetros): nulo.
             const presente = this.montador.CreateICmpSGT(
                 quantidade,
@@ -492,7 +542,10 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
             }
             argumentos.push(argumentoParaParametro.call(this, valor, tipoDelegua, tipoLlvm));
         }
+        const encerrarLimpeza = abrirQuadroLimpeza.call(this, proprios);
         const resultado = this.montador.CreateCall(alvo, argumentos);
+        encerrarLimpeza();
+        for (const proprio of proprios) this.emitirArcLiberar(proprio);
         if (alvo.getReturnType().isVoidTy()) {
             this.montador.CreateRet(nulo);
             continue;

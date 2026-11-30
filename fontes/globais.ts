@@ -43,7 +43,7 @@ function tipoVariavelNivelSuperior(
             return nomeChamado;
         }
     }
-    let tipo = declaracao.tipo;
+    let tipo = declaracao.tipo === 'nulo' ? 'qualquer' : declaracao.tipo;
     // Mesma regra de visitarDeclaracaoVar: tipo só inferido e inicializador `qualquer`.
     if (
         declaracao instanceof Var &&

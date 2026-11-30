@@ -71,4 +71,39 @@ descrever('Módulo rede - execução', () => {
             servidor.close();
         }
     }, 300000);
+
+    it('soquetes e tempos limite por parâmetros sem tipo', () => {
+        const fonte = path.join(diretorio, 'servidor.delegua');
+        const programa = path.join(diretorio, process.platform === 'win32' ? 'servidor.exe' : 'servidor');
+        fs.writeFileSync(
+            fonte,
+            [
+                'importar tudo como rede de "rede"',
+                'funcao atender(servidor, configuracao) {',
+                '    var conexao = rede.aceitar(servidor, configuracao["limite"])',
+                '    se conexao == nulo { retorna falso }',
+                '    escreva(rede.lerAte(conexao, "\\n", 100, configuracao["limite"]))',
+                '    responder(conexao, "resposta")',
+                '    rede.fechar(conexao)',
+                '    retorna verdadeiro',
+                '}',
+                'funcao responder(conexao, mensagem) { rede.escrever(conexao, mensagem) }',
+                'var servidor = rede.escutar("127.0.0.1", 0)',
+                'var cliente = rede.conectar("127.0.0.1", rede.portaLocal(servidor), 2000)',
+                'rede.escrever(cliente, "pedido\\n")',
+                'escreva(texto(atender(servidor, {"limite": 2000})))',
+                'escreva(rede.lerAte(cliente, "", 100, 2000))',
+                'rede.fechar(cliente)',
+                'rede.fechar(servidor)',
+            ].join('\n')
+        );
+        const raiz = path.resolve(__dirname, '..', '..');
+        execFileSync(
+            process.execPath,
+            [require.resolve('ts-node/dist/bin'), path.join(raiz, 'fontes', 'ilc.ts'), fonte, '-o', programa],
+            { cwd: raiz, stdio: 'pipe' }
+        );
+        const linhas = execFileSync(programa, { encoding: 'utf-8' }).split(/\r?\n/).filter(Boolean);
+        expect(linhas).toEqual(['pedido', 'verdadeiro', 'resposta']);
+    }, 300000);
 });

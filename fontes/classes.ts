@@ -399,6 +399,14 @@ export async function chamarMetodoInstancia(
                 args.push(await this.carregarArgumentoLogicoComoInteiro(argumentos[i]));
             } else if (tipoPar === 'longo' || tipoPar === 'ponteiro' || this.tipoEhOpaco(tipoPar)) {
                 args.push(await this.carregarArgumentoFFI(argumentos[i], tipoPar));
+            } else if (tipoPar === 'qualquer' && i < entrada.tiposParametros.length) {
+                // Valor etiquetado (emprestado).
+                args.push(
+                    this.operandoComoQualquer(
+                        await argumentos[i].aceitar(this),
+                        this.resolverTipoConstruto(argumentos[i])
+                    )
+                );
             } else if (tipoEhVetor(tipoPar)) {
                 // Vetor*: ponteiro para o struct %Vetor no heap.
                 const argResolvido = await argumentos[i].aceitar(this);

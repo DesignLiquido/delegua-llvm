@@ -11,6 +11,7 @@ import {
     FuncaoDeclaracao,
     Isto,
     Leia,
+    ReferenciaFuncao,
     Separador,
     Unario,
     Variavel,
@@ -23,6 +24,8 @@ import { definirTipoPrevalente, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor }
 import { AcessoNomeavel } from './interfaces';
 import { tipoMetodoQualquer, tipoOperacaoComQualquer } from './qualquer';
 import { VariavelEscopo } from './variavel-escopo';
+
+const TIPOS_ESCALARES = new Set(['inteiro', 'longo', 'número', 'numero', 'lógico', 'logico']);
 
 /**
  * Tipo Delégua de um construto, como o compilador de fato o gera: prevalece sobre o palpite
@@ -64,9 +67,18 @@ export function resolverTipoDeConstruto(this: CompiladorLLVM, construto: Constru
             const nomeMembro = acessoNomeavel.simbolo?.lexema ?? acessoNomeavel.nomePropriedade;
             return resolverTipoAcessoMembro.call(this, acesso, acesso.objeto, nomeMembro);
         }
+        case ReferenciaFuncao:
+            if (referenciaEhValorDeFuncao.call(this, construto as ReferenciaFuncao)) return 'qualquer';
+            return construto.tipo;
         default:
             return construto.tipo;
     }
+}
+
+/** Referência a uma função guardada numa variável (funcoes-valor.ts), e não a uma função LLVM. */
+function referenciaEhValorDeFuncao(this: CompiladorLLVM, referencia: ReferenciaFuncao): boolean {
+    const variavel = variavelNoEscopo.call(this, referencia.simboloFuncao?.lexema);
+    return !!variavel?.variavelLlvm && variavel.variavelLlvm.constructor !== llvm.Function;
 }
 
 /** Variável no escopo atual, ou undefined se o nome não está declarado. */
@@ -146,6 +158,11 @@ function resolverTipoChamada(this: CompiladorLLVM, chamada: Chamada): string {
     if (entidade.constructor === AcessoMetodo || entidade.constructor === AcessoMetodoOuPropriedade) {
         const tipoMetodo = resolverTipoChamadaDeMetodo.call(this, entidade as AcessoMetodo & AcessoMetodoOuPropriedade);
         if (tipoMetodo !== undefined) return tipoMetodo;
+    }
+
+    // Função declarada dentro de outra: é um valor de função, com resultado `qualquer`.
+    if (entidade.constructor === ReferenciaFuncao && referenciaEhValorDeFuncao.call(this, entidade as ReferenciaFuncao)) {
+        return 'qualquer';
     }
 
     return entidade.tipo;
@@ -278,6 +295,13 @@ function resolverTipoAcessoMembro(
     if (tipoObjeto && nomeMembro) {
         const tipoCampo = this.tiposPropriedades.get(tipoObjeto)?.get(nomeMembro);
         if (tipoCampo) return tipoCampo;
+        // Valor de módulo embutido (`argumentos.quantidade`).
+        if (tipoObjeto.startsWith('modulo:')) {
+            const componente = this.mapaModulos.get(tipoObjeto.slice('modulo:'.length))?.get(nomeMembro);
+            if (componente?.ehValor) return componente.tipoRetorno;
+        }
+        // Propriedade de um escalar: exceção em tempo de execução (valor `qualquer`).
+        if (TIPOS_ESCALARES.has(tipoObjeto)) return 'qualquer';
     }
     // Objeto em `qualquer`: o campo é lido pela classe real em tempo de execução.
     if (tipoObjeto === 'qualquer' || (!tipoObjeto && objeto && this.resolverTipoConstruto(objeto) === 'qualquer')) {

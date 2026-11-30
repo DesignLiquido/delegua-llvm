@@ -780,4 +780,209 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['7 7 7 3 3', '8']);
     });
+
+    it('para cada sobre texto: parâmetro, campo, variável capturada e expressão', async () => {
+        const linhas = await compilarEExecutar('para-cada-texto', [
+            'funcao juntar(s: texto): texto {',
+            '    var saida: texto = ""',
+            '    para cada c em s { saida = saida + c + "." }',
+            '    retorna saida',
+            '}',
+            'classe K {',
+            '    t: texto',
+            '    construtor(a: texto) {',
+            '        isto.t = a',
+            '        para cada x em a { escreva("construtor", x) }',
+            '    }',
+            '    percorrer(z: texto) {',
+            '        para cada x em isto.t { escreva("campo", x) }',
+            '        para cada x em z { escreva("parâmetro", x) }',
+            '    }',
+            '}',
+            'funcao capturar(s: texto) {',
+            '    var f = funcao() { para cada x em s { escreva("captura", x) } }',
+            '    f()',
+            '}',
+            'escreva(juntar("olá"), juntar(""))',
+            'var k = K("é")',
+            'k.percorrer("b")',
+            'capturar("c")',
+            'para cada x em k.t { escreva("externo", x) }',
+        ]);
+
+        expect(linhas).toEqual([
+            'o.l.á. ',
+            'construtor é',
+            'campo é',
+            'parâmetro b',
+            'captura c',
+            'externo é',
+        ]);
+    });
+
+    it('funções nomeadas dentro de funções: capturas, recursão e uso como valor', async () => {
+        const linhas = await compilarEExecutar('funcoes-aninhadas', [
+            'funcao externa(base: inteiro) {',
+            '    var total = 10',
+            '    funcao somar(x: inteiro): inteiro { retorna x + base + total }',
+            '    funcao fatorial(n) {',
+            '        se n <= 1 { retorna 1 }',
+            '        retorna n * fatorial(n - 1)',
+            '    }',
+            '    total = 20',
+            '    var g = somar',
+            '    escreva(somar(1), fatorial(5), somar(2) + 1, g(3))',
+            '    retorna somar',
+            '}',
+            'var f = externa(100)',
+            'escreva(f(4))',
+            'funcao usar(h, v) { retorna h(v) }',
+            'funcao passar() {',
+            '    funcao dobro(n) { retorna n * 2 }',
+            '    retorna usar(dobro, 4)',
+            '}',
+            'classe K {',
+            '    metodo(x) {',
+            '        funcao auxiliar(y) { retorna y + x }',
+            '        retorna auxiliar(1)',
+            '    }',
+            '}',
+            'var k = K()',
+            'escreva(passar(), k.metodo(5))',
+            'se verdadeiro {',
+            '    funcao dentro(a) { retorna a + "!" }',
+            '    escreva(dentro("oi"))',
+            '}',
+        ]);
+
+        expect(linhas).toEqual(['121 120 123 123', '124', '8 6', 'oi!']);
+    });
+
+    it('parâmetros variádicos em métodos de valores sem tipo e em valores de função', async () => {
+        const linhas = await compilarEExecutar('variadicos-qualquer', [
+            'classe K {',
+            '    rota(nome, ...resto) {',
+            '        se nome == "erro" { falhar "x" }',
+            '        escreva(nome, resto.tamanho(), resto)',
+            '        retorna resto',
+            '    }',
+            '}',
+            'funcao usar(o) {',
+            '    o.rota("a")',
+            '    o.rota("b", 1, "dois")',
+            '    tente { o.rota("erro", "y" + texto(1)) } pegue { escreva("pego") }',
+            '    retorna o.rota("z", [1])',
+            '}',
+            'escreva(usar(K()))',
+            'var f = funcao(...xs) { retorna xs }',
+            'escreva(f(), f(1, "a" + texto(2)))',
+            'funcao g(a, ...xs) { escreva(a, xs) }',
+            'funcao chamar(h) { h("p", "q", "r") }',
+            'chamar(g)',
+            'tente { chamar(funcao(...ys) { falhar "v" + ys[0] }) } pegue (erro) { escreva(erro.mensagem) }',
+        ]);
+
+        expect(linhas).toEqual([
+            'a 0 []',
+            'b 2 [1, dois]',
+            'pego',
+            'z 1 [[1]]',
+            '[[1]]',
+            '[] [1, a2]',
+            'p [q, r]',
+            'vp',
+        ]);
+    });
+
+    it('campos `qualquer` recebem escalares em caixas etiquetadas', async () => {
+        const linhas = await compilarEExecutar('campo-qualquer-escalar', [
+            'classe R {',
+            '    s: qualquer',
+            '    construtor(a: inteiro, b: lógico) {',
+            '        isto.s = a',
+            '        escreva(isto.s)',
+            '        isto.s = b',
+            '        escreva(isto.s)',
+            '        isto.s = [a]',
+            '        escreva(isto.s)',
+            '        isto.s = nulo',
+            '        escreva(isto.s)',
+            '        var l = a + 1',
+            '        isto.s = l',
+            '    }',
+            '    status(codigo: inteiro): R {',
+            '        isto.s = codigo',
+            '        retorna isto',
+            '    }',
+            '}',
+            'funcao usar(o) { o.status(201).status(202) }',
+            'var r = R(3, verdadeiro)',
+            'escreva(r.s)',
+            'r.s = 1.5',
+            'r.s += 1',
+            'escreva(r.s)',
+            'usar(r)',
+            'escreva(r.s)',
+        ]);
+
+        expect(linhas).toEqual(['3', 'verdadeiro', '[3]', 'nulo', '4', '2.5', '202']);
+    });
+
+    it('variável iniciada com nulo e propriedade de escalar', async () => {
+        const linhas = await compilarEExecutar('nulo-e-escalar', [
+            'funcao f(d: dicionário) {',
+            '    var codigo = nulo',
+            '    se d.contem("c") { codigo = d["c"] }',
+            '    var r: dicionário = {}',
+            '    r[texto(codigo)] = 1',
+            '    escreva(codigo, r)',
+            '}',
+            'f({"c": 200})',
+            'f({})',
+            'var global = nulo',
+            'funcao definir() { global = "g" + texto(1) }',
+            'definir()',
+            'escreva(global)',
+            'var v = [1]',
+            'tente { escreva(v[0].algo) } pegue (erro) { escreva(erro.mensagem) }',
+        ]);
+
+        expect(linhas).toEqual([
+            '200 {200: 1}',
+            'nulo {nulo: 1}',
+            'g1',
+            "Propriedade 'algo' não existe em valores do tipo número.",
+        ]);
+    });
+
+    it('interpolação de expressões, valores sem tipo, parâmetros e variáveis capturadas', async () => {
+        const linhas = await compilarEExecutar('interpolacao-expressoes', [
+            'classe P {',
+            '    nome: texto',
+            '    idade: inteiro',
+            '    construtor(n: texto, i: inteiro) {',
+            '        isto.nome = n',
+            '        isto.idade = i',
+            '    }',
+            '    descrever() { retorna "eu ${isto.nome} ${isto.idade + 1}" }',
+            '}',
+            'var p = P("Ana", 30)',
+            'var d = {"a": {"b": 7}}',
+            'var n: inteiro = 3',
+            "escreva(\"${p.nome} tem ${p.idade} e ${n + 1}; ${n}; 100% ${d['a']['b']}\")",
+            'escreva(p.descrever())',
+            'funcao f(q, t: texto, i: inteiro, l: inteiro[]) { escreva("${q}-${t}-${t.maiusculo()}-${i}-${l}") }',
+            'f([1, "a"], "x", 5, [2])',
+            'funcao g(w) { retorna funcao() { retorna "captura ${w}" } }',
+            'var h = g(d)',
+            'escreva(h())',
+        ]);
+
+        expect(linhas).toEqual([
+            'Ana tem 30 e 4; 3; 100% 7',
+            'eu Ana 31',
+            '[1, a]-x-X-5-[2]',
+            'captura {a: {b: 7}}',
+        ]);
+    });
 });

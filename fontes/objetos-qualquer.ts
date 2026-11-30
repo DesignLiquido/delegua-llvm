@@ -222,6 +222,57 @@ export async function preencherAcessosQualquer(this: CompiladorLLVM): Promise<vo
     }
 }
 
+/** Vetor (+1) com os argumentos de um parâmetro variádico, a partir da posição `inicio`. */
+export function vetorDeArgumentos(
+    this: CompiladorLLVM,
+    argumentos: llvm.Value,
+    inicio: number,
+    quantidade: llvm.Value
+): llvm.Value {
+    const ptr = this.montador.getPtrTy();
+    const i32 = this.montador.getInt32Ty();
+    return this.montador.CreateCall(
+        this.obterFuncaoRuntime('delegua_qualquer_vetor_de_argumentos', ptr, [ptr, i32, i32]),
+        [argumentos, ConstantInt.get(this.contexto, new APInt(32, inicio)), quantidade],
+        'argumentos_variadicos'
+    );
+}
+
+/**
+ * Registra valores próprios num quadro de limpeza, para que uma exceção que atravesse a chamada
+ * seguinte os libere (as funções auxiliares não têm quadro ARC). Devolve a função que emite a
+ * retirada do quadro depois da chamada.
+ */
+export function abrirQuadroLimpeza(this: CompiladorLLVM, valores: llvm.Value[]): () => void {
+    if (valores.length === 0 || !this.contemExcecoes) return () => undefined;
+    const ptr = this.montador.getPtrTy();
+    const i32 = this.montador.getInt32Ty();
+    const vazio = llvm.Type.getVoidTy(this.contexto);
+    const indice = (n: number) => ConstantInt.get(this.contexto, new APInt(32, n));
+    const tipoQuadro = llvm.StructType.get(this.contexto, [
+        ptr,
+        i32,
+        llvm.ArrayType.get(ptr, valores.length) as unknown as llvm.Type,
+    ]);
+    const quadro = this.criarAllocaNoBlocoEntrada(tipoQuadro, 'quadro_limpeza');
+    this.montador.CreateStore(
+        indice(valores.length),
+        this.montador.CreateInBoundsGEP(tipoQuadro, quadro, [indice(0), indice(1)], 'quadro_quantidade')
+    );
+    valores.forEach((valor, i) => {
+        const slot = this.criarAllocaNoBlocoEntrada(ptr, 'quadro_valor');
+        this.montador.CreateStore(valor, slot);
+        this.montador.CreateStore(
+            slot,
+            this.montador.CreateInBoundsGEP(tipoQuadro, quadro, [indice(0), indice(2), indice(i)], 'quadro_slot')
+        );
+    });
+    this.montador.CreateCall(this.obterFuncaoRuntime('delegua_arc_quadro_empilhar', vazio, [ptr]), [quadro]);
+    return () => {
+        this.montador.CreateCall(this.obterFuncaoRuntime('delegua_arc_quadro_desempilhar', vazio, [ptr]), [quadro]);
+    };
+}
+
 /** Caso de uma classe em `__qualquer_metodo_*`: converte os argumentos e chama a implementação. */
 async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer, nomeClasse: string): Promise<void> {
     const ptr = this.montador.getPtrTy();
@@ -238,7 +289,16 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
         const parametro = parametros[i - 1];
         const tipoLlvm = implementacao.getArg(i).getType();
         let valor: llvm.Value;
-        if (i - 1 < quantidadeArgumentos) {
+        if (parametro?.abrangencia === 'multiplo') {
+            // Parâmetro variádico (`metodo(...resto)`): os argumentos excedentes num vetor.
+            valor = vetorDeArgumentos.call(
+                this,
+                funcao.getArg(1),
+                i - 1,
+                ConstantInt.get(this.contexto, new APInt(32, quantidadeArgumentos))
+            );
+            caixasCriadas.push(valor);
+        } else if (i - 1 < quantidadeArgumentos) {
             const posicao = this.montador.CreateInBoundsGEP(
                 tipoVetor,
                 funcao.getArg(1),
@@ -264,7 +324,9 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
         }
         argumentos.push(argumentoParaParametro.call(this, valor, parametro?.tipoDado, tipoLlvm));
     }
+    const encerrarLimpeza = abrirQuadroLimpeza.call(this, caixasCriadas);
     const resultado = this.montador.CreateCall(implementacao, argumentos);
+    encerrarLimpeza();
     for (const caixa of caixasCriadas) this.emitirArcLiberar(caixa);
     if (implementacao.getReturnType().isVoidTy()) {
         this.montador.CreateRet(llvm.Constant.getNullValue(ptr) as unknown as llvm.Value);

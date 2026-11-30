@@ -1582,11 +1582,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.montador.CreateStore(ConstantInt.get(this.contexto, new APInt(32, 0)), alocIndice);
         this.contadoresNaoNegativos.add(nomeElemento + '_i');
 
-        // Determina se variavelLlvm já é o struct-ptr direto (argumento ou GEP de campo)
-        // ou um ponteiro-para-ponteiro que precisa ser carregado (alloca local).
-        const construtorIter = iteravelResolvido.variavelLlvm.constructor;
-        const ehArgumento = construtorIter === llvm.Argument || construtorIter === llvm.GetElementPtrInst;
-
         // Tamanho do iterável.
         let tamanho: llvm.Value;
         let vetorPtr: llvm.Value;
@@ -1600,9 +1595,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             tamanho = this.montador.CreateCall(this.funcaoVetorTamanho, [vetorPtr], 'para_cada_tam');
         } else {
             // texto: strlen retorna i64; trunca para i32.
-            const textoPtr = ehArgumento
-                ? iteravelResolvido.variavelLlvm
-                : this.montador.CreateLoad(this.montador.getPtrTy(), iteravelResolvido.variavelLlvm, 'texto_ptr');
+            // O slot (alloca, global, célula, campo ou parâmetro, que também é ptr*) guarda o texto.
+            const textoPtr = this.montador.CreateLoad(
+                this.montador.getPtrTy(),
+                iteravelResolvido.variavelLlvm,
+                'texto_ptr'
+            );
             this.armazenarVariavelArc(slotIteravel, textoPtr, 'texto');
             // Em caracteres (pontos de código), como no interpretador.
             tamanho = this.tamanhoDeTexto(textoPtr);
@@ -1861,7 +1859,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             this.tiparLiteralVetor(expressao.valor, infoPropriedade.tipoProp);
             const valorResolvido = await expressao.valor.aceitar(this);
             const { gepPtr, tipoProp, nomeClasse, nomePropriedade } = infoPropriedade;
-            const valorCarregado = this.carregarValorSeNecessario(valorResolvido, tipoProp, 'load_prop_atrib');
+            const valorCarregado =
+                tipoProp === 'qualquer' && (valorResolvido instanceof VariavelEscopo || ehValorLlvm(valorResolvido))
+                    ? this.operandoComoQualquer(valorResolvido, this.resolverTipoConstruto(expressao.valor))
+                    : this.carregarValorSeNecessario(valorResolvido, tipoProp, 'load_prop_atrib');
             this.armazenarCampoArc(gepPtr, valorCarregado, tipoProp, nomeClasse, nomePropriedade);
             return Promise.resolve(valorResolvido);
         }
@@ -2119,6 +2120,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             if (tipoInferido) nomeClasse = tipoInferido;
         }
 
+        // Valor de módulo embutido (`argumentos.quantidade`): lido por uma função C sem parâmetros.
+        if (nomeClasse?.startsWith('modulo:')) {
+            const componente = this.mapaModulos.get(nomeClasse.slice('modulo:'.length))?.get(expressao.simbolo.lexema);
+            if (componente?.ehValor) return this.montador.CreateCall(componente.callee, [], expressao.simbolo.lexema);
+        }
+
         // Açúcar sintático: `obj.propriedade` em um dicionário (literal {} ou campo
         // `qualquer` populado com {}) equivale a `obj["propriedade"]`.
         if (tipoEhDicionario(nomeClasse)) {
@@ -2137,6 +2144,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
             return this.obterPropriedadeQualquer(
                 this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+                nomeMembro
+            );
+        }
+
+        // Propriedade de um escalar (`vetor[5].algo`): não existe; como no interpretador, é uma
+        // exceção em tempo de execução, que `tente` pode pegar.
+        if (['inteiro', 'longo', 'número', 'numero', 'lógico', 'logico'].includes(nomeClasse)) {
+            return this.obterPropriedadeQualquer(
+                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, nomeClasse),
                 nomeMembro
             );
         }
@@ -2500,7 +2516,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const valorEhQualquer =
             this.resolverTipoConstruto(expressao.valor) === 'qualquer' &&
             (novoValor instanceof VariavelEscopo || ehValorLlvm(novoValor));
-        if (valorEhQualquer) {
+        if (tipoProp === 'qualquer' && (novoValor instanceof VariavelEscopo ? novoValor.variavelLlvm : ehValorLlvm(novoValor))) {
+            // Campo `qualquer`: escalares vão numa caixa etiquetada.
+            novoValorLlvm = this.operandoComoQualquer(
+                novoValor as llvm.Value | VariavelEscopo,
+                this.resolverTipoConstruto(expressao.valor)
+            );
+        } else if (valorEhQualquer) {
             // Valor `qualquer` (etiquetado): convertido para o tipo do campo pela etiqueta; campos
             // de ponteiro (texto, vetor, objeto, qualquer) guardam o próprio valor.
             const valorQualquer = this.operandoComoQualquer(novoValor as llvm.Value | VariavelEscopo, 'qualquer');
@@ -2804,9 +2826,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarExpressaoReferenciaFuncao(expressao: ReferenciaFuncao): Promise<any> {
         // Retorna a VariavelEscopo correspondente à referência (se existir).
-        const topo = this.pilhaVariaveisEscopo.topoDaPilha();
-        const v = topo.get(expressao.simboloFuncao.lexema);
-        return Promise.resolve(v);
+        try {
+            return this.pilhaVariaveisEscopo.obterValor(expressao.simboloFuncao.lexema);
+        } catch {
+            return undefined;
+        }
     }
 
     async visitarExpressaoRetornar(declaracao: Retorna): Promise<any> {
@@ -3512,6 +3536,17 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarDeclaracaoDefinicaoFuncao(declaracao: FuncaoDeclaracao): Promise<void> {
+        // Função nomeada dentro de outra função (ou de um bloco): é um valor de função guardado
+        // numa variável local, que pode capturar as variáveis de fora e chamar a si mesma.
+        if (this.quadroArcAtual()) {
+            const nome = declaracao.simbolo.lexema;
+            const slot = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), nome, true);
+            // No escopo antes do corpo: a função pode chamar a si mesma (pela célula capturada).
+            this.pilhaVariaveisEscopo.topoDaPilha().set(nome, new VariavelEscopo(slot, undefined, 'qualquer'));
+            this.armazenarVariavelArc(slot, await this.criarValorFuncaoAnonima(declaracao.funcao), 'qualquer');
+            return;
+        }
+
         const tipoRetorno = this.obterTipoLlvm(declaracao.funcao.tipo);
         // Cria a função e a registra no escopo (também permite recursão), a menos que o
         // protótipo já tenha sido declarado.
@@ -3960,6 +3995,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     async visitarDeclaracaoVar(declaracao: Var): Promise<any> {
         // Se a variável não tem tipo, o tipo do inicializador deve ser verificado.
         let tipoVariavel = declaracao.tipo;
+        // `var x = nulo`: receberá um valor de outro tipo depois.
+        if (tipoVariavel === 'nulo') tipoVariavel = 'qualquer';
         // Tipo só inferido pelo avaliador (palpite) e inicializador que o compilador sabe ser
         // `qualquer` (ex.: chamada de função que devolve função anônima): vale `qualquer`.
         if (

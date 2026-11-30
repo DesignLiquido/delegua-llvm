@@ -378,6 +378,16 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
     }
 }
 
+void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade) {
+    int32_t total = quantidade > inicio ? quantidade - inicio : 0;
+    Vetor* vetor = delegua_vetor_criar(total, (int)sizeof(void*), 1);
+    for (int32_t i = 0; i < total; i++) {
+        delegua_arc_reter(argumentos[inicio + i]);
+        ((void**)vetor->ptr)[i] = argumentos[inicio + i];
+    }
+    return vetor;
+}
+
 void* delegua_qualquer_iteravel(void* valor) {
     int32_t tipo = delegua_qualquer_tipo(valor);
     if (tipo == DELEGUA_TIPO_VETOR) {

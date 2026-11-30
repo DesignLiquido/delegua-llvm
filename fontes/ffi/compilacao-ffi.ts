@@ -229,6 +229,11 @@ function paraInteiroDeLargura(compilador: CompiladorLLVM, valor: llvm.Value, bit
 
 async function resolverValorEscalar(compilador: CompiladorLLVM, argumento: ConstrutoInterface, tipoPadrao: string): Promise<llvm.Value> {
     const resolvido = await argumento.aceitar(compilador);
+    // `qualquer`: convertido pela etiqueta.
+    if (compilador.resolverTipoConstruto(argumento) === 'qualquer') {
+        const valor = compilador.operandoComoQualquer(resolvido, 'qualquer');
+        return compilador.ajustarQualquerAoTipoLlvm(valor, compilador.tipoFFIParaLlvm(tipoPadrao));
+    }
     if (resolvido instanceof VariavelEscopo) {
         const tipoLlvm = compilador.tipoFFIParaLlvm(resolvido.tipo || tipoPadrao);
         return tipoEhPonteiro(resolvido.variavelLlvm.getType())
@@ -256,7 +261,9 @@ export async function carregarArgumentoPonteiro(this: CompiladorLLVM, argumento:
                 ? this.montador.CreateLoad(this.montador.getPtrTy(), valor, 'texto_ptr')
                 : valor;
         }
-        // ponteiro / opaco / qualquer: alloca ou GEP guarda o valor; argumento de função já é o valor.
+        // `qualquer`: o slot (inclusive o de um parâmetro, que é ptr*) guarda o valor.
+        if (tipo === 'qualquer') return this.operandoComoQualquer(resolvido, 'qualquer');
+        // ponteiro / opaco: alloca ou GEP guarda o valor; argumento de função já é o valor.
         if ((valor.constructor === llvm.AllocaInst || valor.constructor === llvm.GlobalVariable) || valor.constructor === llvm.GetElementPtrInst) {
             return this.montador.CreateLoad(this.montador.getPtrTy(), valor, 'ponteiro_val');
         }

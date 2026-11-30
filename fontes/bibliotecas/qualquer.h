@@ -81,6 +81,9 @@ char* delegua_qualquer_nome_tipo(const void* valor);
 // e inteiros em caixas etiquetadas). Método inexistente para o tipo lança exceção.
 void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, void** argumentos);
 
+// Argumentos de um parâmetro variádico, a partir de `inicio`, como vetor de `qualquer` (+1).
+void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade);
+
 // Elementos percorridos por `para cada`, como vetor de `qualquer` (+1): os do vetor, as chaves do
 // dicionário ou os caracteres do texto. Lança exceção nos demais tipos.
 void* delegua_qualquer_iteravel(void* valor);
