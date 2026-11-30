@@ -132,6 +132,22 @@ export function resolverDivisao(
     return Promise.resolve(this.montador.CreateFDiv(operandoEsquerdo.valor, operandoDireito.valor));
 }
 
+/** Divisão inteira (`\`): trunca em direção a zero, como delegua_qualquer_operar. */
+export function resolverDivisaoInteira(
+    this: CompiladorLLVM,
+    operandoEsquerdo: OperandoInterface,
+    operandoDireito: OperandoInterface
+): Promise<llvm.Value> {
+    if (tipoEhInteiroDelegua(operandoEsquerdo.tipo) && tipoEhInteiroDelegua(operandoDireito.tipo)) {
+        return Promise.resolve(this.montador.CreateSDiv(operandoEsquerdo.valor, operandoDireito.valor));
+    }
+
+    const double = this.montador.getDoubleTy();
+    const funcaoTrunc = this.obterFuncaoRuntime('trunc', double, [double]);
+    const quociente = this.montador.CreateFDiv(operandoEsquerdo.valor, operandoDireito.valor);
+    return Promise.resolve(this.montador.CreateCall(funcaoTrunc, [quociente], 'divisao_inteira'));
+}
+
 export function resolverModulo(
     this: CompiladorLLVM,
     operandoEsquerdo: OperandoInterface,

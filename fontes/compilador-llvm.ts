@@ -189,6 +189,7 @@ import {
     resolverAdicao,
     resolverSubtracao,
     resolverDivisao,
+    resolverDivisaoInteira,
     resolverModulo,
     resolverExponenciacao,
     compararTextos,
@@ -297,6 +298,16 @@ import {
     criarFuncaoNativa,
 } from './funcoes-nativas';
 
+/** Operador de atribuição composta → operador simples equivalente. */
+const OPERADORES_COMPOSTOS: ReadonlyMap<string, string> = new Map([
+    ['MAIS_IGUAL', 'ADICAO'],
+    ['MENOS_IGUAL', 'SUBTRACAO'],
+    ['MULTIPLICACAO_IGUAL', 'MULTIPLICACAO'],
+    ['DIVISAO_IGUAL', 'DIVISAO'],
+    ['DIVISAO_INTEIRA_IGUAL', 'DIVISAO_INTEIRA'],
+    ['MODULO_IGUAL', 'MODULO'],
+]);
+
 export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // Métodos implementados como mixins (ver as atribuições ao protótipo no fim do arquivo).
     // depuracao.ts
@@ -331,6 +342,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     resolverAdicao: typeof resolverAdicao;
     resolverSubtracao: typeof resolverSubtracao;
     resolverDivisao: typeof resolverDivisao;
+    resolverDivisaoInteira: typeof resolverDivisaoInteira;
     resolverModulo: typeof resolverModulo;
     resolverExponenciacao: typeof resolverExponenciacao;
     compararTextos: typeof compararTextos;
@@ -1712,8 +1724,42 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
+    /**
+     * Atribuição composta (`n += x`, `v[i] -= x`, `o.campo *= x`) como a atribuição simples
+     * equivalente (`n = n + x`...), para que valham as mesmas conversões. O avaliador entrega
+     * `Atribuir(alvo, Binario(alvo, +=, x))`, com `indice` à parte quando o alvo é indexado.
+     */
+    protected desmembrarAtribuicaoComposta(expressao: Atribuir): ConstrutoInterface {
+        const { hashArquivo, linha } = expressao;
+        const simboloOperador = expressao.simboloOperador;
+        const operadorSimples = OPERADORES_COMPOSTOS.get(simboloOperador.tipo);
+        if (!operadorSimples) {
+            const erroOperador = new ErroCompilador(`Operador composto '${simboloOperador.tipo}' não suportado.`);
+            erroOperador.linha = simboloOperador.linha;
+            throw erroOperador;
+        }
+        const composto = expressao.valor as Binario;
+        const valor = new Binario(
+            hashArquivo,
+            composto.esquerda,
+            { ...simboloOperador, tipo: operadorSimples } as typeof composto.operador,
+            composto.direita
+        );
+        if (expressao.indice) {
+            return new AtribuicaoPorIndice(hashArquivo, linha, expressao.alvo, expressao.indice, valor);
+        }
+        const alvo = expressao.alvo;
+        if (alvo instanceof AcessoMetodoOuPropriedade) {
+            return new DefinirValor(hashArquivo, linha, alvo.objeto, alvo.simbolo, valor);
+        }
+        return new Atribuir(hashArquivo, alvo, valor);
+    }
+
     async visitarExpressaoDeAtribuicao(expressao: Atribuir): Promise<any> {
         this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
+        if (expressao.simboloOperador) {
+            return await this.desmembrarAtribuicaoComposta(expressao).aceitar(this);
+        }
         const alvoResolvido = await expressao.alvo.aceitar(this);
 
         if (alvoResolvido instanceof VariavelEscopo) {
@@ -1725,45 +1771,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 throw erroConstante;
             }
             const tipoAlvo = alvoResolvido.tipo || 'qualquer';
-
-            if (expressao.simboloOperador) {
-                // Atribuição composta: Atribuir.valor é Binario(LHS, OP_IGUAL, RHS) completo.
-                // Extrai apenas o RHS (direita do Binario) para aplicar a operação sobre o valor atual.
-                const binario = expressao.valor as Binario;
-                const rhs = binario.direita;
-                const valorRhsResolvido = await rhs.aceitar(this);
-                const tipoRhs = this.resolverTipoConstruto(rhs);
-                const tipoEfetivo = tipoAlvo !== 'qualquer' ? tipoAlvo : (tipoRhs || 'qualquer');
-
-                const operandoEsquerdo = this.resolverOperando(alvoResolvido, tipoEfetivo);
-                const valorRhsLlvm = this.carregarValorSeNecessario(valorRhsResolvido, tipoRhs || tipoEfetivo, 'load_rhs_composto');
-                const operandoDireito: OperandoInterface = { valor: valorRhsLlvm, tipo: tipoRhs || tipoEfetivo };
-
-                let resultadoOperacao: llvm.Value;
-                switch (expressao.simboloOperador.tipo) {
-                    case 'MAIS_IGUAL':
-                        resultadoOperacao = await this.resolverAdicao(operandoEsquerdo, operandoDireito);
-                        break;
-                    case 'MENOS_IGUAL':
-                        resultadoOperacao = await this.resolverSubtracao(operandoEsquerdo, operandoDireito);
-                        break;
-                    case 'MULTIPLICACAO_IGUAL':
-                        resultadoOperacao = await this.resolverMultiplicacao(operandoEsquerdo, operandoDireito);
-                        break;
-                    case 'DIVISAO_IGUAL':
-                        resultadoOperacao = await this.resolverDivisao(operandoEsquerdo, operandoDireito);
-                        break;
-                    case 'MODULO_IGUAL':
-                        resultadoOperacao = await this.resolverModulo(operandoEsquerdo, operandoDireito);
-                        break;
-                    default:
-                        const erroOperador = new ErroCompilador(`Operador composto '${expressao.simboloOperador.tipo}' não suportado.`);
-                        erroOperador.linha = expressao.simboloOperador.linha;
-                        throw erroOperador;
-                }
-                this.armazenarEmVariavel(alvoResolvido, resultadoOperacao, tipoEfetivo, tipoEfetivo);
-                return Promise.resolve(resultadoOperacao);
-            }
 
             this.tiparLiteralVetor(expressao.valor, tipoAlvo);
             const valorResolvido = await expressao.valor.aceitar(this);
@@ -4265,6 +4272,17 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarExpressaoBinaria(expressao: Binario): Promise<any> {
         this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
+        // Atribuição composta dentro de outra expressão: o avaliador sintático entrega, por
+        // exemplo, `n *= 2 + 3` como `(n *= 2) + 3`, em que nada é atribuído a `n`.
+        if (OPERADORES_COMPOSTOS.has(expressao.operador.tipo)) {
+            const lexema = expressao.operador.lexema;
+            const erroComposto = new ErroCompilador(
+                `Operador '${lexema}' não pode ser usado dentro de outra expressão. ` +
+                    `Coloque o lado direito entre parênteses (ex.: n ${lexema} (a + b)).`
+            );
+            erroComposto.linha = expressao.operador.linha;
+            throw erroComposto;
+        }
         const promises = await Promise.all([expressao.esquerda.aceitar(this), expressao.direita.aceitar(this)]);
 
         let operandoEsquerdo: llvm.Value | VariavelEscopo | ConstantFP = promises[0],
@@ -4341,12 +4359,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             case 'DIVISAO':
                 return this.resolverDivisao(operandoEsquerdoResolvido, operandoDireitoResolvido);
             case 'DIVISAO_INTEIRA':
-                return Promise.resolve(
-                    this.montador.CreateSDiv(
-                        (operandoEsquerdo as VariavelEscopo).variavelLlvm,
-                        (operandoDireito as VariavelEscopo).variavelLlvm
-                    )
-                );
+                return this.resolverDivisaoInteira(operandoEsquerdoResolvido, operandoDireitoResolvido);
             case 'MODULO':
                 return this.resolverModulo(operandoEsquerdoResolvido, operandoDireitoResolvido);
             case 'EXPONENCIACAO':
@@ -5733,6 +5746,7 @@ CompiladorLLVM.prototype.resolverMultiplicacao = resolverMultiplicacao;
 CompiladorLLVM.prototype.resolverAdicao = resolverAdicao;
 CompiladorLLVM.prototype.resolverSubtracao = resolverSubtracao;
 CompiladorLLVM.prototype.resolverDivisao = resolverDivisao;
+CompiladorLLVM.prototype.resolverDivisaoInteira = resolverDivisaoInteira;
 CompiladorLLVM.prototype.resolverModulo = resolverModulo;
 CompiladorLLVM.prototype.resolverExponenciacao = resolverExponenciacao;
 CompiladorLLVM.prototype.compararTextos = compararTextos;

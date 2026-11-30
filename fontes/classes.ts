@@ -26,7 +26,8 @@ export async function instanciarClasse(
 ): Promise<llvm.Value> {
     const tipoStruct = this.registroClasses.get(nomeClasse);
     // Alocar no montão (heap) para que o objeto sobreviva ao escopo de pilha atual.
-    // alloca produzia ponteiro dangling quando armazenado em campo de outra classe.
+    // Com alloca, um campo de outra classe que guardasse o objeto ficava com um ponteiro pendente
+    // (para memória de pilha que deixa de existir quando a função retorna).
     const tamanhoStruct = this.layoutDados.getTypeAllocSize(tipoStruct);
     const tamanhoConst = ConstantInt.get(this.contexto, new APInt(64, tamanhoStruct));
 

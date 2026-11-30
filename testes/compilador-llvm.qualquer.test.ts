@@ -548,4 +548,68 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'x1c x1m novoc x1c x1',
         ]);
     });
+
+    it('atribuição composta em variáveis, parâmetros, campos, vetores e dicionários', async () => {
+        const linhas = await compilarEExecutar('atribuicao-composta', [
+            'var n: inteiro = 7',
+            'n += 2',
+            'n -= 1',
+            'n *= 3',
+            'n %= 10',
+            'escreva(n)',
+            'n /= 2',
+            'n += 2.5',
+            'escreva(n)',
+            'var l: longo = 7',
+            'l += 2',
+            'var x: número = 7',
+            'x += 2',
+            'x /= 2',
+            'var t: texto = "a"',
+            't += "b" + texto(1)',
+            'escreva(l, x, t)',
+            'funcao f(a: inteiro, b, c: texto) {',
+            '    a += 2',
+            '    b += 2',
+            '    c += "!"',
+            '    escreva(a, b, c)',
+            '}',
+            'f(n, 1, t)',
+            'classe C {',
+            '    n: inteiro',
+            '    t: texto',
+            '    construtor() { isto.n = 1 isto.t = "c" }',
+            '    somar(q) { isto.n += q isto.t += "d" }',
+            '}',
+            'var c = C()',
+            'c.somar(2)',
+            'c.n += 5',
+            'escreva(c.n, c.t)',
+            'var v: inteiro[] = [1, 2]',
+            'v[0] += 5',
+            'var w: texto[] = ["a"]',
+            'w[0] += "x" + texto(1)',
+            'var d = {"a": 1}',
+            'd["a"] += 2',
+            'escreva(v, w, d["a"])',
+            // Divisão inteira.
+            'var i: inteiro = 7',
+            'var dois: inteiro = 2',
+            'funcao dividir(a, b) { retorna a \\ b }',
+            'escreva(i \\ dois, 9 \\ dois, dividir(i, dois), 7.5 \\ 2)',
+            'i \\= 2',
+            'escreva(i)',
+        ]);
+
+        expect(linhas).toEqual([
+            '4',
+            '4',
+            '9 4.5 ab1',
+            '6 3 ab1!',
+            '8 cd',
+            '[6, 2] [ax1] 3',
+            '3 4 3 3',
+            '3',
+        ]);
+    });
 });
