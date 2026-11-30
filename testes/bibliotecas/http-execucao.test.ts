@@ -1,17 +1,25 @@
 /// <reference types="jest" />
-import { execFile, execFileSync } from 'child_process';
+import { execFile, execFileSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
 
-// Compila e executa um programa com o módulo `http` contra um servidor local. Só no
-// Windows, onde o módulo usa o WinHTTP do sistema; nos demais sistemas ele depende do
-// libcurl, que o ambiente de testes não instala.
-const descrever = process.platform === 'win32' ? describe : describe.skip;
+// Compila e executa um programa com o módulo `http` contra um servidor local. No Windows, o
+// módulo usa o WinHTTP do sistema; nos demais, o libcurl, que pode não estar instalado (o
+// trabalho de sanitizadores do CI o instala).
+const ehWindows = process.platform === 'win32';
 
-descrever('Biblioteca http - execução (WinHTTP)', () => {
+function temLibcurl(): boolean {
+    const programa = '#include <curl/curl.h>\nint main(void) { return curl_easy_init() == 0; }\n';
+    const argumentos = ['-x', 'c', '-', '-lcurl', '-o', '/dev/null'];
+    return spawnSync('clang', argumentos, { input: programa, stdio: ['pipe', 'ignore', 'ignore'] }).status === 0;
+}
+
+const descrever = ehWindows || temLibcurl() ? describe : describe.skip;
+
+descrever(`Biblioteca http - execução (${ehWindows ? 'WinHTTP' : 'libcurl'})`, () => {
     let servidor: http.Server;
     let porta = 0;
     let diretorio = '';
@@ -80,16 +88,19 @@ descrever('Biblioteca http - execução (WinHTTP)', () => {
         );
 
         const raiz = path.resolve(__dirname, '..', '..');
-        execFileSync(process.execPath, [require.resolve('ts-node/dist/bin'), path.join(raiz, 'fontes', 'ilc.ts'), fonte], {
-            cwd: raiz,
-            stdio: 'pipe',
-        });
+        const executavel = path.join(diretorio, ehWindows ? 'cliente.exe' : 'cliente');
+        execFileSync(
+            process.execPath,
+            [require.resolve('ts-node/dist/bin'), path.join(raiz, 'fontes', 'ilc.ts'), fonte, '-o', executavel],
+            { cwd: raiz, stdio: 'pipe' }
+        );
         // Assíncrono: o servidor roda neste mesmo processo e precisa do laço de eventos livre.
         const saida = await new Promise<string>((resolver, rejeitar) =>
             execFile(
-                path.join(diretorio, 'cliente.exe'),
+                executavel,
                 { env: { ...process.env, PORTA_TESTE: String(porta) }, encoding: 'utf-8' },
-                (erro, stdout) => (erro ? rejeitar(erro) : resolver(stdout))
+                (erro, stdout, stderr) =>
+                    erro ? rejeitar(new Error(`código de saída ${erro.code}: ${stderr}`)) : resolver(stdout)
             )
         );
         const linhas = saida.split(/\r?\n/).map((linha) => linha.trim()).filter((linha) => linha !== '');
