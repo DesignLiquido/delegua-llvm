@@ -71,7 +71,8 @@ export function obterBibliotecasParaCompilacao(
     modulos: string[],
     diretorioBibliotecas: string,
     // Sistema operacional do alvo. Padrão: o da máquina atual.
-    sistema: string = process.platform === 'win32' ? 'windows' : process.platform
+    sistema: string = process.platform === 'win32' ? 'windows' : process.platform,
+    triploAlvo?: string
 ): { arquivosC: string[]; flagsLink: string[] } {
     const arquivosC: Set<string> = new Set();
     const flagsLink: Set<string> = new Set();
@@ -91,6 +92,9 @@ export function obterBibliotecasParaCompilacao(
             }
         }
     }
+
+    // Na ABI MSVC, a biblioteca C padrão já fornece as funções matemáticas do tempo de execução.
+    if (triploAlvo?.endsWith('-msvc')) flagsLink.delete('-lm');
 
     return {
         arquivosC: Array.from(arquivosC),

@@ -114,10 +114,7 @@ export function comandoLigar(
 ): [string, string[]] {
     const [programa, ...prefixo] = cadeia.compiladorC;
     const avisos = cadeia.cruzada ? ['-Wno-override-module'] : [];
-    // Na ABI MSVC, as funções matemáticas estão na biblioteca C padrão.
-    const bibliotecas = cadeia.alvo.triplo.endsWith('-msvc')
-        ? flagsLink.filter((flag) => flag !== '-lm')
-        : [...flagsLink];
+    const bibliotecas = [...flagsLink];
     for (const biblioteca of bibliotecasSuporteExecucao(cadeia)) {
         if (!bibliotecas.includes(biblioteca)) bibliotecas.push(biblioteca);
     }
