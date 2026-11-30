@@ -261,7 +261,12 @@ void* delegua_qualquer_operar(int32_t operador, const void* esquerdo, const void
             case DELEGUA_OP_SUBTRACAO: return embalar_inteiro_ou_longo(prevalente, a - b);
             case DELEGUA_OP_MULTIPLICACAO: return embalar_inteiro_ou_longo(prevalente, a * b);
             case DELEGUA_OP_MODULO:
-                if (b != 0) return embalar_inteiro_ou_longo(prevalente, a % b);
+                if (b != 0) {
+                    // Como no interpretador: o resto tem o sinal do divisor.
+                    int64_t r = a % b;
+                    if (r != 0 && (r < 0) != (b < 0)) r += b;
+                    return embalar_inteiro_ou_longo(prevalente, r);
+                }
                 return delegua_qualquer_de_numero(NAN);
             case DELEGUA_OP_DIVISAO_INTEIRA:
                 if (b != 0) {
@@ -282,7 +287,11 @@ void* delegua_qualquer_operar(int32_t operador, const void* esquerdo, const void
         case DELEGUA_OP_SUBTRACAO: return delegua_qualquer_de_numero(a - b);
         case DELEGUA_OP_MULTIPLICACAO: return delegua_qualquer_de_numero(a * b);
         case DELEGUA_OP_DIVISAO: return delegua_qualquer_de_numero(a / b);
-        case DELEGUA_OP_MODULO: return delegua_qualquer_de_numero(fmod(a, b));
+        case DELEGUA_OP_MODULO: {
+            double r = fmod(a, b);
+            if (r != 0 && !isnan(r) && (r < 0) != (b < 0)) r += b;
+            return delegua_qualquer_de_numero(r);
+        }
         case DELEGUA_OP_EXPONENCIACAO: return delegua_qualquer_de_numero(pow(a, b));
         case DELEGUA_OP_DIVISAO_INTEIRA: return delegua_qualquer_de_numero(floor(a / b));
         default: return NULL;

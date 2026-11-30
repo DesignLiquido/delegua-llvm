@@ -625,4 +625,28 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['-4 -4 3 3 -1 3', '-4 -4 3 -4 3', '-4 3', '-4 -4', '-4 -4']);
     });
+
+    it('resto tem o sinal do divisor, como no interpretador', async () => {
+        const linhas = await compilarEExecutar('resto', [
+            'var i: inteiro = -7',
+            'var s: inteiro = 7',
+            'var dois: inteiro = 2',
+            'var menos: inteiro = -2',
+            'escreva(i % dois, s % menos, i % menos, s % dois, i % 7, i % 2)',
+            'funcao resto(a, b) { retorna a % b }',
+            'escreva(resto(i, dois), resto(s, menos), resto(i, menos), resto(-7.5, 2), resto(7.5, -2))',
+            'var x: número = -7.5',
+            'escreva(x % 2, 7.5 % 2, -8 % 2)',
+            'var l: longo = -7',
+            'var m: longo = 2',
+            'escreva(l % m, resto(l, m))',
+            'funcao confere(a: inteiro, b: inteiro): inteiro { retorna (a \\ b) * b + a % b }',
+            'escreva(confere(i, dois), confere(s, menos), confere(i, menos), confere(s, dois))',
+            'i %= 2',
+            'x %= 2',
+            'escreva(i, x)',
+        ]);
+
+        expect(linhas).toEqual(['1 -1 -1 1 0 1', '1 -1 -1 0.5 -0.5', '0.5 1.5 0', '1 1', '-7 7 -7 7', '1 0.5']);
+    });
 });

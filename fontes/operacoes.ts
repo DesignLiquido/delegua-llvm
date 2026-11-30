@@ -1,4 +1,4 @@
-import llvm from '@designliquido/llvm-bindings';
+import llvm, { APFloat, ConstantFP } from '@designliquido/llvm-bindings';
 import { definirTipoPrevalente, operandoEhPonteiroOuTexto, tipoEhInteiroDelegua } from './ajudantes';
 import { OperandoInterface } from './interfaces';
 import type { CompiladorLLVM } from './compilador-llvm';
@@ -163,16 +163,39 @@ export function resolverDivisaoInteira(
     return Promise.resolve(this.montador.CreateCall(funcaoFloor, [quociente], 'divisao_inteira'));
 }
 
+/**
+ * Resto (`%`), como no interpretador: tem o sinal do divisor (`-7 % 2` é 1), de modo que vale
+ * `a == (a \ b) * b + a % b`. Mesma regra de delegua_qualquer_operar.
+ */
 export function resolverModulo(
     this: CompiladorLLVM,
     operandoEsquerdo: OperandoInterface,
     operandoDireito: OperandoInterface
 ): Promise<llvm.Value> {
     if (tipoEhInteiroDelegua(operandoEsquerdo.tipo) && tipoEhInteiroDelegua(operandoDireito.tipo)) {
-        return Promise.resolve(this.montador.CreateSRem(operandoEsquerdo.valor, operandoDireito.valor));
+        const b = operandoDireito.valor;
+        const zero = llvm.Constant.getNullValue(b.getType()) as unknown as llvm.Value;
+        const resto = this.montador.CreateSRem(operandoEsquerdo.valor, b, 'resto_truncado');
+        const temResto = this.montador.CreateICmpNE(resto, zero, 'resto_existe');
+        const sinaisDiferentes = this.montador.CreateICmpSLT(this.montador.CreateXor(resto, b), zero, 'resto_sinais');
+        const ajustar = this.montador.CreateAnd(temResto, sinaisDiferentes, 'resto_ajustar');
+        return Promise.resolve(
+            this.montador.CreateSelect(ajustar, this.montador.CreateAdd(resto, b), resto, 'resto')
+        );
     }
 
-    return Promise.resolve(this.montador.CreateFRem(operandoEsquerdo.valor, operandoDireito.valor));
+    const b = operandoDireito.valor;
+    const zero = ConstantFP.get(this.montador.getDoubleTy(), new APFloat(0)) as unknown as llvm.Value;
+    const resto = this.montador.CreateFRem(operandoEsquerdo.valor, b, 'resto_truncado');
+    // Ordenada: com NaN, não há o que ajustar.
+    const temResto = this.montador.CreateFCmpONE(resto, zero, 'resto_existe');
+    const sinaisDiferentes = this.montador.CreateXor(
+        this.montador.CreateFCmpOLT(resto, zero),
+        this.montador.CreateFCmpOLT(b, zero),
+        'resto_sinais'
+    );
+    const ajustar = this.montador.CreateAnd(temResto, sinaisDiferentes, 'resto_ajustar');
+    return Promise.resolve(this.montador.CreateSelect(ajustar, this.montador.CreateFAdd(resto, b), resto, 'resto'));
 }
 
 export function resolverExponenciacao(

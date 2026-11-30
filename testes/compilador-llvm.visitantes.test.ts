@@ -585,24 +585,15 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Binaria MODULO com tipo número usa módulo de ponto flutuante', async () => {
-            const compiladorLocal = new CompiladorLLVMTestavel();
+            const resultado = await new CompiladorLLVMTestavel().compilar([
+                'funcao resto(a: número, b: número): número {',
+                '    retorna a % b',
+                '}',
+            ]);
 
-            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('número');
-            jest.spyOn(compiladorLocal, 'resolverOperando')
-                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'número' }))
-                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'número' }));
-            compiladorLocal.montador = falso({
-                CreateFRem: jest.fn().mockReturnValue('frem'),
-            });
-
-            const resultado = await compiladorLocal.visitarExpressaoBinaria({
-                esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
-                direita: { aceitar: jest.fn().mockResolvedValue('valor_direito') },
-                operador: { tipo: 'MODULO' },
-            } as any);
-
-            expect(compiladorLocal.montador.CreateFRem).toHaveBeenCalledWith('esquerdo', 'direito');
-            expect(resultado).toBe('frem');
+            expect(resultado).toContain('%resto_truncado = frem double %0, %1');
+            // O resto tem o sinal do divisor: o truncado é ajustado quando os sinais diferem.
+            expect(resultado).toContain('%resto = select i1');
         });
 
         it('Binaria IGUAL_IGUAL com tipo número usa comparação de ponto flutuante', async () => {
@@ -648,24 +639,15 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Binaria MODULO com tipo inteiro usa módulo inteiro', async () => {
-            const compiladorLocal = new CompiladorLLVMTestavel();
+            const resultado = await new CompiladorLLVMTestavel().compilar([
+                'funcao resto(a: inteiro, b: inteiro): inteiro {',
+                '    retorna a % b',
+                '}',
+            ]);
 
-            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
-            jest.spyOn(compiladorLocal, 'resolverOperando')
-                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
-                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
-            compiladorLocal.montador = falso({
-                CreateSRem: jest.fn().mockReturnValue('srem'),
-            });
-
-            const resultado = await compiladorLocal.visitarExpressaoBinaria({
-                esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
-                direita: { aceitar: jest.fn().mockResolvedValue('valor_direito') },
-                operador: { tipo: 'MODULO' },
-            } as any);
-
-            expect(compiladorLocal.montador.CreateSRem).toHaveBeenCalledWith('esquerdo', 'direito');
-            expect(resultado).toBe('srem');
+            expect(resultado).toContain('%resto_truncado = srem i32 %0, %1');
+            // O resto tem o sinal do divisor: o truncado é ajustado quando os sinais diferem.
+            expect(resultado).toContain('%resto = select i1');
         });
 
         it('Binaria IGUAL_IGUAL com tipo inteiro usa comparação inteira', async () => {
