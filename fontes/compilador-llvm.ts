@@ -84,6 +84,7 @@ import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/ll
 
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
+import { funcaoPodeSerChamadaDireto, tipoVetorInferido, vetorParaTipo } from './vetores-tipados';
 import { declaradoComoVetorSemElemento, normalizarVetoresSemElemento } from './vetores-sem-elemento';
 import { AcessoIndiceOuMatrizDialeto, AcessoNomeavel, AvaliadorSintaticoComTipagem, DicionarioDialeto, ListaCompreensaoDialeto, OperandoInterface, PassesModuloComRun, TipoDeDialeto, TuplaDialeto } from './interfaces';
 
@@ -388,6 +389,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // qualquer.ts
     ajustarQualquerAoTipoLlvm: typeof ajustarQualquerAoTipoLlvm;
     converterArgumentoParaEscalar: typeof converterArgumentoParaEscalar;
+    funcaoPodeSerChamadaDireto: typeof funcaoPodeSerChamadaDireto;
+    tipoVetorInferido: typeof tipoVetorInferido;
+    vetorParaTipo: typeof vetorParaTipo;
     chamarMetodoQualquer: typeof chamarMetodoQualquer;
     definirIndiceQualquer: typeof definirIndiceQualquer;
     obterIndiceQualquer: typeof obterIndiceQualquer;
@@ -1803,6 +1807,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             this.tiparLiteralVetor(expressao.valor, tipoAlvo);
             const valorResolvido = await expressao.valor.aceitar(this);
             const tipoValor = this.resolverTipoConstruto(expressao.valor);
+            const vetorTipado = this.vetorParaTipo(valorResolvido, tipoValor, tipoAlvo);
+            if (vetorTipado) {
+                this.armazenarEmVariavel(alvoResolvido, vetorTipado, tipoAlvo, tipoAlvo);
+                return Promise.resolve(vetorTipado);
+            }
             const valorLlvm = this.carregarValorSeNecessario(
                 valorResolvido,
                 tipoValor ||
@@ -2513,10 +2522,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.tiparLiteralVetor(expressao.valor, tipoProp);
         const novoValor = await expressao.valor.aceitar(this);
         let novoValorLlvm: llvm.Value;
+        const vetorTipado = this.vetorParaTipo(novoValor, this.resolverTipoConstruto(expressao.valor), tipoProp);
         const valorEhQualquer =
             this.resolverTipoConstruto(expressao.valor) === 'qualquer' &&
             (novoValor instanceof VariavelEscopo || ehValorLlvm(novoValor));
-        if (tipoProp === 'qualquer' && (novoValor instanceof VariavelEscopo ? novoValor.variavelLlvm : ehValorLlvm(novoValor))) {
+        if (vetorTipado) {
+            novoValorLlvm = vetorTipado;
+        } else if (tipoProp === 'qualquer' && (novoValor instanceof VariavelEscopo ? novoValor.variavelLlvm : ehValorLlvm(novoValor))) {
             // Campo `qualquer`: escalares vão numa caixa etiquetada.
             novoValorLlvm = this.operandoComoQualquer(
                 novoValor as llvm.Value | VariavelEscopo,
@@ -2854,7 +2866,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         // gravados como double e lidos como i32.
         this.tiparLiteralVetor(declaracao.valor, this.tipoRetornoFuncaoAtual ?? undefined);
 
-        const valorResolvido = await declaracao.valor.aceitar(this);
+        let valorResolvido = await declaracao.valor.aceitar(this);
+        valorResolvido =
+            this.vetorParaTipo(
+                valorResolvido,
+                this.resolverTipoConstruto(declaracao.valor),
+                this.tipoRetornoFuncaoAtual ?? undefined
+            ) ?? valorResolvido;
 
         if (valorResolvido instanceof VariavelEscopo) {
             const tipoRetorno = declaracao.valor.tipo || valorResolvido.tipo || 'número';
@@ -4023,6 +4041,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 tipoVariavel = tipoInferidoVetor;
             }
         }
+        tipoVariavel = this.tipoVetorInferido(declaracao, tipoVariavel);
         this.definirLocalizacaoDebug(declaracao.simbolo.linha ?? 0, 0);
 
         // Importação de módulo: var mod = importar('nome') → armazena sentinela sem alloca.
@@ -4085,7 +4104,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 (declaracao.inicializador as Vetor).tipo = `${tipoElementoDeclarado}[]`;
             }
             const inicializadorVetor = await declaracao.inicializador.aceitar(this);
-            const vetorPtr = this.ponteiroParaVetor(inicializadorVetor);
+            const vetorPtr =
+                this.vetorParaTipo(
+                    inicializadorVetor,
+                    this.resolverTipoConstruto(declaracao.inicializador),
+                    tipoVariavel
+                ) ?? this.ponteiroParaVetor(inicializadorVetor);
             const allocaVetor = this.criarAllocaNoBlocoEntrada(
                 this.montador.getPtrTy(),
                 declaracao.simbolo.lexema,
@@ -4733,7 +4757,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     /**
      * Ponteiro Vetor* de um argumento ou variável: carrega de alloca/GEP se necessário.
      */
-    protected ponteiroParaVetor(argumento: unknown): llvm.Value {
+    ponteiroParaVetor(argumento: unknown): llvm.Value {
         // `qualquer` (parâmetro, variável ou campo): o slot guarda o valor etiquetado.
         if (argumento instanceof VariavelEscopo && argumento.tipo === 'qualquer' && argumento.variavelLlvm) {
             return this.operandoComoQualquer(argumento, 'qualquer');
@@ -4748,7 +4772,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
      * gerenciado: `isto.simbolos = []` num campo `Simbolo[]` precisa reter os objetos que
      * forem adicionados depois.
      */
-    protected tiparLiteralVetor(construto: unknown, tipoDestino: string | undefined): void {
+    tiparLiteralVetor(construto: unknown, tipoDestino: string | undefined): void {
         if (!(construto instanceof Vetor) || !tipoEhVetor(tipoDestino)) return;
         const elemento = tipoElementoVetor(tipoDestino);
         if (!elemento || /^qualquer\b/.test(elemento)) return;
@@ -5190,7 +5214,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 }
                 if (tipoEhVetor(tipoParamDeclarado)) {
                     // Parâmetro vetor recebe ptr para o %Vetor (ver declararPrototipoFuncao).
-                    argumentos.push(this.ponteiroParaVetor(argumentoResolvido));
+                    argumentos.push(
+                        this.vetorParaTipo(
+                            argumentoResolvido,
+                            this.resolverTipoConstruto(argumentoAjustado),
+                            tipoParamDeclarado
+                        ) ?? this.ponteiroParaVetor(argumentoResolvido)
+                    );
                     continue;
                 }
                 if (argumentoResolvido instanceof VariavelEscopo && this.ehInstanciaDeClasse(argumentoResolvido, tiposParametros[indice])) {
@@ -5851,6 +5881,9 @@ CompiladorLLVM.prototype.embalarValorParaDicionario = embalarValorParaDicionario
 CompiladorLLVM.prototype.embalarValorEmHeap = embalarValorEmHeap;
 CompiladorLLVM.prototype.ajustarQualquerAoTipoLlvm = ajustarQualquerAoTipoLlvm;
 CompiladorLLVM.prototype.converterArgumentoParaEscalar = converterArgumentoParaEscalar;
+CompiladorLLVM.prototype.funcaoPodeSerChamadaDireto = funcaoPodeSerChamadaDireto;
+CompiladorLLVM.prototype.tipoVetorInferido = tipoVetorInferido;
+CompiladorLLVM.prototype.vetorParaTipo = vetorParaTipo;
 CompiladorLLVM.prototype.declararGlobaisNivelSuperior = declararGlobaisNivelSuperior;
 CompiladorLLVM.prototype.algumaClasseTemCampo = algumaClasseTemCampo;
 CompiladorLLVM.prototype.chamarValorFuncao = chamarValorFuncao;

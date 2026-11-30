@@ -115,6 +115,8 @@ export async function instanciarClasse(
             let noArgumento: ConstrutoInterface | undefined;
             if (i < argumentos.length) {
                 noArgumento = argumentos[i];
+                // Literal de vetor: já com o tipo de elemento do parâmetro.
+                this.tiparLiteralVetor(noArgumento, paramDefsConstrutor[i]?.tipoDado);
                 argResolvido = await noArgumento.aceitar(this);
             } else {
                 const paramDef = paramDefsConstrutor[i];
@@ -138,6 +140,17 @@ export async function instanciarClasse(
             );
             if (escalar) {
                 args.push(escalar);
+                continue;
+            }
+            const vetorTipado = noArgumento
+                ? this.vetorParaTipo(
+                      argResolvido,
+                      this.resolverTipoConstruto(noArgumento),
+                      paramDefsConstrutor[i]?.tipoDado
+                  )
+                : undefined;
+            if (vetorTipado) {
+                args.push(vetorTipado);
                 continue;
             }
             if (parametroSemTipo) {
@@ -557,6 +570,7 @@ export async function chamarMetodoInstancia(
         const argumento = tipoParamDeclarado
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
             : argumentoOriginal;
+        this.tiparLiteralVetor(argumento, tipoParamDeclarado);
         const argResolvido = await argumento.aceitar(this);
         const escalar = this.converterArgumentoParaEscalar(
             argResolvido,
@@ -567,6 +581,15 @@ export async function chamarMetodoInstancia(
         );
         if (escalar) {
             args.push(escalar);
+            continue;
+        }
+        const vetorTipado = this.vetorParaTipo(
+            argResolvido,
+            this.resolverTipoConstruto(argumento as ConstrutoInterface),
+            tipoParamDeclarado
+        );
+        if (vetorTipado) {
+            args.push(vetorTipado);
             continue;
         }
         if (argResolvido instanceof VariavelEscopo) {

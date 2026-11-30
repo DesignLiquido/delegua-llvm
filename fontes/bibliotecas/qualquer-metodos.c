@@ -378,6 +378,37 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
     }
 }
 
+void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao) {
+    int32_t tipo = delegua_qualquer_tipo(valor);
+    if (tipo == DELEGUA_TIPO_NULO) return NULL;
+    if (tipo != DELEGUA_TIPO_VETOR) {
+        char mensagem[160];
+        snprintf(mensagem, sizeof mensagem, "Valor do tipo %s não é um vetor.", nome_do_tipo(tipo));
+        falhar(mensagem);
+        return NULL;
+    }
+    Vetor* v = (Vetor*)valor;
+    int gerenciado = disposicao == 0;
+    int tam_elem = gerenciado ? (int)sizeof(void*) : disposicao == 1 ? 4 : disposicao == 3 ? 1 : 8;
+    if (v->gerenciado == gerenciado && v->tam_elem == tam_elem) {
+        delegua_arc_reter(v);
+        return v;
+    }
+    Vetor* convertido = delegua_vetor_criar(v->tamanho, tam_elem, gerenciado);
+    for (int i = 0; i < v->tamanho; i++) {
+        void* elemento = elemento_vetor(v, i);
+        char* destino = (char*)convertido->ptr + (size_t)i * (size_t)tam_elem;
+        if (gerenciado) {
+            *(void**)destino = elemento;
+            continue;
+        }
+        if (disposicao == 4) *(int64_t*)destino = delegua_qualquer_para_longo(elemento);
+        else gravar_elemento(convertido, destino, elemento);
+        delegua_arc_liberar(elemento);
+    }
+    return convertido;
+}
+
 void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade) {
     int32_t total = quantidade > inicio ? quantidade - inicio : 0;
     Vetor* vetor = delegua_vetor_criar(total, (int)sizeof(void*), 1);

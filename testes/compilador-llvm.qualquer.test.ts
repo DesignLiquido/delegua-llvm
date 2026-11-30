@@ -985,4 +985,100 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'captura {a: {b: 7}}',
         ]);
     });
+
+    it('mapear, filtrarPor e ordenar em vetores tipados com qualquer função', async () => {
+        const linhas = await compilarEExecutar('callbacks-vetores-tipados', [
+            // Variável com valor de função.
+            'funcao variaveis(f, g, h) {',
+            '    var v: inteiro[] = [3, 1, 2]',
+            '    escreva(v.mapear(f), v.filtrarPor(g))',
+            '    v.ordenar(h)',
+            '    escreva(v)',
+            '}',
+            'variaveis(funcao(n) { retorna n * 2 }, funcao(n) { retorna n > 1 }, funcao(a, b) { retorna a - b })',
+            // Capturas, inclusive de `isto` e em textos.
+            'funcao capturas(fator: inteiro, p: texto) {',
+            '    var v: inteiro[] = [1, 2]',
+            '    var t: texto[] = ["a", "b"]',
+            '    escreva(v.mapear(funcao(n: inteiro): inteiro { retorna n * fator }))',
+            '    escreva(v.filtrarPor(funcao(n: inteiro): lógico { retorna n * fator > 5 }))',
+            '    escreva(t.mapear(funcao(x: texto): texto { retorna p + x }), t.filtrarPor(funcao(x) { retorna x == "b" }))',
+            '}',
+            'capturas(5, "z")',
+            'classe K {',
+            '    fator: inteiro',
+            '    construtor() { isto.fator = 3 }',
+            '    aplicar(v: inteiro[]) { retorna v.mapear(funcao(n) { retorna n * isto.fator }) }',
+            '}',
+            'var k = K()',
+            'escreva(k.aplicar([1, 2]))',
+            // O resultado tem outro tipo.
+            'var w = [1, 2]',
+            'var textos = w.mapear(funcao(x) { retorna "n" + texto(x) })',
+            'escreva(textos[1], textos, ["a", "bb"].mapear(funcao(x) { retorna x.tamanho() }))',
+            // Funções globais e caminho direto.
+            'var dobro = funcao(n) { retorna n * 2 }',
+            'funcao triplo(n: número): número { retorna n * 3 }',
+            'escreva(mapear(w, dobro), encontrar(w, funcao(n) { retorna n > 1 }), w.mapear(triplo))',
+            'funcao interna() {',
+            '    funcao local(n) { retorna n + 10 }',
+            '    var v: inteiro[] = [1]',
+            '    escreva(v.mapear(local))',
+            '}',
+            'interna()',
+        ]);
+
+        expect(linhas).toEqual([
+            '[6, 2, 4] [3, 2]',
+            '[1, 2, 3]',
+            '[5, 10]',
+            '[2]',
+            '[za, zb] [b]',
+            '[3, 6]',
+            'n2 [n1, n2] [1, 2]',
+            '[2, 4] [2] [3, 6]',
+            '[11]',
+        ]);
+    });
+
+    it('vetor de `qualquer` num destino tipado é convertido para a disposição dele', async () => {
+        const linhas = await compilarEExecutar('vetor-qualquer-para-tipado', [
+            'var d = {"n": [1, 2, 3], "t": ["a"], "l": [verdadeiro, falso]}',
+            'var l: inteiro[] = d["n"]',
+            'var t: texto[] = d["t"]',
+            'var b: lógico[] = d["l"]',
+            'escreva(l[1], l, t[0], b)',
+            'l = d["n"]',
+            'escreva(l[2])',
+            'funcao somar(v: inteiro[]): inteiro { retorna v[0] + v[1] }',
+            'funcao obter(): inteiro[] { retorna d["n"] }',
+            'var o: inteiro[] = obter()',
+            'escreva(somar(d["n"]), o[2])',
+            'classe K {',
+            '    itens: inteiro[]',
+            '    construtor(v: inteiro[]) { isto.itens = v }',
+            '    trocar(v) { isto.itens = v }',
+            '    somar(v: inteiro[]) { retorna v[0] + isto.itens[0] }',
+            '}',
+            'var k = K(d["n"])',
+            'escreva(k.itens[1], k.somar(d["n"]))',
+            'k.trocar([5, 6])',
+            'funcao dinamico(x, f) { retorna x.somar([7, 8]) + f([1, 2]) }',
+            'escreva(k.itens[1], dinamico(k, somar))',
+            // Mesma disposição: é o próprio vetor, não uma cópia.
+            't.adicionar("b")',
+            'escreva(d["t"])',
+            'tente { var x: inteiro[] = d["n"][0] } pegue (erro) { escreva(erro.mensagem) }',
+        ]);
+
+        expect(linhas).toEqual([
+            '2 [1, 2, 3] a [verdadeiro, falso]',
+            '3',
+            '3 3',
+            '2 2',
+            '6 15',
+            '[a, b]',
+            'Valor do tipo número não é um vetor.',
+        ]);
+    });
 });

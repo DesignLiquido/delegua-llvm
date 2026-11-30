@@ -81,6 +81,11 @@ char* delegua_qualquer_nome_tipo(const void* valor);
 // e inteiros em caixas etiquetadas). Método inexistente para o tipo lança exceção.
 void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, void** argumentos);
 
+// Vetor guardado num `qualquer`, com a disposição de elementos pedida (+1): o próprio vetor, se já
+// for a dele, ou um novo com os elementos convertidos. Disposição: 0 ponteiros gerenciados,
+// 1 inteiro, 2 número, 3 lógico, 4 longo. `nulo` continua nulo; lança exceção se não for vetor.
+void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao);
+
 // Argumentos de um parâmetro variádico, a partir de `inicio`, como vetor de `qualquer` (+1).
 void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade);
 

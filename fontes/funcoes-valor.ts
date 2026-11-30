@@ -504,7 +504,7 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
         const vetor = trampolim.getArg(2);
         const argumentos: llvm.Value[] = comAmbiente ? [trampolim.getArg(0)] : [];
         const primeiro = comAmbiente ? 1 : 0;
-        // Vetores criados aqui para parâmetros variádicos (+1), soltos depois da chamada.
+        // Vetores criados aqui (variádicos, ou convertidos para `T[]`; +1), soltos depois da chamada.
         const proprios: llvm.Value[] = [];
         for (let i = primeiro; i < alvo.arg_size(); i++) {
             const indice = i - primeiro;
@@ -540,7 +540,9 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
                 argumentos.push(valor);
                 continue;
             }
-            argumentos.push(argumentoParaParametro.call(this, valor, tipoDelegua, tipoLlvm));
+            const vetorTipado = this.vetorParaTipo(valor, 'qualquer', tipoDelegua);
+            if (vetorTipado) proprios.push(vetorTipado);
+            argumentos.push(argumentoParaParametro.call(this, vetorTipado ?? valor, tipoDelegua, tipoLlvm));
         }
         const encerrarLimpeza = abrirQuadroLimpeza.call(this, proprios);
         const resultado = this.montador.CreateCall(alvo, argumentos);

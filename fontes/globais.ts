@@ -55,7 +55,9 @@ function tipoVariavelNivelSuperior(
         tipo = 'qualquer';
     }
     if (declaracao instanceof Const && !declaradoComoVetorSemElemento(declaracao)) {
-        return tipo === 'qualquer' ? (compilador.resolverTipoConstruto(inicializador) ?? 'qualquer') : tipo;
+        return tipo === 'qualquer'
+            ? (compilador.resolverTipoConstruto(inicializador) ?? 'qualquer')
+            : compilador.tipoVetorInferido(declaracao, tipo);
     }
     if (declaradoComoVetorSemElemento(declaracao)) return 'qualquer';
     if (tipo === 'qualquer') {
@@ -66,7 +68,7 @@ function tipoVariavelNivelSuperior(
         const elemento = tipoEhVetor(inferido) ? tipoElementoVetor(inferido) : undefined;
         if (elemento && !/^qualquer\b/.test(elemento)) tipo = inferido;
     }
-    return tipo || 'qualquer';
+    return compilador.tipoVetorInferido(declaracao, tipo) || 'qualquer';
 }
 
 /** Tipo LLVM do armazenamento: escalares pelo valor; o resto (texto, objetos, vetores...) é ptr. */

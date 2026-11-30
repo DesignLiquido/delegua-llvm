@@ -322,7 +322,9 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
                 valor = llvm.Constant.getNullValue(ptr) as unknown as llvm.Value;
             }
         }
-        argumentos.push(argumentoParaParametro.call(this, valor, parametro?.tipoDado, tipoLlvm));
+        const vetorTipado = this.vetorParaTipo(valor, 'qualquer', parametro?.tipoDado);
+        if (vetorTipado) caixasCriadas.push(vetorTipado);
+        argumentos.push(argumentoParaParametro.call(this, vetorTipado ?? valor, parametro?.tipoDado, tipoLlvm));
     }
     const encerrarLimpeza = abrirQuadroLimpeza.call(this, caixasCriadas);
     const resultado = this.montador.CreateCall(implementacao, argumentos);

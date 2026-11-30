@@ -231,6 +231,9 @@ export async function chamarMetodoVetor(
         case 'ordenar': {
             // ordenar(funcaoComparacao): ordenação estável guiada pela função.
             if (argumentos[0]) {
+                if (!this.funcaoPodeSerChamadaDireto(argumentos[0], 'ordenar', tipoElem)) {
+                    return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+                }
                 return await this.ordenarComFuncao(vetorPtr, tipoElem, argumentos[0], linha);
             }
             // Ordem crescente: 0 = inteiro, 1 = número, 2 = texto (strcmp).
@@ -262,6 +265,9 @@ export async function chamarMetodoVetor(
         }
 
         case 'filtrarPor': {
+            if (!this.funcaoPodeSerChamadaDireto(argumentos[0], 'filtrarPor', tipoElem)) {
+                return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+            }
             const fnPtr = await this.resolverPonteiroDeFuncao(
                 argumentos[0],
                 [tipoElem],
@@ -274,6 +280,9 @@ export async function chamarMetodoVetor(
         }
 
         case 'mapear': {
+            if (!this.funcaoPodeSerChamadaDireto(argumentos[0], 'mapear', tipoElem)) {
+                return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+            }
             const tipoRetorno = tipoElem;
             const fnPtr = await this.resolverPonteiroDeFuncao(argumentos[0], [tipoElem], tipoRetorno);
             if (tipoElem === 'inteiro') {
@@ -321,16 +330,9 @@ export async function chamarMapear(this: CompiladorLLVM, argumentos: ConstrutoIn
     const vetorPtr = this.ponteiroParaVetor(vetorResolvido);
 
     // Determina o tipo do elemento
-    const tipoVetor = vetorArg.tipo ?? this.resolverTipoConstruto(vetorArg);
+    const tipoVetor = this.resolverTipoConstruto(vetorArg) ?? vetorArg.tipo;
     const tipoElem = tipoElementoVetor(tipoVetor);
-    const ehNumero = tipoElem === 'número' || tipoElem === 'numero';
-
-    const fnPtr = await this.resolverPonteiroDeFuncao(fnArg, [tipoElem], tipoElem);
-
-    if (ehNumero) {
-        return this.montador.CreateCall(this.funcaoVetorMapearNumero, [vetorPtr, fnPtr], 'mapeado');
-    }
-    return this.montador.CreateCall(this.funcaoVetorMapearInteiro, [vetorPtr, fnPtr], 'mapeado');
+    return this.chamarMetodoVetor('mapear', vetorPtr, tipoElem, [fnArg]);
 }
 
 export async function chamarEncontrar(this: CompiladorLLVM, argumentos: ConstrutoInterface[]): Promise<llvm.Value> {
@@ -341,13 +343,8 @@ export async function chamarEncontrar(this: CompiladorLLVM, argumentos: Construt
     const vetorResolvido = await vetorArg.aceitar(this);
     const vetorPtr = this.ponteiroParaVetor(vetorResolvido);
 
-    const tipoVetor = vetorArg.tipo ?? this.resolverTipoConstruto(vetorArg);
+    const tipoVetor = this.resolverTipoConstruto(vetorArg) ?? vetorArg.tipo;
     const tipoElem = tipoElementoVetor(tipoVetor);
 
-    const fnPtr = await this.resolverPonteiroDeFuncao(fnArg, [tipoElem], 'inteiro');
-
-    if (tipoElem === 'inteiro') {
-        return this.montador.CreateCall(this.funcaoVetorFiltrarInteiro, [vetorPtr, fnPtr], 'encontrado');
-    }
-    return this.montador.CreateCall(this.funcaoVetorFiltrarNumero, [vetorPtr, fnPtr], 'encontrado');
+    return this.chamarMetodoVetor('filtrarPor', vetorPtr, tipoElem, [fnArg]);
 }

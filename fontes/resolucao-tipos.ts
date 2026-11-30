@@ -156,6 +156,14 @@ function resolverTipoChamada(this: CompiladorLLVM, chamada: Chamada): string {
     }
 
     if (entidade.constructor === AcessoMetodo || entidade.constructor === AcessoMetodoOuPropriedade) {
+        const acesso = entidade as AcessoMetodo & AcessoMetodoOuPropriedade;
+        const tipoMapeado = resolverTipoMapear.call(
+            this,
+            acesso.nomeMetodo ?? acesso.simbolo?.lexema,
+            acesso.objeto,
+            chamada.argumentos[0]
+        );
+        if (tipoMapeado) return tipoMapeado;
         const tipoMetodo = resolverTipoChamadaDeMetodo.call(this, entidade as AcessoMetodo & AcessoMetodoOuPropriedade);
         if (tipoMetodo !== undefined) return tipoMetodo;
     }
@@ -166,6 +174,22 @@ function resolverTipoChamada(this: CompiladorLLVM, chamada: Chamada): string {
     }
 
     return entidade.tipo;
+}
+
+/**
+ * `vetor.mapear(f)` e `mapear(vetor, f)`: vetor de `qualquer` quando a função não é chamada
+ * diretamente (vetores-tipados.ts), pois os resultados podem ter qualquer tipo.
+ */
+function resolverTipoMapear(
+    this: CompiladorLLVM,
+    nome: string | undefined,
+    vetor: ConstrutoInterface | undefined,
+    funcao: ConstrutoInterface | undefined
+): string | undefined {
+    if (nome !== 'mapear' || !vetor) return undefined;
+    const tipoVetor = this.resolverTipoConstruto(vetor);
+    if (!tipoEhVetor(tipoVetor)) return undefined;
+    return this.funcaoPodeSerChamadaDireto(funcao, 'mapear', tipoElementoVetor(tipoVetor)) ? tipoVetor : 'qualquer[]';
 }
 
 /**
@@ -185,6 +209,13 @@ function resolverTipoChamadaDeVariavel(this: CompiladorLLVM, chamada: Chamada, e
         return 'qualquer';
     }
     if (this.registroClasses.has(nome)) return nome;
+    if (!variavel && (nome === 'mapear' || nome === 'encontrar')) {
+        const [vetor, funcao] = chamada.argumentos;
+        const tipoMapeado = resolverTipoMapear.call(this, nome, vetor, funcao);
+        if (tipoMapeado) return tipoMapeado;
+        const tipoVetor = vetor ? this.resolverTipoConstruto(vetor) : undefined;
+        if (nome === 'encontrar' && tipoEhVetor(tipoVetor)) return tipoVetor;
+    }
     if (nome === 'longo' && chamada.argumentos.length === 1) return 'longo';
     // `inteiro(x)` com `x: qualquer`: valor etiquetado (ver delegua_qualquer_truncar).
     if (nome === 'inteiro' && chamada.argumentos.length === 1 && this.resolverTipoConstruto(chamada.argumentos[0]) === 'qualquer') {
