@@ -13,6 +13,7 @@ import {
 import type { CompiladorLLVM } from './compilador-llvm';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
+import { declaradoComoVetorSemElemento } from './vetores-sem-elemento';
 import { tipoEhVetor, tipoElementoVetor } from './ajudantes';
 
 /**
@@ -53,9 +54,10 @@ function tipoVariavelNivelSuperior(
     ) {
         tipo = 'qualquer';
     }
-    if (declaracao instanceof Const) {
+    if (declaracao instanceof Const && !declaradoComoVetorSemElemento(declaracao)) {
         return tipo === 'qualquer' ? (compilador.resolverTipoConstruto(inicializador) ?? 'qualquer') : tipo;
     }
+    if (declaradoComoVetorSemElemento(declaracao)) return 'qualquer';
     if (tipo === 'qualquer') {
         const inferido = inicializador ? compilador.resolverTipoConstruto(inicializador) : undefined;
         if (inferido && inferido !== 'nulo') tipo = inferido;

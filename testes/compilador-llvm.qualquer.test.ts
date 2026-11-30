@@ -673,4 +673,111 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['4 3.5 4 não', '8 7.5 sim 8 7.5', '7 10 14']);
     });
+
+    it('`vetor` sem tipo de elemento aceita vetores de qualquer disposição', async () => {
+        const linhas = await compilarEExecutar('vetor-sem-elemento', [
+            'funcao somar(v: vetor): número {',
+            '    var total: número = 0',
+            '    para (var i: inteiro = 0; i < v.tamanho(); i = i + 1) { total = total + v[i] }',
+            '    retorna total',
+            '}',
+            'funcao numeros(): vetor { retorna [1, 2.5] }',
+            'funcao repassar(v) {',
+            '    var lista: vetor = v',
+            '    escreva(lista.tamanho(), lista[0], lista)',
+            '}',
+            'classe Caixa {',
+            '    itens: vetor',
+            '    construtor() { isto.itens = [] }',
+            '    guardar(item) { isto.itens.adicionar(item) }',
+            '}',
+            'var d = {"n": [1, 2, 3], "t": ["a"]}',
+            'var doDicionario: vetor = d["n"]',
+            'doDicionario.adicionar(4)',
+            'var daFuncao: vetor = numeros()',
+            'escreva(somar(doDicionario), somar([1, 2]), daFuncao[1], d["n"])',
+            'repassar(["a", "b"])',
+            'repassar([7])',
+            'repassar(d["t"])',
+            // Elementos de tipos diferentes, e reatribuição com outra disposição.
+            'var misto: vetor = [1]',
+            'misto.adicionar("x")',
+            'misto[0] = verdadeiro',
+            'escreva(misto)',
+            'misto = numeros()',
+            'misto = [1]',
+            'misto.adicionar("y")',
+            'escreva(misto)',
+            'var caixa = Caixa()',
+            'caixa.guardar(1)',
+            'caixa.guardar("z")',
+            'escreva(caixa.itens, caixa.itens.tamanho())',
+        ]);
+
+        expect(linhas).toEqual([
+            '10 3 2.5 [1, 2, 3, 4]',
+            '2 a [a, b]',
+            '1 7 [7]',
+            '1 a [a]',
+            '[verdadeiro, x]',
+            '[1, y]',
+            '[1, z] 2',
+        ]);
+    });
+
+    it('para cada sobre valores sem tipo: vetor, dicionário e texto', async () => {
+        const linhas = await compilarEExecutar('para-cada-qualquer', [
+            'funcao percorrer(v) {',
+            '    var saida = ""',
+            '    para cada x em v {',
+            '        se x == "b" { continua }',
+            '        saida = saida + "<" + texto(x) + ">"',
+            '    }',
+            '    escreva(saida)',
+            '}',
+            'percorrer(["a", "b", "c"])',
+            'percorrer([1, 2.5])',
+            'percorrer({"x": 1, "y": 2})',
+            'percorrer("olá")',
+            'percorrer([])',
+            'funcao duasVezes(v, w) {',
+            '    para cada x em v { escreva(x) }',
+            '    v = w',
+            '    para cada x em v { escreva(x) }',
+            '}',
+            'duasVezes([1], ["dois", "três"])',
+            'tente { percorrer(5) } pegue (erro) { escreva(erro.mensagem) }',
+        ]);
+
+        expect(linhas).toEqual([
+            '<a><c>',
+            '<1><2.5>',
+            '<x><y>',
+            '<o><l><á>',
+            '1',
+            'dois',
+            'três',
+            'Valor do tipo número não pode ser percorrido com `para cada`.',
+        ]);
+    });
+
+    it('variável escalar iniciada com `qualquer` é convertida pela etiqueta', async () => {
+        const linhas = await compilarEExecutar('escalar-de-qualquer', [
+            'funcao f(q, d: dicionário) {',
+            '    var a: inteiro = d["n"]',
+            '    var b: número = d["n"]',
+            '    var c: lógico = d["l"]',
+            '    var l: longo = d["n"]',
+            '    var g: inteiro = q',
+            '    var h: número = q',
+            '    se c { escreva(a, b, l, g, h) }',
+            '    d["n"] = d["n"] + 1',
+            '    var depois: inteiro = d["n"]',
+            '    escreva(depois)',
+            '}',
+            'f(3, {"n": 7, "l": verdadeiro})',
+        ]);
+
+        expect(linhas).toEqual(['7 7 7 3 3', '8']);
+    });
 });

@@ -87,7 +87,7 @@ describe('Compilador - Dicionário', () => {
         expect(resultado).toContain('call ptr @delegua_qualquer_propriedade_obter');
     });
 
-    it('Valor lido de dicionário desembala com load ao ser atribuído a variável escalar concreta', async () => {
+    it('Valor lido de dicionário é convertido pela etiqueta ao ser atribuído a variável escalar concreta', async () => {
         const compilador = new CompiladorLLVM();
         const resultado = await compilador.compilar([
             'var d: qualquer = {}',
@@ -97,8 +97,8 @@ describe('Compilador - Dicionário', () => {
         ]);
 
         expect(resultado).toBeTruthy();
-        expect(resultado).toContain('desembalar_inicializador');
-        expect(resultado).toContain('load double');
+        // Pela etiqueta: a caixa pode guardar um inteiro, um longo...
+        expect(resultado).toMatch(/%qualquer_para_numero\d* = call double @delegua_qualquer_para_numero\(/);
     });
 
     it('Escalar computado passado a parâmetro qualquer de método é embalado em caixa ARC etiquetada', async () => {

@@ -378,6 +378,33 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
     }
 }
 
+void* delegua_qualquer_iteravel(void* valor) {
+    int32_t tipo = delegua_qualquer_tipo(valor);
+    if (tipo == DELEGUA_TIPO_VETOR) {
+        Vetor* v = (Vetor*)valor;
+        if (v->gerenciado) {
+            delegua_arc_reter(v);
+            return v;
+        }
+        Vetor* elementos = delegua_vetor_criar(v->tamanho, (int)sizeof(void*), 1);
+        for (int i = 0; i < v->tamanho; i++) ((void**)elementos->ptr)[i] = elemento_vetor(v, i);
+        return elementos;
+    }
+    if (tipo == DELEGUA_TIPO_DICIONARIO) return delegua_dicionario_chaves((Dicionario*)valor);
+    if (eh_textual(tipo)) {
+        int32_t tamanho = delegua_texto_tamanho((const char*)valor);
+        Vetor* caracteres = delegua_vetor_criar(tamanho, (int)sizeof(void*), 1);
+        for (int32_t i = 0; i < tamanho; i++) {
+            ((char**)caracteres->ptr)[i] = delegua_texto_caractere_em((const char*)valor, i);
+        }
+        return caracteres;
+    }
+    char mensagem[160];
+    snprintf(mensagem, sizeof mensagem, "Valor do tipo %s não pode ser percorrido com `para cada`.", nome_do_tipo(tipo));
+    falhar(mensagem);
+    return NULL;
+}
+
 void* delegua_qualquer_indice_obter(void* alvo, const void* indice) {
     int32_t tipo = delegua_qualquer_tipo(alvo);
     if (tipo == DELEGUA_TIPO_VETOR) {

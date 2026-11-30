@@ -84,6 +84,7 @@ import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/ll
 
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
+import { declaradoComoVetorSemElemento, normalizarVetoresSemElemento } from './vetores-sem-elemento';
 import { AcessoIndiceOuMatrizDialeto, AcessoNomeavel, AvaliadorSintaticoComTipagem, DicionarioDialeto, ListaCompreensaoDialeto, OperandoInterface, PassesModuloComRun, TipoDeDialeto, TuplaDialeto } from './interfaces';
 
 import { EntradaFuncaoModulo } from './interfaces/entrada-funcao-modulo';
@@ -550,6 +551,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // Valores de função e fechamentos (funcoes-valor.ts).
     pilhaNomesCapturados: Set<string>[] = [];
     celulaDoSlot: Map<llvm.Value, llvm.Value> = new Map();
+    // Nomes dos vetores temporários de `para cada` sobre valores `qualquer`.
+    protected contadorIteraveis: number = 0;
     capturasPendentes: CapturaPendente[] | null = null;
     trampolinsPendentes: any[] = [];
     trampolinsFuncoesNomeadas: Map<llvm.Function, llvm.Function> = new Map();
@@ -1527,6 +1530,28 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             }
         }
 
+        // `qualquer`: vetor, dicionário (chaves) ou texto (caracteres), escolhido pela etiqueta.
+        let iteravelEhQualquer = false;
+        const tipoIteravelQualquer =
+            iteravelResolvido instanceof VariavelEscopo
+                ? iteravelResolvido.variavelLlvm
+                    ? iteravelResolvido.tipo
+                    : undefined
+                : ehValorLlvm(iteravelResolvido)
+                  ? this.resolverTipoConstruto(declaracao.vetorOuDicionario as ConstrutoInterface)
+                  : undefined;
+        if (tipoIteravelQualquer === 'qualquer') {
+            const ptr = this.montador.getPtrTy();
+            const funcaoIteravel = this.obterFuncaoRuntime('delegua_qualquer_iteravel', ptr, [ptr]);
+            const elementos = this.montador.CreateCall(
+                funcaoIteravel,
+                [this.operandoComoQualquer(iteravelResolvido, 'qualquer')],
+                'para_cada_elementos'
+            );
+            iteravelResolvido = new VariavelEscopo(elementos, undefined, 'qualquer[]');
+            iteravelEhQualquer = true;
+        }
+
         // Fallback para iteráveis JS (caso não seja VariavelEscopo LLVM com variavelLlvm válida).
         if (!(iteravelResolvido instanceof VariavelEscopo) || !iteravelResolvido.variavelLlvm) {
             await this.executarCorpoParaCada(variavelIteracao, declaracao.vetorOuDicionario, corpo);
@@ -1610,8 +1635,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
             const iCorpo = this.montador.CreateLoad(this.montador.getInt32Ty(), alocIndice, 'i_corpo');
             // TODO: Como obter o nome do vetor aqui?
-            const nomeVetor =
-                declaracao.vetorOuDicionario instanceof Variavel
+            // (Um `qualquer` é iterado sobre outro vetor a cada laço: sem o cache da variável.)
+            const nomeVetor = iteravelEhQualquer
+                ? `__iteravel_${this.contadorIteraveis++}`
+                : declaracao.vetorOuDicionario instanceof Variavel
                     ? declaracao.vetorOuDicionario.simbolo.lexema
                     : nomeElemento + '_vec';
             const ponteiroElementos = this.carregarPonteiroElementosVetor(nomeVetor, vetorPtr);
@@ -3943,7 +3970,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         ) {
             tipoVariavel = 'qualquer';
         }
-        if (tipoVariavel === 'qualquer') {
+        if (tipoVariavel === 'qualquer' && !declaradoComoVetorSemElemento(declaracao)) {
             // 'nulo' não é um tipo útil para travar a variável: uma var `qualquer`
             // inicializada com nulo quase sempre é reatribuída depois a um valor real.
             const tipoInferidoInicializador = this.resolverTipoConstruto(declaracao.inicializador);
@@ -4053,18 +4080,16 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         } else if (!ehValorLlvm(valorOuReferenciaVariavel)) {
             // Dicionários, objetos JS e outros não-LLVM: ponteiro nulo como sentinela.
             valorOuReferenciaVariavel = llvm.Constant.getNullValue(this.montador.getPtrTy()) as unknown as llvm.Value;
-        } else if (
+        }
+
+        // `qualquer` (leitura de dicionário, variável sem tipo...) numa variável de tipo escalar:
+        // convertido pela etiqueta.
+        if (
+            ehValorLlvm(valorOuReferenciaVariavel) &&
             tipoEhPonteiro((valorOuReferenciaVariavel as llvm.Value).getType()) &&
-            (tipoEhInteiroDelegua(tipoVariavel) || tipoVariavel === 'número' || tipoVariavel === 'lógico')
+            (tipoEhInteiroDelegua(tipoVariavel) || ['número', 'numero', 'lógico', 'logico'].includes(tipoVariavel))
         ) {
-            // Valor bruto ptr (ex.: leitura de dicionário via `d["chave"]`) atribuído a uma
-            // variável de tipo escalar concreto: desembala com um load do tipo esperado, em
-            // vez de armazenar o ponteiro cru num slot de tamanho incompatível.
-            valorOuReferenciaVariavel = this.montador.CreateLoad(
-                tipoLlvm,
-                valorOuReferenciaVariavel as llvm.Value,
-                'desembalar_inicializador'
-            );
+            valorOuReferenciaVariavel = this.ajustarQualquerAoTipoLlvm(valorOuReferenciaVariavel as llvm.Value, tipoLlvm);
         }
 
         // Isso aqui é necessario pois delegua entende numero literal sem . como numero
@@ -4672,6 +4697,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
      * Ponteiro Vetor* de um argumento ou variável: carrega de alloca/GEP se necessário.
      */
     protected ponteiroParaVetor(argumento: unknown): llvm.Value {
+        // `qualquer` (parâmetro, variável ou campo): o slot guarda o valor etiquetado.
+        if (argumento instanceof VariavelEscopo && argumento.tipo === 'qualquer' && argumento.variavelLlvm) {
+            return this.operandoComoQualquer(argumento, 'qualquer');
+        }
         const valor = argumento instanceof VariavelEscopo ? argumento.variavelLlvm : (argumento as llvm.Value);
         return this.resolverPonteiroEstruturaVetor(valor);
     }
@@ -5541,6 +5570,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const todasDeclaracoes: Declaracao[] = [...declaracoesImportadas, ...resultadoAvaliadorSintatico.declaracoes];
         // O núcleo tipa literais decimais como `real`; para o compilador, é `número`.
         normalizarTiposReais(todasDeclaracoes);
+        normalizarVetoresSemElemento(todasDeclaracoes);
 
         // Detecta módulos importados para registrar apenas as funções necessárias.
         const modulosImportados = new Set<string>();
