@@ -100,6 +100,19 @@ describe('cadeia de ferramentas', () => {
         ]);
     });
 
+    it('omite a libm apenas ao ligar um executável com a ABI MSVC', () => {
+        const msvc = resolverCadeiaFerramentas({ ...naMaquina, existeNoPath: semZig });
+        const mingw = resolverCadeiaFerramentas({ ...naMaquina, compiladorC: 'zig cc' });
+        const flagsLink = ['-lm', '-lws2_32'];
+
+        const [, argumentosMsvc] = comandoLigar(msvc, 'p.ll', [], flagsLink, 'p.exe', []);
+        const [, argumentosMingw] = comandoLigar(mingw, 'p.ll', [], flagsLink, 'p.exe', []);
+
+        expect(argumentosMsvc).not.toContain('-lm');
+        expect(argumentosMsvc).toContain('-lws2_32');
+        expect(argumentosMingw).toContain('-lm');
+    });
+
     it('remove o data layout do IR apenas na compilação cruzada', () => {
         const ir = 'target datalayout = "e-m:w"\ntarget triple = "x"\n';
         const cruzada = resolverCadeiaFerramentas({ ...naMaquina, alvo: 'linux-amd64', existeNoPath: semZig });
