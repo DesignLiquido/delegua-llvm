@@ -98,7 +98,21 @@ jobs:
           DELEGUA_FLAGS_C: -fsanitize=address -fno-omit-frame-pointer
           DELEGUA_TESTES_ESTRESSE: '1'
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:strict_string_checks=1
-        run: yarn testes-unitarios --coverage=false testes/compilador-llvm.arc testes/compilador-llvm.vetores-execucao testes/compilador-llvm.despacho-execucao testes/bibliotecas/arc testes/bibliotecas/argumentos-execucao testes/bibliotecas/http-execucao
+        # Todos os testes que compilam e executam programas.
+        run: >-
+          yarn testes-unitarios --coverage=false
+          testes/compilador-llvm.arc
+          testes/compilador-llvm.vetores-execucao
+          testes/compilador-llvm.vetores-colecoes-execucao
+          testes/compilador-llvm.despacho-execucao
+          testes/compilador-llvm.qualquer
+          testes/compilador-llvm.globais
+          testes/compilador-llvm.importacao-como-valor
+          testes/espacos-nomes
+          testes/bibliotecas/arc
+          testes/bibliotecas/argumentos-execucao
+          testes/bibliotecas/rede-execucao
+          testes/bibliotecas/http-execucao
 
   compilacao-cruzada:
     name: Cross-compile (zig)

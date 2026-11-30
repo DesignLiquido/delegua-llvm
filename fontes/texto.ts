@@ -1,7 +1,9 @@
 import { Literal, Se } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
+import { MicroAvaliadorSintatico } from '@designliquido/delegua/avaliador-sintatico';
+import { MicroLexador } from '@designliquido/delegua/lexador';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { tipoEhPonteiro } from './ajudantes';
+import { tipoEhDicionario, tipoEhPonteiro, tipoEhVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
 import { OperandoInterface } from './interfaces';
 import { VariavelEscopo } from './variavel-escopo';
@@ -33,7 +35,8 @@ export function literalTextoArc(this: CompiladorLLVM, valor: string): llvm.Value
     const inicial = llvm.ConstantStruct.get(tipo, [
         ConstantInt.get(this.contexto, new APInt(32, -1, true)),
         ConstantInt.get(this.contexto, new APInt(32, ARC_MAGIA)),
-        llvm.ConstantPointerNull.get(ptr),
+        // Descritor de texto: identifica o literal quando guardado como `qualquer`.
+        this.obterDescritorQualquer('delegua_descritor_texto') as unknown as llvm.Constant,
         bytes,
     ]);
     const global = new llvm.GlobalVariable(
@@ -71,6 +74,53 @@ export function garantirPonteiroTextoNaoNulo(
     return this.montador.CreateSelect(ehNulo, vazio, textoPtr, `texto_seguro_${sufixoNome}`);
 }
 
+/** `verdadeiro` ou `falso`, como no interpretador. O valor é um lógico (i1) ou um int C (0/1). */
+export function textoDeLogico(this: CompiladorLLVM, valor: llvm.Value): llvm.Value {
+    const condicao = valor.getType().isIntegerTy(1) ? valor : this.inteiroParaLogico(valor, 'texto_logico_cond');
+    return this.montador.CreateSelect(
+        condicao,
+        this.literalTextoArc('verdadeiro'),
+        this.literalTextoArc('falso'),
+        'texto_logico'
+    );
+}
+
+/**
+ * Operando de uma concatenação, de `escreva` ou de uma interpolação como texto, com a mesma
+ * representação do interpretador (um texto nulo aparece como `nulo`).
+ */
+export function textoParaExibir(this: CompiladorLLVM, operando: OperandoInterface, sufixoNome: string): llvm.Value {
+    const tipoLlvm = operando.valor?.getType?.();
+    if (tipoLlvm && !tipoEhPonteiro(tipoLlvm)) {
+        if (tipoLlvm.isIntegerTy(1)) return this.textoDeLogico(operando.valor);
+        if (tipoLlvm.isIntegerTy(32)) return this.montador.CreateCall(this.funcaoTextoDeInteiro, [operando.valor]);
+        if (tipoLlvm.isIntegerTy(64)) {
+            const funcao = this.obterFuncaoRuntime('texto_de_longo', this.montador.getPtrTy(), [
+                llvm.Type.getInt64Ty(this.contexto),
+            ]);
+            return this.montador.CreateCall(funcao, [operando.valor]);
+        }
+        if (tipoLlvm.constructor === llvm.Type && tipoLlvm.isDoubleTy()) {
+            return this.montador.CreateCall(this.funcaoTextoDeNumero, [operando.valor]);
+        }
+    }
+    const temDescritor =
+        tipoEhVetor(operando.tipo) || tipoEhDicionario(operando.tipo) || this.ehTipoObjeto(operando.tipo);
+    if (tipoLlvm && temDescritor) return this.converterQualquerPara(operando.valor, 'texto');
+    if (operando.tipo === 'nulo') return this.literalTextoArc('nulo');
+    if (tipoLlvm && (operando.tipo === 'texto' || operando.tipo === 'qualquer')) {
+        const nulo = llvm.Constant.getNullValue(this.montador.getPtrTy()) as unknown as llvm.Value;
+        const ehNulo = this.montador.CreateICmpEQ(operando.valor, nulo, `texto_nulo_${sufixoNome}`);
+        return this.montador.CreateSelect(
+            ehNulo,
+            this.literalTextoArc('nulo'),
+            operando.valor,
+            `texto_seguro_${sufixoNome}`
+        );
+    }
+    return this.normalizarOperandoParaTextoSeguro(operando, sufixoNome);
+}
+
 export function normalizarOperandoParaTextoSeguro(
     this: CompiladorLLVM,
     operando: OperandoInterface,
@@ -80,7 +130,13 @@ export function normalizarOperandoParaTextoSeguro(
         return this.obterLiteralTextoSeguro('', `texto_nulo_${sufixoNome}`);
     }
 
-    if (!tipoEhPonteiro(operando.valor?.getType?.())) {
+    const tipoLlvm = operando.valor?.getType?.();
+    const ehLogico = operando.tipo === 'lógico' || operando.tipo === 'logico';
+    if (tipoLlvm?.isIntegerTy?.(1) || (ehLogico && tipoLlvm?.constructor === llvm.IntegerType)) {
+        return this.textoDeLogico(operando.valor);
+    }
+
+    if (!tipoEhPonteiro(tipoLlvm)) {
         return this.obterLiteralTextoSeguro('<nao-texto>', `texto_nao_texto_${sufixoNome}`);
     }
 
@@ -113,12 +169,16 @@ export async function chamarMetodoTexto(
 
         case 'inclui': {
             const sub = await this.carregarArgumentoTexto(argumentos[0]);
-            return this.montador.CreateCall(this.funcaoTextoInclui, [strPtr, sub]);
+            const encontrado = this.montador.CreateCall(this.funcaoTextoInclui, [strPtr, sub]);
+            return this.inteiroParaLogico(encontrado, 'texto_inclui');
         }
 
         case 'subtexto': {
             const inicio = await this.carregarArgumentoInteiro(argumentos[0]);
-            const fim = await this.carregarArgumentoInteiro(argumentos[1]);
+            // Sem o fim: até o final do texto (em caracteres).
+            const fim = argumentos[1]
+                ? await this.carregarArgumentoInteiro(argumentos[1])
+                : this.tamanhoDeTexto(strPtr);
             return this.montador.CreateCall(this.funcaoTextoSubtexto, [strPtr, inicio, fim]);
         }
 
@@ -129,8 +189,7 @@ export async function chamarMetodoTexto(
         }
 
         case 'tamanho': {
-            const len64 = this.montador.CreateCall(this.funcaoStrlen, [strPtr], 'strlen_res');
-            return this.montador.CreateTrunc(len64, this.montador.getInt32Ty(), 'strlen_i32');
+            return this.tamanhoDeTexto(strPtr);
         }
 
         case 'aparar':
@@ -213,6 +272,10 @@ export async function chamarFuncaoTexto(this: CompiladorLLVM, argumentos: Constr
     if (resolvido instanceof VariavelEscopo && this.herdaDeExcecao(resolvido.tipo)) {
         return this.mensagemDeExcecao(this.carregarPtrClasseSePreciso(resolvido), resolvido.tipo);
     }
+    if (this.ehOperandoQualquer(argumento, resolvido)) {
+        // `qualquer`: a conversão depende da etiqueta em tempo de execução (qualquer.ts).
+        return this.converterQualquerPara(this.operandoComoQualquer(resolvido as llvm.Value | VariavelEscopo, 'qualquer'), 'texto');
+    }
     if (resolvido instanceof VariavelEscopo) {
         tipo = resolvido.tipo ?? argumento.tipo ?? 'número';
         // Parâmetros escalares (inteiro/número/lógico) chegam por valor (Argument não é
@@ -242,9 +305,7 @@ export async function chamarFuncaoTexto(this: CompiladorLLVM, argumentos: Constr
         return this.montador.CreateCall(funcao, [valor]);
     }
     if (tipoLlvmValor.isIntegerTy(1)) {
-        const verdadeiro = this.literalTextoArc('verdadeiro');
-        const falso = this.literalTextoArc('falso');
-        return this.montador.CreateSelect(valor, verdadeiro, falso, 'texto_logico');
+        return this.textoDeLogico(valor);
     }
     if (tipoLlvmValor.isIntegerTy(8)) {
         valor = this.montador.CreateZExt(valor, this.montador.getInt32Ty(), 'byte_para_int');
@@ -274,9 +335,12 @@ export async function chamarFuncaoTexto(this: CompiladorLLVM, argumentos: Constr
     return this.montador.CreateCall(this.funcaoTextoDeNumero, [valor]);
 }
 
-export function parsearTemplateString(this: CompiladorLLVM, modelo: string): Array<string | { nomeVar: string }> {
-    const partes: Array<string | { nomeVar: string }> = [];
-    const regex = /\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g;
+export function parsearTemplateString(
+    this: CompiladorLLVM,
+    modelo: string
+): Array<string | { nomeVar: string } | { expressao: string }> {
+    const partes: Array<string | { nomeVar: string } | { expressao: string }> = [];
+    const regex = /\$\{(.*?)\}/g;
     let ultimaPos = 0;
     let correspondencia: RegExpExecArray;
 
@@ -284,7 +348,9 @@ export function parsearTemplateString(this: CompiladorLLVM, modelo: string): Arr
         if (correspondencia.index > ultimaPos) {
             partes.push(modelo.slice(ultimaPos, correspondencia.index));
         }
-        partes.push({ nomeVar: correspondencia[1] });
+        const conteudo = correspondencia[1].trim();
+        // Só um nome, ou uma expressão (`${pessoa.nome}`, `${a + 1}`).
+        partes.push(/^[a-zA-Z_À-ÿ][\wÀ-ÿ]*$/.test(conteudo) ? { nomeVar: conteudo } : { expressao: conteudo });
         ultimaPos = correspondencia.index + correspondencia[0].length;
     }
 
@@ -293,6 +359,31 @@ export function parsearTemplateString(this: CompiladorLLVM, modelo: string): Arr
     }
 
     return partes;
+}
+
+/** O analisador de interpolações não dá tipo aos literais: o tipo sai do valor. */
+function tiparLiterais(no: unknown): void {
+    if (!no || typeof no !== 'object') return;
+    if (no instanceof Literal && (!no.tipo || no.tipo === 'qualquer')) {
+        const tipos: { [tipo: string]: string } = { string: 'texto', number: 'número', boolean: 'lógico' };
+        no.tipo = (tipos[typeof no.valor] ?? 'nulo') as typeof no.tipo;
+        return;
+    }
+    Object.values(no).forEach(tiparLiterais);
+}
+
+/** Construto de uma expressão interpolada, pelo mesmo analisador do interpretador. */
+function analisarExpressaoInterpolada(expressao: string): ConstrutoInterface {
+    const resultado = new MicroAvaliadorSintatico().analisar(new MicroLexador().mapear(expressao), -1);
+    const construto = resultado.declaracoes[0] as unknown as ConstrutoInterface | undefined;
+    if (resultado.erros.length > 0 || !construto) {
+        const detalhe = resultado.erros[0]?.message;
+        throw new ErroCompilador(
+            `Expressão interpolada inválida: '\${${expressao}}'.${detalhe ? ` ${detalhe}` : ''}`
+        );
+    }
+    tiparLiterais(construto);
+    return construto;
 }
 
 export async function resolverTextoInterpolado(this: CompiladorLLVM, modelo: string): Promise<llvm.Value> {
@@ -304,20 +395,35 @@ export async function resolverTextoInterpolado(this: CompiladorLLVM, modelo: str
         if (typeof parte === 'string') {
             // Escapa '%' em trechos estáticos para que não seja interpretado pelo printf
             segmentosFormato.push(parte.replace(/%/g, '%%'));
+        } else if ('expressao' in parte) {
+            const construto = analisarExpressaoInterpolada(parte.expressao);
+            segmentosFormato.push('%s');
+            argumentos.push(
+                this.converterQualquerPara(
+                    this.operandoComoQualquer(await construto.aceitar(this), this.resolverTipoConstruto(construto)),
+                    'texto'
+                )
+            );
         } else {
             const varEscopo = this.pilhaVariaveisEscopo.obterValor(parte.nomeVar);
+            this.registrarUsoGlobal(varEscopo);
             const tipo = varEscopo.tipo ?? 'número';
-            const formato = this.printfFormatos.get(tipo) ?? '%s';
-            segmentosFormato.push(formato);
+            const formato = this.printfFormatos.get(tipo);
+            if (!formato && !this.tipoEhOpaco(tipo)) {
+                // `qualquer`, vetores, dicionários e objetos: a representação depende da etiqueta.
+                segmentosFormato.push('%s');
+                argumentos.push(this.converterQualquerPara(this.operandoComoQualquer(varEscopo, tipo), 'texto'));
+                continue;
+            }
+            segmentosFormato.push(formato ?? '%s');
 
             const tipoLlvm = this.obterTipoLlvm(tipo);
-            let valor: llvm.Value = this.montador.CreateLoad(
-                tipoLlvm,
-                varEscopo.variavelLlvm,
-                `load_interp_${parte.nomeVar}`
-            );
-            if (formato.includes('%s')) {
-                valor = this.normalizarOperandoParaTextoSeguro(
+            // Parâmetro escalar: o próprio argumento é o valor.
+            let valor: llvm.Value = tipoEhPonteiro(varEscopo.variavelLlvm.getType())
+                ? this.montador.CreateLoad(tipoLlvm, varEscopo.variavelLlvm, `load_interp_${parte.nomeVar}`)
+                : varEscopo.variavelLlvm;
+            if (!formato || formato.includes('%s')) {
+                valor = this.textoParaExibir(
                     { valor, tipo: tipo || 'texto' },
                     `interp_${parte.nomeVar}`
                 );
@@ -347,4 +453,17 @@ export function buscarFormatoLeia(this: CompiladorLLVM, tipoDelegua: string): ll
     }
 
     return formatoScanf;
+}
+
+/** Tamanho de um texto em caracteres (pontos de código UTF-8), como no interpretador. */
+export function tamanhoDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value): llvm.Value {
+    const funcao = this.obterFuncaoRuntime('delegua_texto_tamanho', this.montador.getInt32Ty(), [this.montador.getPtrTy()]);
+    return this.montador.CreateCall(funcao, [textoPtr], 'texto_tamanho');
+}
+
+/** Caractere na posição `indice` (em caracteres) como texto gerenciado (+1). */
+export function caractereDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value, indice: llvm.Value): llvm.Value {
+    const ptr = this.montador.getPtrTy();
+    const funcao = this.obterFuncaoRuntime('delegua_texto_caractere_em', ptr, [ptr, this.montador.getInt32Ty()]);
+    return this.montador.CreateCall(funcao, [textoPtr, indice], 'texto_caractere');
 }

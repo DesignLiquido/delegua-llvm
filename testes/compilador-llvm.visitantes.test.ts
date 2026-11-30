@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { CompiladorLLVM } from '../fontes/compilador-llvm';
+import { CompiladorLLVMTestavel, falso } from './utilitarios/compilador-testavel';
 import llvm from '@designliquido/llvm-bindings';
 import { Variavel } from '@designliquido/delegua';
 import { VariavelEscopo } from '../fontes/variavel-escopo';
@@ -7,10 +7,10 @@ import { PilhaVariaveisEscopo } from '../fontes/pilha-variaveis-escopo';
 import { tipoElementoVetor, incrementoEhPositivo } from '../fontes/ajudantes';
 
 describe('Compilador LLVM - visitantes', () => {
-    let compilador: CompiladorLLVM;
+    let compilador: CompiladorLLVMTestavel;
 
     beforeEach(() => {
-        compilador = new CompiladorLLVM();
+        compilador = new CompiladorLLVMTestavel();
     });
 
     describe('Visitantes básicos sem geração de IR', () => {
@@ -172,7 +172,7 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('TipoDe sem montador retorna tipo inferido como texto', async () => {
-            (compilador as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
+            jest.spyOn(compilador, 'resolverTipoConstruto').mockReturnValue('inteiro');
 
             await expect(
                 compilador.visitarExpressaoTipoDe({
@@ -404,8 +404,7 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Resolver argumento de chamada converte para inteiro e longo', () => {
-            (compilador as any).resolverTipoConstruto = jest
-                .fn()
+            jest.spyOn(compilador, 'resolverTipoConstruto')
                 .mockReturnValueOnce('número')
                 .mockReturnValueOnce('número')
                 .mockReturnValueOnce('inteiro');
@@ -414,9 +413,9 @@ describe('Compilador LLVM - visitantes', () => {
             const paraLongoNumero = { tipo: 'número', valor: 9.7 };
             const paraLongoInteiro = { tipo: 'inteiro', valor: 10 };
 
-            const r1 = (compilador as any).resolverArgumentoChamada(paraInteiro, 'inteiro');
-            const r2 = (compilador as any).resolverArgumentoChamada(paraLongoNumero, 'longo');
-            const r3 = (compilador as any).resolverArgumentoChamada(paraLongoInteiro, 'longo');
+            const r1 = compilador.resolverArgumentoChamada(falso(paraInteiro), 'inteiro');
+            const r2 = compilador.resolverArgumentoChamada(falso(paraLongoNumero), 'longo');
+            const r3 = compilador.resolverArgumentoChamada(falso(paraLongoInteiro), 'longo');
 
             expect(r1.tipo).toBe('inteiro');
             expect(r1.valor).toBe(3);
@@ -427,16 +426,15 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Resolver argumento de chamada converte lógico para inteiro', () => {
-            (compilador as any).resolverTipoConstruto = jest
-                .fn()
+            jest.spyOn(compilador, 'resolverTipoConstruto')
                 .mockReturnValueOnce('lógico')
                 .mockReturnValueOnce('lógico');
 
-            const verdadeiro = { tipo: 'lógico', valor: true };
-            const falso = { tipo: 'lógico', valor: false };
+            const argumentoVerdadeiro = { tipo: 'lógico', valor: true };
+            const argumentoFalso = { tipo: 'lógico', valor: false };
 
-            const r1 = (compilador as any).resolverArgumentoChamada(verdadeiro, 'inteiro');
-            const r2 = (compilador as any).resolverArgumentoChamada(falso, 'inteiro');
+            const r1 = compilador.resolverArgumentoChamada(falso(argumentoVerdadeiro), 'inteiro');
+            const r2 = compilador.resolverArgumentoChamada(falso(argumentoFalso), 'inteiro');
 
             expect(r1.tipo).toBe('inteiro');
             expect(r1.valor).toBe(1);
@@ -445,16 +443,15 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Resolver argumento de chamada amplia inteiro e longo para número', () => {
-            (compilador as any).resolverTipoConstruto = jest
-                .fn()
+            jest.spyOn(compilador, 'resolverTipoConstruto')
                 .mockReturnValueOnce('inteiro')
                 .mockReturnValueOnce('longo');
 
             const deInteiro = { tipo: 'inteiro', valor: 5 };
             const deLongo = { tipo: 'longo', valor: 10 };
 
-            const r1 = (compilador as any).resolverArgumentoChamada(deInteiro, 'número');
-            const r2 = (compilador as any).resolverArgumentoChamada(deLongo, 'número');
+            const r1 = compilador.resolverArgumentoChamada(falso(deInteiro), 'número');
+            const r2 = compilador.resolverArgumentoChamada(falso(deLongo), 'número');
 
             expect(r1.tipo).toBe('número');
             expect(r1.valor).toBe(5);
@@ -465,7 +462,9 @@ describe('Compilador LLVM - visitantes', () => {
         it('tipoElementoVetor extrai tipo de vetor<T> e T[]', () => {
             expect(tipoElementoVetor('inteiro[]')).toBe('inteiro');
             expect(tipoElementoVetor('vetor<número>')).toBe('número');
-            expect(tipoElementoVetor('vetor')).toBe('inteiro');
+            // `vetor` sem tipo de elemento guarda valores de qualquer tipo (etiquetados).
+            expect(tipoElementoVetor('vetor')).toBe('qualquer');
+            expect(tipoElementoVetor('desconhecido')).toBe('inteiro');
         });
 
         it('incrementoEhPositivo retorna falso para incremento não-unário', () => {
@@ -474,7 +473,7 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('armazenarEmVariavel converte inteiro para número e vice-versa', () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
             const ponteiro = { id: 'ptr', getType: jest.fn().mockReturnValue(Object.create(llvm.PointerType.prototype)) } as any;
             const destino = new VariavelEscopo(ponteiro, undefined, 'número');
 
@@ -482,38 +481,35 @@ describe('Compilador LLVM - visitantes', () => {
             const createFPToSI = jest.fn().mockReturnValue({ id: 'converted2' });
             const createStore = jest.fn();
 
-            (compiladorLocal as any).montador = {
+            compiladorLocal.montador = falso({
                 CreateSIToFP: createSIToFP,
                 CreateFPToSI: createFPToSI,
                 CreateStore: createStore,
                 getInt32Ty: jest.fn().mockReturnValue({}),
                 getDoubleTy: jest.fn().mockReturnValue({}),
-            };
+            });
 
             const valorInteiro = { id: 'val_int' } as any;
             const valorNumero = { id: 'val_num' } as any;
 
-            (compiladorLocal as any).armazenarEmVariavel(destino, valorInteiro, 'número', 'inteiro');
+            compiladorLocal.armazenarEmVariavel(destino, valorInteiro, 'número', 'inteiro');
             expect(createSIToFP).toHaveBeenCalledWith(valorInteiro, expect.anything(), 'int_para_double');
 
             const destinoInteiro = new VariavelEscopo(ponteiro, undefined, 'inteiro');
-            (compiladorLocal as any).armazenarEmVariavel(destinoInteiro, valorNumero, 'inteiro', 'número');
+            compiladorLocal.armazenarEmVariavel(destinoInteiro, valorNumero, 'inteiro', 'número');
             expect(createFPToSI).toHaveBeenCalledWith(valorNumero, expect.anything(), 'double_para_int');
         });
 
         it('Binaria DIFERENTE com tipo inteiro usa comparação inteira', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).tipoEhInteiroDelegua = jest.fn().mockReturnValue(true);
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            compiladorLocal.montador = falso({
                 CreateICmpNE: jest.fn().mockReturnValue('icmp_ne'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -521,23 +517,20 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'DIFERENTE' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateICmpNE).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateICmpNE).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('icmp_ne');
         });
 
         it('Binaria MENOR com tipo inteiro usa comparação inteira', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).tipoEhInteiroDelegua = jest.fn().mockReturnValue(true);
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            compiladorLocal.montador = falso({
                 CreateICmpSLT: jest.fn().mockReturnValue('icmp_slt'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -545,23 +538,20 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'MENOR' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateICmpSLT).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateICmpSLT).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('icmp_slt');
         });
 
         it('Binaria MENOR_IGUAL com tipo inteiro usa comparação inteira', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).tipoEhInteiroDelegua = jest.fn().mockReturnValue(true);
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            compiladorLocal.montador = falso({
                 CreateICmpSLE: jest.fn().mockReturnValue('icmp_sle'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -569,23 +559,20 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'MENOR_IGUAL' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateICmpSLE).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateICmpSLE).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('icmp_sle');
         });
 
         it('Binaria MAIOR com tipo inteiro usa comparação inteira', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).tipoEhInteiroDelegua = jest.fn().mockReturnValue(true);
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            compiladorLocal.montador = falso({
                 CreateICmpSGT: jest.fn().mockReturnValue('icmp_sgt'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -593,45 +580,32 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'MAIOR' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateICmpSGT).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateICmpSGT).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('icmp_sgt');
         });
 
         it('Binaria MODULO com tipo número usa módulo de ponto flutuante', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const resultado = await new CompiladorLLVMTestavel().compilar([
+                'funcao resto(a: número, b: número): número {',
+                '    retorna a % b',
+                '}',
+            ]);
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'número' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'número' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).montador = {
-                CreateFRem: jest.fn().mockReturnValue('frem'),
-            };
-
-            const resultado = await compiladorLocal.visitarExpressaoBinaria({
-                esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
-                direita: { aceitar: jest.fn().mockResolvedValue('valor_direito') },
-                operador: { tipo: 'MODULO' },
-            } as any);
-
-            expect((compiladorLocal as any).montador.CreateFRem).toHaveBeenCalledWith('esquerdo', 'direito');
-            expect(resultado).toBe('frem');
+            expect(resultado).toContain('%resto_truncado = frem double %0, %1');
+            // O resto tem o sinal do divisor: o truncado é ajustado quando os sinais diferem.
+            expect(resultado).toContain('%resto = select i1');
         });
 
         it('Binaria IGUAL_IGUAL com tipo número usa comparação de ponto flutuante', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'número' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'número' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('número');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'número' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'número' }));
+            compiladorLocal.montador = falso({
                 CreateFCmpOEQ: jest.fn().mockReturnValue('fcmp_oeq'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -639,23 +613,20 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'IGUAL_IGUAL' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateFCmpOEQ).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateFCmpOEQ).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('fcmp_oeq');
         });
 
         it('Binaria MAIOR_IGUAL com tipo número usa comparação de ponto flutuante', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'número' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'número' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('número');
-            (compiladorLocal as any).tipoEhInteiroDelegua = jest.fn().mockReturnValue(false);
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('número');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'número' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'número' }));
+            compiladorLocal.montador = falso({
                 CreateFCmpOGE: jest.fn().mockReturnValue('fcmp_oge'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -663,45 +634,32 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'MAIOR_IGUAL' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateFCmpOGE).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateFCmpOGE).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('fcmp_oge');
         });
 
         it('Binaria MODULO com tipo inteiro usa módulo inteiro', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const resultado = await new CompiladorLLVMTestavel().compilar([
+                'funcao resto(a: inteiro, b: inteiro): inteiro {',
+                '    retorna a % b',
+                '}',
+            ]);
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).montador = {
-                CreateSRem: jest.fn().mockReturnValue('srem'),
-            };
-
-            const resultado = await compiladorLocal.visitarExpressaoBinaria({
-                esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
-                direita: { aceitar: jest.fn().mockResolvedValue('valor_direito') },
-                operador: { tipo: 'MODULO' },
-            } as any);
-
-            expect((compiladorLocal as any).montador.CreateSRem).toHaveBeenCalledWith('esquerdo', 'direito');
-            expect(resultado).toBe('srem');
+            expect(resultado).toContain('%resto_truncado = srem i32 %0, %1');
+            // O resto tem o sinal do divisor: o truncado é ajustado quando os sinais diferem.
+            expect(resultado).toContain('%resto = select i1');
         });
 
         it('Binaria IGUAL_IGUAL com tipo inteiro usa comparação inteira', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).montador = {
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            compiladorLocal.montador = falso({
                 CreateICmpEQ: jest.fn().mockReturnValue('icmp_eq'),
-            };
+            });
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -709,20 +667,18 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'IGUAL_IGUAL' },
             } as any);
 
-            expect((compiladorLocal as any).montador.CreateICmpEQ).toHaveBeenCalledWith('esquerdo', 'direito');
+            expect(compiladorLocal.montador.CreateICmpEQ).toHaveBeenCalledWith('esquerdo', 'direito');
             expect(resultado).toBe('icmp_eq');
         });
 
         it('Binaria DIVISAO despacha para resolverDivisao', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).resolverTipoConstruto = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverOperando = jest
-                .fn()
-                .mockReturnValueOnce({ valor: 'esquerdo', tipo: 'inteiro' })
-                .mockReturnValueOnce({ valor: 'direito', tipo: 'inteiro' });
-            (compiladorLocal as any).definirTipoPrevalente = jest.fn().mockReturnValue('inteiro');
-            (compiladorLocal as any).resolverDivisao = jest.fn().mockResolvedValue('resultado_divisao');
+            jest.spyOn(compiladorLocal, 'resolverTipoConstruto').mockReturnValue('inteiro');
+            jest.spyOn(compiladorLocal, 'resolverOperando')
+                .mockReturnValueOnce(falso({ valor: 'esquerdo', tipo: 'inteiro' }))
+                .mockReturnValueOnce(falso({ valor: 'direito', tipo: 'inteiro' }));
+            jest.spyOn(compiladorLocal, 'resolverDivisao').mockResolvedValue(falso('resultado_divisao'));
 
             const resultado = await compiladorLocal.visitarExpressaoBinaria({
                 esquerda: { aceitar: jest.fn().mockResolvedValue('valor_esquerdo') },
@@ -730,7 +686,7 @@ describe('Compilador LLVM - visitantes', () => {
                 operador: { tipo: 'DIVISAO' },
             } as any);
 
-            expect((compiladorLocal as any).resolverDivisao).toHaveBeenCalledWith(
+            expect(compiladorLocal.resolverDivisao).toHaveBeenCalledWith(
                 { valor: 'esquerdo', tipo: 'inteiro' },
                 { valor: 'direito', tipo: 'inteiro' }
             );
@@ -738,7 +694,7 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('VisitarExpressaoDeVariavel lança erro quando símbolo não existe', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
             compiladorLocal.pilhaVariaveisEscopo.empilhar(new Map());
 
             await expect(
@@ -751,62 +707,65 @@ describe('Compilador LLVM - visitantes', () => {
 
     describe('Compilar - caminhos internos', () => {
         it('Ajuste de inferência retorna qualquer para tipo iniciando com maiúscula', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).lexador = {
+            compiladorLocal.lexador = falso({
                 mapear: jest.fn().mockReturnValue({}),
-            };
+            });
 
             const inferenciaOriginal = jest.fn().mockImplementation(() => {
                 throw new Error('falha na inferência');
             });
 
-            (compiladorLocal as any).avaliadorSintatico = {
+            const avaliador: Record<string, any> = {
                 logicaComumInferenciaTiposAcessoMetodoOuPropriedade: inferenciaOriginal,
                 analisar: jest.fn().mockResolvedValue({ erros: [], declaracoes: [] }),
             };
+            compiladorLocal.avaliadorSintatico = falso(avaliador);
 
-            (compiladorLocal as any).criarFuncaoNativa = jest.fn();
-            (compiladorLocal as any).criarPontoEntrada = jest.fn().mockResolvedValue(undefined);
+            jest.spyOn(compiladorLocal, 'criarFuncaoNativa').mockImplementation(() => undefined);
+            jest.spyOn(compiladorLocal, 'criarPontoEntrada').mockResolvedValue(undefined);
 
             await compiladorLocal.compilar([]);
 
-            const inferenciaAjustada = (compiladorLocal as any).avaliadorSintatico.logicaComumInferenciaTiposAcessoMetodoOuPropriedade;
+            const inferenciaAjustada = avaliador.logicaComumInferenciaTiposAcessoMetodoOuPropriedade;
             expect(inferenciaAjustada({ objeto: { tipo: 'MinhaClasse' } })).toBe('qualquer');
             expect(() => inferenciaAjustada({ objeto: { tipo: 'minhaClasse' } })).toThrow('falha na inferência');
         });
 
         it('Compilar funciona quando inferência original não existe', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).lexador = {
+            compiladorLocal.lexador = falso({
                 mapear: jest.fn().mockReturnValue({}),
-            };
+            });
 
-            (compiladorLocal as any).avaliadorSintatico = {
+            const avaliador: Record<string, any> = {
                 analisar: jest.fn().mockResolvedValue({ erros: [], declaracoes: [] }),
             };
+            compiladorLocal.avaliadorSintatico = falso(avaliador);
 
-            (compiladorLocal as any).criarFuncaoNativa = jest.fn();
-            (compiladorLocal as any).criarPontoEntrada = jest.fn().mockResolvedValue(undefined);
+            jest.spyOn(compiladorLocal, 'criarFuncaoNativa').mockImplementation(() => undefined);
+            jest.spyOn(compiladorLocal, 'criarPontoEntrada').mockResolvedValue(undefined);
 
             await expect(compiladorLocal.compilar([])).resolves.toBeTruthy();
-            expect((compiladorLocal as any).avaliadorSintatico.__ajusteInferenciaMembroAplicado).toBe(true);
+            expect(avaliador.__ajusteInferenciaMembroAplicado).toBe(true);
         });
 
         it('Compilar lança erro quando verifyModule falha', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).lexador = {
+            compiladorLocal.lexador = falso({
                 mapear: jest.fn().mockReturnValue({}),
-            };
+            });
 
-            (compiladorLocal as any).avaliadorSintatico = {
+            const avaliador: Record<string, any> = {
                 analisar: jest.fn().mockResolvedValue({ erros: [], declaracoes: [] }),
             };
+            compiladorLocal.avaliadorSintatico = falso(avaliador);
 
-            (compiladorLocal as any).criarFuncaoNativa = jest.fn();
-            (compiladorLocal as any).criarPontoEntrada = jest.fn().mockResolvedValue(undefined);
+            jest.spyOn(compiladorLocal, 'criarFuncaoNativa').mockImplementation(() => undefined);
+            jest.spyOn(compiladorLocal, 'criarPontoEntrada').mockResolvedValue(undefined);
 
             const spyVerifyModule = jest.spyOn(llvm as any, 'verifyModule').mockReturnValue(true);
 
@@ -816,15 +775,16 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Compilar registra erro quando verifyFunction falha no ponto de entrada', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).lexador = {
+            compiladorLocal.lexador = falso({
                 mapear: jest.fn().mockReturnValue({}),
-            };
+            });
 
-            (compiladorLocal as any).avaliadorSintatico = {
+            const avaliador: Record<string, any> = {
                 analisar: jest.fn().mockResolvedValue({ erros: [], declaracoes: [] }),
             };
+            compiladorLocal.avaliadorSintatico = falso(avaliador);
 
             const spyVerifyFunction = jest.spyOn(llvm as any, 'verifyFunction').mockReturnValue(true);
             const spyVerifyModule = jest.spyOn(llvm as any, 'verifyModule').mockReturnValue(false);
@@ -841,11 +801,11 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('Compilar não reconfigura inferência quando ajuste já foi aplicado', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
-            (compiladorLocal as any).lexador = {
+            compiladorLocal.lexador = falso({
                 mapear: jest.fn().mockReturnValue({}),
-            };
+            });
 
             const inferenciaOriginal = jest.fn().mockReturnValue('inteiro');
             const avaliador = {
@@ -854,37 +814,37 @@ describe('Compilador LLVM - visitantes', () => {
                 logicaComumInferenciaTiposAcessoMetodoOuPropriedade: inferenciaOriginal,
                 analisar: jest.fn().mockResolvedValue({ erros: [], declaracoes: [] }),
             };
-            (compiladorLocal as any).avaliadorSintatico = avaliador;
+            compiladorLocal.avaliadorSintatico = falso(avaliador);
 
             await expect(compiladorLocal.compilar([])).resolves.toBeTruthy();
-            expect((compiladorLocal as any).avaliadorSintatico.logicaComumInferenciaTiposAcessoMetodoOuPropriedade).toBe(inferenciaOriginal);
+            expect(avaliador.logicaComumInferenciaTiposAcessoMetodoOuPropriedade).toBe(inferenciaOriginal);
         });
 
         it('ChamarMetodoInstancia usa tipo do objeto quando VariavelEscopo', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
             const ponteiroObjeto = { id: 'objeto' } as any;
             const ponteiroArgumento = { id: 'argumento' } as any;
 
-            (compiladorLocal as any).modulo = {
+            compiladorLocal.modulo = falso({
                 getFunction: jest.fn().mockReturnValue('funcao_llvM'),
-            };
-            (compiladorLocal as any).montador = {
+            });
+            compiladorLocal.montador = falso({
                 CreateCall: jest.fn().mockReturnValue('resultado_call'),
-            };
+            });
 
             const objetoResolvido = new VariavelEscopo(ponteiroObjeto, undefined, 'Pessoa');
             const argumentoResolvido = new VariavelEscopo(ponteiroArgumento, undefined, 'texto');
 
-            const resultado = await (compiladorLocal as any).chamarMetodoInstancia(
-                {
+            const resultado = await compiladorLocal.chamarMetodoInstancia(
+                falso({
                     objeto: { aceitar: jest.fn().mockResolvedValue(objetoResolvido) },
                     nomeMetodo: 'falar',
-                },
-                [{ aceitar: jest.fn().mockResolvedValue(argumentoResolvido) }]
+                }),
+                [falso({ aceitar: jest.fn().mockResolvedValue(argumentoResolvido) })]
             );
 
-            expect((compiladorLocal as any).modulo.getFunction).toHaveBeenCalledWith('Pessoa_falar');
-            expect((compiladorLocal as any).montador.CreateCall).toHaveBeenCalledWith('funcao_llvM', [ponteiroObjeto, ponteiroArgumento]);
+            expect(compiladorLocal.modulo.getFunction).toHaveBeenCalledWith('Pessoa_falar');
+            expect(compiladorLocal.montador.CreateCall).toHaveBeenCalledWith('funcao_llvM', [ponteiroObjeto, ponteiroArgumento]);
             expect(resultado).toBe('resultado_call');
         });
 
@@ -905,33 +865,33 @@ describe('Compilador LLVM - visitantes', () => {
         });
 
         it('ChamarMetodoInstancia resolve classe via variável quando objeto não é VariavelEscopo', async () => {
-            const compiladorLocal = new CompiladorLLVM();
+            const compiladorLocal = new CompiladorLLVMTestavel();
 
             compiladorLocal.pilhaVariaveisEscopo.empilhar(new Map());
             compiladorLocal.pilhaVariaveisEscopo.topoDaPilha().set('p', new VariavelEscopo({ id: 'slot' } as any, undefined, 'Pessoa'));
 
-            (compiladorLocal as any).modulo = {
+            compiladorLocal.modulo = falso({
                 getFunction: jest.fn().mockReturnValue('funcao_llvM'),
-            };
-            (compiladorLocal as any).montador = {
+            });
+            compiladorLocal.montador = falso({
                 CreateCall: jest.fn().mockReturnValue('resultado_call'),
-            };
+            });
 
             const objetoVariavel = Object.assign(Object.create(Variavel.prototype), {
                 simbolo: { lexema: 'p' },
                 aceitar: jest.fn().mockResolvedValue({ id: 'objeto_direto' }),
             });
 
-            await (compiladorLocal as any).chamarMetodoInstancia(
-                {
+            await compiladorLocal.chamarMetodoInstancia(
+                falso({
                     objeto: objetoVariavel,
                     nomeMetodo: 'falar',
-                },
+                }),
                 []
             );
 
-            expect((compiladorLocal as any).modulo.getFunction).toHaveBeenCalledWith('Pessoa_falar');
-            expect((compiladorLocal as any).montador.CreateCall).toHaveBeenCalledWith('funcao_llvM', [{ id: 'objeto_direto' }]);
+            expect(compiladorLocal.modulo.getFunction).toHaveBeenCalledWith('Pessoa_falar');
+            expect(compiladorLocal.montador.CreateCall).toHaveBeenCalledWith('funcao_llvM', [{ id: 'objeto_direto' }]);
         });
     });
 

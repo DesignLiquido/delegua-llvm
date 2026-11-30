@@ -8,7 +8,7 @@ interface BibliotecaCompilacao {
 }
 
 const BIBLIOTECAS_NUCLEO: BibliotecaCompilacao = {
-    arquivosC: ['arc.c', 'padrao.c', 'texto.c', 'vetor.c', 'dicionario.c', 'excecoes.c'],
+    arquivosC: ['arc.c', 'padrao.c', 'texto.c', 'vetor.c', 'dicionario.c', 'excecoes.c', 'numeros.c', 'qualquer.c', 'qualquer-metodos.c', 'funcoes.c'],
     // -lm: necessário para pow() (operador **), que é sintaxe núcleo, não opcional.
     flagsLink: ['-lm'],
 };
@@ -80,6 +80,10 @@ export function obterBibliotecasParaCompilacao(
     for (const arquivo of BIBLIOTECAS_NUCLEO.arquivosC) {
         arquivosC.add(path.join(diretorioBibliotecas, arquivo));
     }
+    // O núcleo usa a libm (pow, fmod e trunc em qualquer.c).
+    for (const flag of BIBLIOTECAS_NUCLEO.flagsLink) {
+        flagsLink.add(flag);
+    }
 
     for (const modulo of modulos) {
         const biblioteca = MAPA_MODULOS.get(modulo);
@@ -94,7 +98,8 @@ export function obterBibliotecasParaCompilacao(
     }
 
     // Na ABI MSVC, a biblioteca C padrão já fornece as funções matemáticas do tempo de execução.
-    if (triploAlvo?.endsWith('-msvc')) flagsLink.delete('-lm');
+    const usaMsvc = triploAlvo?.endsWith('-msvc') ?? (sistema === 'windows');
+    if (usaMsvc) flagsLink.delete('-lm');
 
     return {
         arquivosC: Array.from(arquivosC),

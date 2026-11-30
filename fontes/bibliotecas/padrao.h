@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
+#include "./numeros.h"
 
 int escreva(const char *fmt, ...);
 void *leia(const char *texto, const char *fmt);

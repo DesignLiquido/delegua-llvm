@@ -152,9 +152,9 @@ describe('Compilador - correções de vetores e funções', () => {
         expect(corpoFuncao(ir, 'g')).toContain('ret i32 0');
     });
 
-    it('escreva de lógico estende i1 para int antes do printf', async () => {
+    it('escreva de lógico mostra verdadeiro ou falso', async () => {
         const ir = await compilar(['var b: lógico = verdadeiro', 'escreva(b)']);
-        expect(ir).toMatch(/zext i1 .* to i32/);
+        expect(ir).toMatch(/%texto_logico\d* = select i1/);
     });
 
     it('função pode usar módulo importado no nível superior', async () => {

@@ -1,5 +1,6 @@
 #include "rede.h"
 #include "arc.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,6 @@
     #define fechar_soquete closesocket
     #define FLAGS_ENVIO 0
 #else
-    #include <errno.h>
     #include <fcntl.h>
     #include <netdb.h>
     #include <poll.h>
@@ -434,15 +434,11 @@ char* delegua_rede_ler_ate(SoqueteDelegua* conexao, char* delimitador, int maxBy
     return buffer;
 }
 
-int delegua_rede_escrever(SoqueteDelegua* conexao, char* texto) {
-    if (!conexao || !texto) {
-        definir_erro("argumentos inválidos");
-        return 0;
-    }
-    size_t tamanho = strlen(texto);
+// Envia todos os bytes. 1 em caso de sucesso.
+static int enviar_tudo(SoqueteDelegua* conexao, const char* bytes, size_t tamanho) {
     size_t enviados = 0;
     while (enviados < tamanho) {
-        int resultado = (int)send(conexao->descritor, texto + enviados, (int)(tamanho - enviados), FLAGS_ENVIO);
+        int resultado = (int)send(conexao->descritor, bytes + enviados, (int)(tamanho - enviados), FLAGS_ENVIO);
         if (resultado < 0) {
 #ifndef _WIN32
             if (errno == EINTR) continue;
@@ -453,6 +449,39 @@ int delegua_rede_escrever(SoqueteDelegua* conexao, char* texto) {
         enviados += (size_t)resultado;
     }
     return 1;
+}
+
+int delegua_rede_escrever(SoqueteDelegua* conexao, char* texto) {
+    if (!conexao || !texto) {
+        definir_erro("argumentos inválidos");
+        return 0;
+    }
+    return enviar_tudo(conexao, texto, strlen(texto));
+}
+
+int delegua_rede_escrever_arquivo(SoqueteDelegua* conexao, char* caminho) {
+    if (!conexao || !caminho || !*caminho) {
+        definir_erro("argumentos inválidos");
+        return 0;
+    }
+    FILE* arquivo = fopen(caminho, "rb");
+    if (!arquivo) {
+        snprintf(ultimo_erro, sizeof(ultimo_erro), "falha ao ler arquivo: %s", strerror(errno));
+        return 0;
+    }
+    // Em blocos: o arquivo pode ser maior do que convém manter na memória.
+    char bloco[16384];
+    int sucesso = 1;
+    size_t lidos;
+    while (sucesso && (lidos = fread(bloco, 1, sizeof bloco, arquivo)) > 0) {
+        sucesso = enviar_tudo(conexao, bloco, lidos);
+    }
+    if (sucesso && ferror(arquivo)) {
+        snprintf(ultimo_erro, sizeof(ultimo_erro), "falha ao ler arquivo: %s", strerror(errno));
+        sucesso = 0;
+    }
+    fclose(arquivo);
+    return sucesso;
 }
 
 // Fecha agora (idempotente); a estrutura é desalocada pelo ARC.

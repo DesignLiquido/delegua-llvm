@@ -133,6 +133,23 @@ export function prepararIrParaAlvo(ir: string, cadeia: CadeiaFerramentas): strin
     return ir.replace(/^target datalayout = .*\r?\n/m, '');
 }
 
+/**
+ * Com `-fsanitize=address` nas flags do compilador C, marca as funções do IR como
+ * `sanitize_address`: sem o atributo, o AddressSanitizer ignora o código gerado e só verifica a
+ * biblioteca de tempo de execução.
+ */
+export function instrumentarIrComSanitizadores(ir: string, flagsC: string[]): string {
+    const comAsan = flagsC.some(
+        (flag) => flag.startsWith('-fsanitize=') && flag.slice('-fsanitize='.length).split(',').includes('address')
+    );
+    if (!comAsan) return ir;
+    // `unnamed_addr` só é aceito antes dos atributos da função.
+    return ir.replace(
+        /^(define .*\)(?: (?:local_)?unnamed_addr)?)(?= [^()]*\{\r?$)/gm,
+        (assinatura) => `${assinatura} sanitize_address`
+    );
+}
+
 /** Representação legível do comando, para mensagens. */
 export function descreverComando([programa, argumentos]: [string, string[]]): string {
     return [programa, ...argumentos].map((parte) => (/\s/.test(parte) ? `"${parte}"` : parte)).join(' ');
@@ -158,6 +175,17 @@ export function detectarVersaoLlvm(cadeia: CadeiaFerramentas): number | undefine
  */
 export function compatibilizarIrComLlvm(ir: string, versaoMaior?: number): string {
     let resultado = ir;
+    // Constantes especiais de ponto flutuante na sintaxe nova (`+qnan`, `-inf`...): a forma
+    // hexadecimal (bits do double, também usada para float) vale em todas as versões.
+    const HEX_ESPECIAIS: { [literal: string]: string } = {
+        '+qnan': '0x7FF8000000000000',
+        '-qnan': '0xFFF8000000000000',
+        '+inf': '0x7FF0000000000000',
+        '-inf': '0xFFF0000000000000',
+    };
+    resultado = resultado.replace(/(?<=[\s(,])([+-](?:qnan|inf))\b/g, (literal) => HEX_ESPECIAIS[literal]);
+    // Hexadecimal de double na sintaxe nova (`f0x400921FB54442D18`) → forma antiga (`0x...`).
+    resultado = resultado.replace(/(?<=[\s(,])f0x([0-9A-Fa-f]{16})\b/g, '0x$1');
     // `icmp samesign` (LLVM 20+) é só uma indicação para o otimizador: removê-la mantém a
     // comparação correta.
     if (versaoMaior === undefined || versaoMaior < 20) {

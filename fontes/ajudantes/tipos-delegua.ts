@@ -31,7 +31,10 @@ export function tipoElementoVetor(tipoVetor: string): string {
         return tipoVetor.slice(0, -2);
     }
     const correspondencia = tipoVetor?.match(/^vetor<(.+)>$/);
-    return correspondencia ? correspondencia[1] : 'inteiro';
+    if (correspondencia) return correspondencia[1];
+    // `vetor` sem tipo de elemento (ex.: campo `itens: vetor`): elementos de qualquer tipo.
+    if (tipoVetor === 'vetor') return 'qualquer';
+    return 'inteiro';
 }
 
 /** Dado dois tipos Delégua, decide o tipo prevalente numa operação binária. */

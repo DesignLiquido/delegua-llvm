@@ -24,6 +24,8 @@ char*           delegua_rede_ler(SoqueteDelegua* conexao, int maxBytes, int temp
 char*           delegua_rede_ler_ate(SoqueteDelegua* conexao, char* delimitador, int maxBytes, int tempoLimiteMs);
 // Envia todo o texto. 1 em caso de sucesso.
 int             delegua_rede_escrever(SoqueteDelegua* conexao, char* texto);
+// Envia o conteúdo bruto (bytes) de um arquivo, sem conversão de texto. 1 em caso de sucesso.
+int             delegua_rede_escrever_arquivo(SoqueteDelegua* conexao, char* caminho);
 void            delegua_rede_fechar(SoqueteDelegua* soquete);
 
 // Descrição do último erro de rede (ex.: "tempo esgotado").

@@ -229,13 +229,16 @@ export function armazenarVariavelArc(this: CompiladorLLVM, slot: llvm.Value, val
         this.montador.CreateStore(valor, slot);
         return;
     }
-    if (!quadro.slots.includes(slot)) quadro.slots.push(slot);
+    // Global de nível superior: dono em qualquer função, mas não é liberado no retorno dela
+    // (o ponto de entrada o libera ao terminar; ver globais.ts).
+    if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
     this.atribuirDonoArc(slot, valor);
 }
 
-// Verdadeiro se `slot` é uma variável local dona de referência na função atual.
+// Verdadeiro se `slot` é uma variável local dona de referência na função atual, ou um global
+// de nível superior (dono em qualquer função).
 export function slotEhDonoArc(this: CompiladorLLVM, slot: llvm.Value): boolean {
-    return !!this.quadroArcAtual()?.slots.includes(slot);
+    return !!this.quadroArcAtual()?.slots.includes(slot) || this.globaisArc.has(slot);
 }
 
 /**
@@ -301,6 +304,7 @@ export function retornoPonteiroEhProprio(this: CompiladorLLVM, tipo: string | un
 // Funções do tempo de execução C que devolvem um ponteiro emprestado (não +1).
 const EMPRESTADOS_TEMPO_EXECUCAO = new Set([
     'delegua_dicionario_obter',
+    'delegua_arc_descritor',
     'delegua_vetor_definir_indice',
     'delegua_excecao_atual',
     'delegua_excecao_mensagem_atual',

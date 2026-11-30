@@ -168,3 +168,44 @@ export function localizarPacote(nome: string, diretorioInicial: string): PacoteL
         atual = pai;
     }
 }
+
+// Dependências declaradas no manifesto mais próximo de cada diretório (null: sem manifesto).
+const cacheDependencias = new Map<string, Set<string> | null>();
+
+/**
+ * Nomes em "dependencias" do `pacoteca.jsonc` mais próximo de `diretorioInicial` (subindo até
+ * a raiz), ou null se não há manifesto. É o pacote ao qual pertence o arquivo que importa.
+ */
+export function dependenciasDeclaradas(diretorioInicial: string): Set<string> | null {
+    const inicio = caminho.resolve(diretorioInicial);
+    if (cacheDependencias.has(inicio)) return cacheDependencias.get(inicio);
+    let atual = inicio;
+    let resultado: Set<string> | null = null;
+    for (;;) {
+        const caminhoManifesto = caminho.join(atual, NOME_MANIFESTO);
+        if (fs.existsSync(caminhoManifesto)) {
+            try {
+                const manifesto = JSON.parse(removerComentariosJsonc(fs.readFileSync(caminhoManifesto, 'utf-8')));
+                resultado = new Set(Object.keys(manifesto?.dependencias ?? {}));
+            } catch {
+                resultado = new Set();
+            }
+            break;
+        }
+        const pai = caminho.dirname(atual);
+        if (pai === atual) break;
+        atual = pai;
+    }
+    cacheDependencias.set(inicio, resultado);
+    return resultado;
+}
+
+/**
+ * Pacote instalado que prevalece sobre o módulo embutido de mesmo nome: o manifesto do pacote
+ * que importa o declara em "dependencias" e ele está instalado em `pacotes/llvm/`. Sem essas
+ * duas condições, o módulo embutido continua prevalecendo.
+ */
+export function pacoteDeclaradoPrevalece(nome: string, diretorioBase: string): PacoteLocalizado | null {
+    if (!dependenciasDeclaradas(diretorioBase)?.has(nome)) return null;
+    return localizarPacote(nome, diretorioBase);
+}

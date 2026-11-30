@@ -201,7 +201,7 @@ gdb ./meu_programa
 | Variável | Valor | Descrição |
 |----------|-------|-----------|
 | `DELEGUA_DEBUG` | `true` | Exibe o LLVM IR gerado no console antes de compilar |
-| `DELEGUA_FLAGS_C` | flags do compilador C | Flags extras passadas ao compilar a biblioteca de tempo de execução e ao ligar o binário (ex.: `-fsanitize=address`) |
+| `DELEGUA_FLAGS_C` | flags do compilador C | Flags extras passadas ao compilar a biblioteca de tempo de execução e ao ligar o binário (ex.: `-fsanitize=address`, que também instrumenta o código gerado) |
 | `DELEGUA_ARC_DEPURACAO` | `1` ou `estrito` | Lida pelo **binário gerado**, não pelo compilador: ver [Gerenciamento de memória (ARC)](#gerenciamento-de-memória-arc) |
 
 Exemplo:
@@ -398,7 +398,7 @@ rede.fechar(servidor)
 var cliente = rede.conectar("exemplo.com", 80, 3000)
 ```
 
-Funções: `escutar`, `portaLocal`, `aceitar`, `conectar`, `ler(conexao, maxBytes, tempoLimite)` (o que estiver disponível; `""` quando o outro lado fecha), `lerAte(conexao, delimitador, maxBytes, tempoLimite)`, `escrever`, `fechar`, `ultimoErro`, `codificarComponenteUrl` e `decodificarComponenteUrl`. No Windows o módulo liga o Winsock (`ws2_32`) automaticamente.
+Funções: `escutar`, `portaLocal`, `aceitar`, `conectar`, `ler(conexao, maxBytes, tempoLimite)` (o que estiver disponível; `""` quando o outro lado fecha), `lerAte(conexao, delimitador, maxBytes, tempoLimite)`, `escrever`, `escreverArquivo(conexao, caminho)` (os bytes do arquivo, sem conversão), `fechar`, `ultimoErro`, `codificarComponenteUrl` e `decodificarComponenteUrl`. No Windows o módulo liga o Winsock (`ws2_32`) automaticamente.
 
 ## Módulo `tempo`
 

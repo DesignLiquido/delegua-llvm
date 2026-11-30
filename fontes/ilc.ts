@@ -14,6 +14,7 @@ import { ALVOS } from './alvos';
 import {
     CadeiaFerramentas,
     compatibilizarIrComLlvm,
+    instrumentarIrComSanitizadores,
     comandoCompilarObjeto,
     detectarVersaoLlvm,
     comandoLigar,
@@ -319,7 +320,12 @@ async function principal() {
         // O LLVM das ligações pode ser mais novo que o do compilador C (clang 19, zig...):
         // reescreve a sintaxe que o compilador C não conhece (ver compatibilizarIrComLlvm).
         const versaoLlvmCompiladorC = detectarVersaoLlvm(cadeia);
-        let irCompativel = prepararIrParaAlvo(compatibilizarIrComLlvm(ir, versaoLlvmCompiladorC), cadeia);
+        // DELEGUA_FLAGS_C="-fsanitize=address -fno-omit-frame-pointer" nos testes com sanitizadores.
+        const flagsExtrasC = (process.env.DELEGUA_FLAGS_C ?? '').split(/\s+/).filter(Boolean);
+        const irCompativel = instrumentarIrComSanitizadores(
+            prepararIrParaAlvo(compatibilizarIrComLlvm(ir, versaoLlvmCompiladorC), cadeia),
+            flagsExtrasC
+        );
         fs.writeFileSync(irPath.replace(/\.ll$/, '_debug.ll'), irCompativel);
         fs.writeFileSync(irPath, irCompativel);
         arquivosTemporarios.push(irPath);
@@ -352,8 +358,6 @@ async function principal() {
         const arquivosObj: string[] = [];
         const nivelOtimizacaoC = emitirDebug ? '-O0' : '-O2';
         // Flags extras para o compilador C (objetos do tempo de execução e ligação), ex.:
-        // DELEGUA_FLAGS_C="-fsanitize=address -fno-omit-frame-pointer" nos testes com sanitizadores.
-        const flagsExtrasC = (process.env.DELEGUA_FLAGS_C ?? '').split(/\s+/).filter(Boolean);
         const comFlagsExtras = ([programa, argumentos]: [string, string[]]): [string, string[]] => [
             programa,
             [...argumentos, ...flagsExtrasC],
