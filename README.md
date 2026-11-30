@@ -63,7 +63,7 @@ yarn
 
 ### Instalação para Windows
 
-Para a série 10 deste compilador, use o LLVM **23.1.x** com a mesma arquitetura do Node.js. Em uma máquina x64, o pacote de desenvolvimento a seguir inclui os cabeçalhos, bibliotecas e arquivos CMake que o `llvm-bindings` usa para construir o módulo nativo. Instale também a carga de trabalho **Desenvolvimento para desktop com C++** do Visual Studio, incluindo o Windows SDK e as ferramentas CMake para C++.
+Para as séries 10 e 11 deste compilador, use o LLVM **23.1.x** com a mesma arquitetura do Node.js. Em uma máquina x64, o pacote de desenvolvimento a seguir inclui os cabeçalhos, bibliotecas e arquivos CMake que o `llvm-bindings` usa para construir o módulo nativo. Instale também a carga de trabalho **Desenvolvimento para desktop com C++** do Visual Studio, incluindo o Windows SDK e as ferramentas CMake para C++.
 
 Baixe e extraia o [LLVM 23.1.6 para Windows x64](https://github.com/DesignLiquido/llvm-windows/releases/download/llvmorg-23.1.6/llvm-23.1.6-windows-2022.zip) usado na CI de `llvm-bindings`. Para gerar executáveis, instale também o [Clang 23.1.6 para Windows x64](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.6). Abra o PowerShell para Desenvolvedores do Visual Studio, vá até a raiz deste projeto e ajuste os caminhos abaixo. Se necessário, adicione ao `PATH` o diretório que contém `cmake.exe`.
 
@@ -493,7 +493,7 @@ DELEGUA_FLAGS_C="-fsanitize=address -fno-omit-frame-pointer" npx @designliquido/
 
 Limitação: o acesso a vetores não verifica limites. Ler a posição logo após o último elemento (`v[v.tamanho()]`) devolve `nulo`, mas acessos mais distantes têm comportamento indefinido.
 
-A arquitetura completa (layout do cabeçalho, convenção +0/+1, desenrolamento de exceções, coletor de ciclos) está em [PLANO-ARC.md](PLANO-ARC.md).
+A implementação está em [arc.h](fontes/bibliotecas/arc.h) e [arc.c](fontes/bibliotecas/arc.c).
 
 ## Compilação manual (avançado)
 
