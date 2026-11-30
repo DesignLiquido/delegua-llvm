@@ -10,7 +10,6 @@ import {
     Atribuir,
     Binario,
     Bloco,
-    BlocoPegue,
     CabecalhoPrograma,
     Chamada,
     Classe,
@@ -137,7 +136,7 @@ import {
     prepararImportacoesLocais,
 } from './resolucao-importacoes';
 import { ImportacoesLocais, renomearReferencias } from './espacos-nomes';
-import * as path from 'path';
+import * as caminho from 'path';
 import { ErroCompilador } from './erros/erro-compilador';
 import { AlvoCompilacao, arquiteturaLlvmDoTriplo } from './alvos';
 import {
@@ -222,6 +221,8 @@ import {
     constTamElem,
     elementoVetorGerenciado,
     argumentosVetorCriar,
+    ELEMENTOS_ESCALARES,
+    escalarParaElemento,
     chamarMetodoVetor,
     chamarMapear,
     chamarEncontrar,
@@ -233,7 +234,6 @@ import {
     converterQualquerPara,
     definirIndiceQualquer,
     obterIndiceQualquer,
-    tipoMetodoQualquer,
     ehOperandoQualquer,
     embalarComoQualquer,
     obterDescritorQualquer,
@@ -441,6 +441,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     reterRetornoArc: typeof reterRetornoArc;
     finalizarQuadrosArc: typeof finalizarQuadrosArc;
     argumentosVetorCriar: typeof argumentosVetorCriar;
+    escalarParaElemento: typeof escalarParaElemento;
     chamarMetodoVetor: typeof chamarMetodoVetor;
     chamarMapear: typeof chamarMapear;
     chamarEncontrar: typeof chamarEncontrar;
@@ -2345,6 +2346,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     valorResolvido as llvm.Value | VariavelEscopo,
                     this.resolverTipoConstruto(valorBruto as ConstrutoInterface)
                 );
+            } else if (
+                ELEMENTOS_ESCALARES.has(tipoElementoStr) &&
+                (valorResolvido instanceof VariavelEscopo || ehValorLlvm(valorResolvido))
+            ) {
+                valorFinal = this.escalarParaElemento(
+                    valorResolvido as llvm.Value | VariavelEscopo,
+                    this.resolverTipoConstruto(valorBruto as ConstrutoInterface),
+                    tipoElementoStr
+                );
             } else if (valorResolvido instanceof VariavelEscopo) {
                 const construtorInstValor = valorResolvido.variavelLlvm?.constructor;
                 const ehPonteiroDiretoUnico =
@@ -2373,6 +2383,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     // inteiro → double (ex.: literal inteiro em vetor de números).
                     valorFinal = this.montador.CreateSIToFP(valorFinal, tipoElemento, 'val_sitofp');
                 }
+            } else {
+                // Inteiros de larguras diferentes (`inteiro` num vetor de `longo`).
+                valorFinal = this.coagirEscalar(valorFinal, tipoElemento, 'val_elem');
             }
 
             if (this.elementoVetorGerenciado(tipoElementoStr)) {
@@ -3228,6 +3241,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                         valorElem = this.montador.CreateFPToSI(valorElem, tipoElemento, 'elem_to_int');
                     } else if (tipoElementoStr === 'número' && construtorTipoBruto === llvm.IntegerType) {
                         valorElem = this.montador.CreateSIToFP(valorElem, tipoElemento, 'elem_to_double');
+                    } else {
+                        // Inteiros de larguras diferentes (`inteiro` num vetor de `longo`).
+                        valorElem = this.coagirEscalar(valorElem, tipoElemento, 'elem');
                     }
                 } else {
                     // Primitivo JS (número sem tipo): cria constante LLVM diretamente.
@@ -3825,7 +3841,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 formatosTexto.push('%s');
                 argumentosResolvidos.push(
                     this.converterQualquerPara(
-                        this.operandoComoQualquer(argumentoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+                        this.operandoComoQualquer(argumentoResolvido as llvm.Value | VariavelEscopo, tipoArgumentoQualquer),
                         'texto'
                     )
                 );
@@ -5589,7 +5605,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             // Apelidos de `importar tudo como` e elementos vindos de arquivos com espaço de nomes.
             importacoesLocais = prepararImportacoesLocais(
                 codigo,
-                nomeArquivoFonte ? path.join(diretorioArquivoFonte ?? diretorioBase, nomeArquivoFonte) : '<principal>',
+                nomeArquivoFonte ? caminho.join(diretorioArquivoFonte ?? diretorioBase, nomeArquivoFonte) : '<principal>',
                 diretorioBase,
                 contextoResolucao
             );
@@ -5952,6 +5968,7 @@ CompiladorLLVM.prototype.atribuirDonoArc = atribuirDonoArc;
 CompiladorLLVM.prototype.reterRetornoArc = reterRetornoArc;
 CompiladorLLVM.prototype.finalizarQuadrosArc = finalizarQuadrosArc;
 CompiladorLLVM.prototype.argumentosVetorCriar = argumentosVetorCriar;
+CompiladorLLVM.prototype.escalarParaElemento = escalarParaElemento;
 CompiladorLLVM.prototype.constTamElem = constTamElem;
 CompiladorLLVM.prototype.chamarMetodoVetor = chamarMetodoVetor;
 CompiladorLLVM.prototype.chamarMapear = chamarMapear;

@@ -1,7 +1,7 @@
 import { Constante, Vetor } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { tipoEhDicionario, tipoEhVetor, tipoElementoVetor } from './ajudantes';
+import { tipoEhDicionario, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
 import { tipoMetodoQualquer } from './qualquer';
@@ -146,18 +146,47 @@ export function elementoVetorGerenciado(this: CompiladorLLVM, tipoElem: string):
     return !tipoElem.startsWith('função') && !tipoElem.startsWith('funcao');
 }
 
-// Argumentos (tamanho_inicial, tam_elem, gerenciado) de delegua_vetor_criar.
+// Constante DELEGUA_ELEMENTOS_* (bibliotecas/vetor.h) dos elementos de um vetor.
+function codigoElementos(compilador: CompiladorLLVM, tipoElem: string): number {
+    if (compilador.elementoVetorGerenciado(tipoElem)) return 1;
+    return tipoElem === 'longo' ? 2 : 0;
+}
+
+// Argumentos (tamanho_inicial, tam_elem, elementos) de delegua_vetor_criar.
 export function argumentosVetorCriar(this: CompiladorLLVM, tamanhoInicial: number, tipoElem: string): llvm.Value[] {
     return [
         ConstantInt.get(this.contexto, new APInt(32, tamanhoInicial)),
         ConstantInt.get(this.contexto, new APInt(32, this.tamElementoEmBytes(tipoElem))),
-        ConstantInt.get(this.contexto, new APInt(32, this.elementoVetorGerenciado(tipoElem) ? 1 : 0)),
+        ConstantInt.get(this.contexto, new APInt(32, codigoElementos(this, tipoElem))),
     ];
 }
 
 // Constante i32 para tamanho de elemento.
 export function constTamElem(this: CompiladorLLVM, tipoElem: string): llvm.Value {
     return ConstantInt.get(this.contexto, new APInt(32, this.tamElementoEmBytes(tipoElem)));
+}
+
+// Tipos de elemento com versões próprias em C de `juntar` e `ordenar`.
+const ELEMENTOS_COM_VERSAO_C = new Set(['inteiro', 'número', 'numero', 'texto']);
+
+// Tipos de elemento guardados por valor, convertidos por escalarParaElemento.
+export const ELEMENTOS_ESCALARES = new Set(['inteiro', 'longo', 'número', 'numero', 'lógico', 'logico']);
+
+/** Valor escalar (ou `qualquer`) convertido para o tipo dos elementos de um vetor. */
+export function escalarParaElemento(
+    this: CompiladorLLVM,
+    valor: llvm.Value | VariavelEscopo,
+    tipoValor: string | undefined,
+    tipoElem: string
+): llvm.Value {
+    if (tipoValor === 'qualquer') {
+        return this.converterQualquerPara(this.operandoComoQualquer(valor, 'qualquer'), tipoElem);
+    }
+    const tipo = valor instanceof VariavelEscopo ? (valor.tipo ?? tipoValor ?? tipoElem) : tipoElem;
+    const carregado =
+        valor instanceof VariavelEscopo ? this.carregarValorSeNecessario(valor, tipo, 'load_elem') : valor;
+    if (tipoEhPonteiro(carregado.getType())) return this.converterQualquerPara(carregado, tipoElem);
+    return this.coagirEscalar(carregado, this.obterTipoLlvm(tipoElem), 'elem');
 }
 
 export async function chamarMetodoVetor(
@@ -196,10 +225,12 @@ export async function chamarMetodoVetor(
                     await argumentos[0].aceitar(this),
                     this.resolverTipoConstruto(argumentos[0])
                 );
-            } else if (tipoElem === 'inteiro') {
-                valorElem = await this.carregarArgumentoInteiro(argumentos[0]);
-            } else if (tipoElem === 'número' || tipoElem === 'numero') {
-                valorElem = await this.carregarArgumentoNumero(argumentos[0]);
+            } else if (ELEMENTOS_ESCALARES.has(tipoElem)) {
+                valorElem = this.escalarParaElemento(
+                    await argumentos[0].aceitar(this),
+                    this.resolverTipoConstruto(argumentos[0]),
+                    tipoElem
+                );
             } else if (this.ehTipoObjeto(tipoElem)) {
                 // Objeto de classe: elemento do vetor é o ponteiro direto do objeto, não o
                 // conteúdo — mesma convenção de carregarPtrClasseSePreciso. Sem isso, uma
@@ -236,6 +267,10 @@ export async function chamarMetodoVetor(
                 }
                 return await this.ordenarComFuncao(vetorPtr, tipoElem, argumentos[0], linha);
             }
+            // Elementos que o código C não compara diretamente: pela etiqueta, em tempo de execução.
+            if (!ELEMENTOS_COM_VERSAO_C.has(tipoElem)) {
+                return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+            }
             // Ordem crescente: 0 = inteiro, 1 = número, 2 = texto (strcmp).
             const tipoOrdenacao = ConstantInt.get(
                 this.contexto,
@@ -254,6 +289,9 @@ export async function chamarMetodoVetor(
         }
 
         case 'juntar': {
+            if (!ELEMENTOS_COM_VERSAO_C.has(tipoElem)) {
+                return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+            }
             const sep = await this.carregarArgumentoTexto(argumentos[0]);
             if (tipoElem === 'inteiro') {
                 return this.montador.CreateCall(this.funcaoVetorJuntarInteiro, [vetorPtr, sep]);
