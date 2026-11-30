@@ -456,4 +456,25 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['2024 15 3!', '4? 30', '[verdadeiro, falso, verdadeiro, falso] verdadeiro']);
     });
+
+    it('números escritos como no interpretador (menor representação exata, sem %g)', async () => {
+        const linhas = await compilarEExecutar('formatacao-numeros', [
+            'var grande: número = 1704067200000',
+            'var soma: número = 0.1 + 0.2',
+            'escreva(grande, soma, 1000000000000000000000, 0.00000015, 0.000001, -2.5, 0.0 - 0.0)',
+            'var n = 123456789.125',
+            'escreva("valor: " + texto(n), "${grande}")',
+            'funcao identidade(x) { retorna x }',
+            'escreva(identidade(1704067200000), [1.25, 1704067200000, 1 / 3])',
+            'var v: número[] = [0.1, 10 ** 100]',
+            'escreva(v.juntar(";"))',
+        ]);
+
+        expect(linhas).toEqual([
+            '1704067200000 0.30000000000000004 1e+21 1.5e-7 0.000001 -2.5 0',
+            'valor: 123456789.125 1704067200000',
+            '1704067200000 [1.25, 1704067200000, 0.3333333333333333]',
+            '0.1;1e+100',
+        ]);
+    });
 });

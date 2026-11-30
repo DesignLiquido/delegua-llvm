@@ -1,6 +1,7 @@
 #include "./padrao.h"
 #include "./excecoes.h"
 #include "./arc.h"
+#include "./numeros.h"
 #include <time.h>
 
 #ifdef _WIN32
@@ -72,10 +73,23 @@ static void remove_nova_linha(char *s)
 
 int escreva(const char *fmt, ...)
 {
-  va_list ap;
+  // Formata num buffer (números como no interpretador) e escreve de uma vez.
+  char local[512];
+  va_list ap, copia;
   va_start(ap, fmt);
-  int r = vprintf(fmt, ap);
+  va_copy(copia, ap);
+  int r = delegua_vsnprintf(local, sizeof local, fmt, ap);
   va_end(ap);
+  if (r >= 0 && (size_t)r < sizeof local) {
+    fwrite(local, 1, (size_t)r, stdout);
+  } else if (r >= 0) {
+    char* grande = (char*)malloc((size_t)r + 1);
+    if (!grande) abort();
+    delegua_vsnprintf(grande, (size_t)r + 1, fmt, copia);
+    fwrite(grande, 1, (size_t)r, stdout);
+    free(grande);
+  }
+  va_end(copia);
   fflush(stdout);
   return r;
 }
@@ -183,7 +197,7 @@ char* texto_de_longo(long long val) {
 
 char* texto_de_numero(double val) {
     char* buf = delegua_arc_texto_criar(63);
-    snprintf(buf, 64, "%g", val);
+    delegua_numero_formatar(buf, 64, val);
     return buf;
 }
 
@@ -192,7 +206,7 @@ char* delegua_formatar(const char* fmt, ...) {
 
     // Primeira passagem: calcular o tamanho necessário
     va_start(args, fmt);
-    int tamanho = vsnprintf(NULL, 0, fmt, args);
+    int tamanho = delegua_vsnprintf(NULL, 0, fmt, args);
     va_end(args);
 
     if (tamanho < 0) return NULL;
@@ -201,7 +215,7 @@ char* delegua_formatar(const char* fmt, ...) {
 
     // Segunda passagem: preencher o buffer
     va_start(args, fmt);
-    vsnprintf(resultado, tamanho + 1, fmt, args);
+    delegua_vsnprintf(resultado, tamanho + 1, fmt, args);
     va_end(args);
 
     return resultado;

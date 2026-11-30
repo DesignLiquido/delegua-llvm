@@ -1,4 +1,5 @@
 #include "vetor.h"
+#include "numeros.h"
 #include "arc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -302,7 +303,7 @@ char* delegua_vetor_juntar_numero(Vetor* v, const char* sep) {
     char buf[64];
 
     for (int i = 0; i < v->tamanho; i++) {
-        tam_total += (size_t)snprintf(buf, sizeof(buf), "%g", elems[i]);
+        tam_total += (size_t)delegua_numero_formatar(buf, sizeof(buf), elems[i]);
         if (i < v->tamanho - 1) tam_total += tam_sep;
     }
 
@@ -310,7 +311,7 @@ char* delegua_vetor_juntar_numero(Vetor* v, const char* sep) {
 
     char* pos = resultado;
     for (int i = 0; i < v->tamanho; i++) {
-        int escrito = snprintf(pos, tam_total + 1 - (size_t)(pos - resultado), "%g", elems[i]);
+        int escrito = delegua_numero_formatar(pos, tam_total + 1 - (size_t)(pos - resultado), elems[i]);
         pos += escrito;
         if (i < v->tamanho - 1 && sep) {
             memcpy(pos, sep, tam_sep);

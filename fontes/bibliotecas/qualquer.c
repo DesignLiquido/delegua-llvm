@@ -147,7 +147,7 @@ static void formatar_vetor(Construtor* c, const Vetor* v, int profundidade) {
         } else if (v->tam_elem == 1) {
             acrescentar(c, *(const uint8_t*)elemento ? "verdadeiro" : "falso");
         } else {
-            snprintf(numero, sizeof numero, "%g", *(const double*)elemento);
+            delegua_numero_formatar(numero, sizeof numero, *(const double*)elemento);
             acrescentar(c, numero);
         }
     }
@@ -178,7 +178,7 @@ static void formatar(Construtor* c, const void* valor, int profundidade) {
         case DELEGUA_TIPO_NULO: acrescentar(c, "nulo"); return;
         case DELEGUA_TIPO_TEXTO:
         case DELEGUA_TIPO_DESCONHECIDO: acrescentar(c, (const char*)valor); return;
-        case DELEGUA_TIPO_NUMERO: snprintf(numero, sizeof numero, "%g", *(const double*)valor); break;
+        case DELEGUA_TIPO_NUMERO: delegua_numero_formatar(numero, sizeof numero, *(const double*)valor); break;
         case DELEGUA_TIPO_INTEIRO: snprintf(numero, sizeof numero, "%d", *(const int32_t*)valor); break;
         case DELEGUA_TIPO_LONGO: snprintf(numero, sizeof numero, "%lld", (long long)*(const int64_t*)valor); break;
         case DELEGUA_TIPO_LOGICO: acrescentar(c, *(const uint8_t*)valor ? "verdadeiro" : "falso"); return;
