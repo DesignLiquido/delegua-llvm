@@ -317,4 +317,23 @@ descrever('ARC - execução sem vazamentos', () => {
         ]);
         expect(linhas).toEqual(['35', '3', '{"itens":[1,2,3]}', 'itens']);
     }, 300000);
+
+    // Controle: sem a instrumentação do código gerado, o programa termina sem erro algum.
+    const comAsan = /-fsanitize=\S*address/.test(process.env.DELEGUA_FLAGS_C ?? '');
+    (comAsan ? it : it.skip)('AddressSanitizer verifica o código gerado', async () => {
+        await expect(
+            compilarEExecutar('controle-asan', [
+                'var memoria = importar("memoria")',
+                'classe estrangeira Ponto {',
+                '    x: inteiro',
+                '    y: inteiro',
+                '}',
+                'var p = memoria.alocar(8)',
+                'var r: Ponto = p',
+                'r.y = 7',
+                'memoria.liberar(p)',
+                'escreva(r.y)',
+            ])
+        ).rejects.toThrow(/heap-use-after-free/);
+    }, 300000);
 });

@@ -23,6 +23,21 @@ static ArcQuadroLimpeza* arc_topo_limpeza = NULL;
 // marcadores do coletor de ciclos (Fase 4.1). Literais imortais usam DELEGUA_ARC_MAGIA
 // inteira (byte baixo qualquer): o coletor nunca os visita, porque têm rc < 0.
 #define MAGIA_BASE (DELEGUA_ARC_MAGIA >> 8)
+
+#if defined(__SANITIZE_ADDRESS__)
+#define ARC_COM_ASAN
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ARC_COM_ASAN
+#endif
+#endif
+
+// Com o AddressSanitizer, descritor de um objeto liberado, para reconhecer o uso após a liberação.
+// O descritor, e não a magia, porque o AddressSanitizer escreve nos primeiros 8 bytes da memória
+// liberada.
+#ifdef ARC_COM_ASAN
+static const ArcDescritor descritor_morto = {"liberado", NULL, NULL};
+#endif
 #define COR_MASCARA 0x03u
 #define COR_PRETO 0x00u  // em uso
 #define COR_CINZA 0x01u  // possível membro de ciclo (contagem tentativamente decrementada)
@@ -131,10 +146,25 @@ static void rastro_relatar(void) {
 #if defined(__clang__) || defined(__GNUC__)
 __attribute__((no_sanitize("address")))
 #endif
+static ArcCabecalho ler_cabecalho(const ArcCabecalho* c) {
+    ArcCabecalho lido;
+    lido.magia = c->magia;
+    lido.tipo = c->tipo;
+    return lido;
+}
+
 static ArcCabecalho* cabecalho_valido(const void* p) {
     if (!p) return NULL;
     ArcCabecalho* c = cabecalho_de(p);
-    return (c->magia >> 8) == MAGIA_BASE ? c : NULL;
+    ArcCabecalho lido = ler_cabecalho(c);
+    if ((lido.magia >> 8) == MAGIA_BASE) return c;
+#ifdef ARC_COM_ASAN
+    // Objeto já liberado (a quarentena preserva o conteúdo): esta leitura, verificada, faz o
+    // AddressSanitizer mostrar o uso, a liberação e a alocação. Sem ela, um `liberar` ou `reter`
+    // a mais passaria despercebido.
+    if (lido.tipo == &descritor_morto) (void)*(volatile int32_t*)&c->rc;
+#endif
+    return NULL;
 }
 
 const ArcDescritor delegua_descritor_texto = {"texto", NULL, NULL};
@@ -172,8 +202,12 @@ static void desalocar(ArcCabecalho* c) {
     // Texto liberado: o índice de caracteres guardado para o endereço deixa de valer.
     if (c->tipo == &delegua_descritor_texto) delegua_texto_esquecer(payload_de(c));
     // Apaga a magia: um uso após a liberação deixa de ser reconhecido como gerenciado.
-    c->magia = 0;
+    // `volatile`: sem ele, o otimizador remove escritas feitas logo antes de `free`.
+    *(volatile uint32_t*)&c->magia = 0;
     if (arc_rastrear) rastro_remover(c);
+#ifdef ARC_COM_ASAN
+    *(const ArcDescritor* volatile*)&c->tipo = &descritor_morto;
+#endif
     free(c);
     arc_alocacoes_vivas--;
     arc_total_liberacoes++;

@@ -133,6 +133,23 @@ export function prepararIrParaAlvo(ir: string, cadeia: CadeiaFerramentas): strin
     return ir.replace(/^target datalayout = .*\r?\n/m, '');
 }
 
+/**
+ * Com `-fsanitize=address` nas flags do compilador C, marca as funções do IR como
+ * `sanitize_address`: sem o atributo, o AddressSanitizer ignora o código gerado e só verifica a
+ * biblioteca de tempo de execução.
+ */
+export function instrumentarIrComSanitizadores(ir: string, flagsC: string[]): string {
+    const comAsan = flagsC.some(
+        (flag) => flag.startsWith('-fsanitize=') && flag.slice('-fsanitize='.length).split(',').includes('address')
+    );
+    if (!comAsan) return ir;
+    // `unnamed_addr` só é aceito antes dos atributos da função.
+    return ir.replace(
+        /^(define .*\)(?: (?:local_)?unnamed_addr)?)(?= [^()]*\{\r?$)/gm,
+        (assinatura) => `${assinatura} sanitize_address`
+    );
+}
+
 /** Representação legível do comando, para mensagens. */
 export function descreverComando([programa, argumentos]: [string, string[]]): string {
     return [programa, ...argumentos].map((parte) => (/\s/.test(parte) ? `"${parte}"` : parte)).join(' ');

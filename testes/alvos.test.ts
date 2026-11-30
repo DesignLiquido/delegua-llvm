@@ -3,6 +3,7 @@ import { ajustarAlvoParaZig, alvoDaMaquinaAtual, nomesAlvos, resolverAlvo } from
 import {
     argumentosAlvo,
     compatibilizarIrComLlvm,
+    instrumentarIrComSanitizadores,
     bibliotecasSuporteExecucao,
     comandoCompilarObjeto,
     comandoLigar,
@@ -174,6 +175,29 @@ describe('compatibilidade do IR com o LLVM do compilador C', () => {
         const comparacao = '  %c = icmp samesign ugt i32 %a, %b';
         expect(compatibilizarIrComLlvm(comparacao, 19)).toBe('  %c = icmp ugt i32 %a, %b');
         expect(compatibilizarIrComLlvm(comparacao, 20)).toBe(comparacao);
+    });
+});
+
+describe('instrumentação com sanitizadores', () => {
+    const ir = [
+        'define void @a(ptr %0) #0 {',
+        'define internal i32 @b(ptr byval(i64) %0) unnamed_addr #1 personality ptr @p {',
+        'define i32 @main() {',
+        'declare void @c(ptr)',
+    ].join('\n');
+
+    it('com -fsanitize=address: todas as funções definidas recebem sanitize_address', () => {
+        expect(instrumentarIrComSanitizadores(ir, ['-g', '-fsanitize=undefined,address']).split('\n')).toEqual([
+            'define void @a(ptr %0) sanitize_address #0 {',
+            'define internal i32 @b(ptr byval(i64) %0) unnamed_addr sanitize_address #1 personality ptr @p {',
+            'define i32 @main() sanitize_address {',
+            'declare void @c(ptr)',
+        ]);
+    });
+
+    it('sem AddressSanitizer: IR intacto', () => {
+        expect(instrumentarIrComSanitizadores(ir, [])).toBe(ir);
+        expect(instrumentarIrComSanitizadores(ir, ['-fsanitize=undefined', '-fno-sanitize=address'])).toBe(ir);
     });
 });
 
