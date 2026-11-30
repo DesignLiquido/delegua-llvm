@@ -150,3 +150,13 @@ export function tipoVetorInferido(
     const elemento = tipoEhVetor(inferido) ? tipoElementoVetor(inferido) : undefined;
     return elemento && /^qualquer\b/.test(elemento) ? inferido : tipo;
 }
+
+/** Vetor de qualquer disposição como vetor de `qualquer` (+1). */
+export function vetorComoQualquer(this: CompiladorLLVM, vetor: llvm.Value): llvm.Value {
+    const ptr = this.montador.getPtrTy();
+    return this.montador.CreateCall(
+        this.obterFuncaoRuntime('delegua_qualquer_para_vetor', ptr, [ptr, this.montador.getInt32Ty()]),
+        [vetor, ConstantInt.get(this.contexto, new APInt(32, 0))],
+        'vetor_qualquer'
+    );
+}

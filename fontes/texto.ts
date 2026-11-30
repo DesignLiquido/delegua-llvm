@@ -85,8 +85,11 @@ export function textoDeLogico(this: CompiladorLLVM, valor: llvm.Value): llvm.Val
     );
 }
 
-/** Operando de uma concatenação como texto, com a representação que `escreva` mostra. */
-export function textoParaConcatenar(this: CompiladorLLVM, operando: OperandoInterface, sufixoNome: string): llvm.Value {
+/**
+ * Operando de uma concatenação, de `escreva` ou de uma interpolação como texto, com a mesma
+ * representação do interpretador (um texto nulo aparece como `nulo`).
+ */
+export function textoParaExibir(this: CompiladorLLVM, operando: OperandoInterface, sufixoNome: string): llvm.Value {
     const tipoLlvm = operando.valor?.getType?.();
     if (tipoLlvm && !tipoEhPonteiro(tipoLlvm)) {
         if (tipoLlvm.isIntegerTy(1)) return this.textoDeLogico(operando.valor);
@@ -104,6 +107,17 @@ export function textoParaConcatenar(this: CompiladorLLVM, operando: OperandoInte
     const temDescritor =
         tipoEhVetor(operando.tipo) || tipoEhDicionario(operando.tipo) || this.ehTipoObjeto(operando.tipo);
     if (tipoLlvm && temDescritor) return this.converterQualquerPara(operando.valor, 'texto');
+    if (operando.tipo === 'nulo') return this.literalTextoArc('nulo');
+    if (tipoLlvm && (operando.tipo === 'texto' || operando.tipo === 'qualquer')) {
+        const nulo = llvm.Constant.getNullValue(this.montador.getPtrTy()) as unknown as llvm.Value;
+        const ehNulo = this.montador.CreateICmpEQ(operando.valor, nulo, `texto_nulo_${sufixoNome}`);
+        return this.montador.CreateSelect(
+            ehNulo,
+            this.literalTextoArc('nulo'),
+            operando.valor,
+            `texto_seguro_${sufixoNome}`
+        );
+    }
     return this.normalizarOperandoParaTextoSeguro(operando, sufixoNome);
 }
 
@@ -409,7 +423,7 @@ export async function resolverTextoInterpolado(this: CompiladorLLVM, modelo: str
                 ? this.montador.CreateLoad(tipoLlvm, varEscopo.variavelLlvm, `load_interp_${parte.nomeVar}`)
                 : varEscopo.variavelLlvm;
             if (!formato || formato.includes('%s')) {
-                valor = this.normalizarOperandoParaTextoSeguro(
+                valor = this.textoParaExibir(
                     { valor, tipo: tipo || 'texto' },
                     `interp_${parte.nomeVar}`
                 );

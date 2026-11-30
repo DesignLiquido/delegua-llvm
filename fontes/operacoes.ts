@@ -94,8 +94,8 @@ export function resolverAdicao(
 ): Promise<llvm.Value> {
     if (operandoEhPonteiroOuTexto(operandoEsquerdo) || operandoEhPonteiroOuTexto(operandoDireito)) {
         const fmtConcatenar = this.montador.CreateGlobalStringPtr('%s%s', 'fmt_concat', 0, this.modulo);
-        const esquerdaTextoSeguro = this.textoParaConcatenar(operandoEsquerdo, 'concat_esq');
-        const direitaTextoSeguro = this.textoParaConcatenar(operandoDireito, 'concat_dir');
+        const esquerdaTextoSeguro = this.textoParaExibir(operandoEsquerdo, 'concat_esq');
+        const direitaTextoSeguro = this.textoParaExibir(operandoDireito, 'concat_dir');
         return Promise.resolve(
             this.montador.CreateCall(this.funcaoFormatar, [fmtConcatenar, esquerdaTextoSeguro, direitaTextoSeguro])
         );

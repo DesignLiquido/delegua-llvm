@@ -84,7 +84,7 @@ import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/ll
 
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
-import { funcaoPodeSerChamadaDireto, tipoVetorInferido, vetorParaTipo } from './vetores-tipados';
+import { funcaoPodeSerChamadaDireto, tipoVetorInferido, vetorComoQualquer, vetorParaTipo } from './vetores-tipados';
 import { declaradoComoVetorSemElemento, normalizarVetoresSemElemento } from './vetores-sem-elemento';
 import { AcessoIndiceOuMatrizDialeto, AcessoNomeavel, AvaliadorSintaticoComTipagem, DicionarioDialeto, ListaCompreensaoDialeto, OperandoInterface, PassesModuloComRun, TipoDeDialeto, TuplaDialeto } from './interfaces';
 
@@ -204,7 +204,7 @@ import {
     garantirPonteiroTextoNaoNulo,
     normalizarOperandoParaTextoSeguro,
     textoDeLogico,
-    textoParaConcatenar,
+    textoParaExibir,
     chamarMetodoTexto,
     chamarFuncaoTexto,
     parsearTemplateString,
@@ -359,7 +359,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     garantirPonteiroTextoNaoNulo: typeof garantirPonteiroTextoNaoNulo;
     normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
     textoDeLogico: typeof textoDeLogico;
-    textoParaConcatenar: typeof textoParaConcatenar;
+    textoParaExibir: typeof textoParaExibir;
+    vetorComoQualquer: typeof vetorComoQualquer;
     chamarMetodoTexto: typeof chamarMetodoTexto;
     chamarFuncaoTexto: typeof chamarFuncaoTexto;
     caractereDeTexto: typeof caractereDeTexto;
@@ -3803,7 +3804,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 formatosTexto.push('%s');
                 const objetoExcecao = this.carregarPtrClasseSePreciso(argumentoResolvido);
                 argumentosResolvidos.push(
-                    this.normalizarOperandoParaTextoSeguro(
+                    this.textoParaExibir(
                         { valor: this.mensagemDeExcecao(objetoExcecao, argumentoResolvido.tipo), tipo: 'texto' },
                         'escreva_excecao'
                     )
@@ -3842,7 +3843,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     ? this.montador.CreateLoad(tipoLlvm, argumentoResolvido.variavelLlvm, 'load_var')
                     : argumentoResolvido.variavelLlvm;
                 if ((formatoArgumento || '').includes('%s')) {
-                    valorCarregado = this.normalizarOperandoParaTextoSeguro(
+                    valorCarregado = this.textoParaExibir(
                         { valor: valorCarregado, tipo: tipoArgumento || 'texto' },
                         'escreva_var'
                     );
@@ -3874,7 +3875,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                 formatosTexto.push(formatoArgumento);
                 if ((formatoArgumento || '').includes('%s')) {
                     argumentosResolvidos.push(
-                        this.normalizarOperandoParaTextoSeguro(
+                        this.textoParaExibir(
                             { valor: argumentoResolvido as llvm.Value, tipo: tipoArgumento || 'texto' },
                             'escreva_val'
                         )
@@ -4381,11 +4382,18 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
         // Um lado `qualquer`: o tipo real só se sabe em tempo de execução (qualquer.ts).
         if (tipoOperacaoComQualquer(expressao.operador.tipo, tipoEsquerdo, tipoDireito)) {
-            return this.operarQualquer(
-                expressao.operador.tipo,
-                this.operandoComoQualquer(operandoEsquerdo as llvm.Value | VariavelEscopo, tipoEsquerdo),
-                this.operandoComoQualquer(operandoDireito as llvm.Value | VariavelEscopo, tipoDireito)
-            );
+            let esquerdo = this.operandoComoQualquer(operandoEsquerdo as llvm.Value | VariavelEscopo, tipoEsquerdo);
+            let direito = this.operandoComoQualquer(operandoDireito as llvm.Value | VariavelEscopo, tipoDireito);
+            // Vetores de elementos diferentes: o resultado é um vetor de `qualquer`.
+            if (
+                tipoEhVetor(tipoEsquerdo) &&
+                tipoEhVetor(tipoDireito) &&
+                tipoElementoVetor(tipoEsquerdo) !== tipoElementoVetor(tipoDireito)
+            ) {
+                esquerdo = this.vetorComoQualquer(esquerdo);
+                direito = this.vetorComoQualquer(direito);
+            }
+            return this.operarQualquer(expressao.operador.tipo, esquerdo, direito);
         }
 
         // Quando um operando é inteiro (por tipo AST ou por tipo LLVM real) e o outro
@@ -5867,7 +5875,8 @@ CompiladorLLVM.prototype.obterLiteralTextoSeguro = obterLiteralTextoSeguro;
 CompiladorLLVM.prototype.literalTextoArc = literalTextoArc;
 CompiladorLLVM.prototype.garantirPonteiroTextoNaoNulo = garantirPonteiroTextoNaoNulo;
 CompiladorLLVM.prototype.textoDeLogico = textoDeLogico;
-CompiladorLLVM.prototype.textoParaConcatenar = textoParaConcatenar;
+CompiladorLLVM.prototype.textoParaExibir = textoParaExibir;
+CompiladorLLVM.prototype.vetorComoQualquer = vetorComoQualquer;
 CompiladorLLVM.prototype.normalizarOperandoParaTextoSeguro = normalizarOperandoParaTextoSeguro;
 CompiladorLLVM.prototype.chamarMetodoTexto = chamarMetodoTexto;
 CompiladorLLVM.prototype.chamarFuncaoTexto = chamarFuncaoTexto;

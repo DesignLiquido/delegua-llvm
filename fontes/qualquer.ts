@@ -3,7 +3,7 @@ import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import type { CompiladorLLVM } from './compilador-llvm';
 import { VariavelEscopo } from './variavel-escopo';
 import { ErroCompilador } from './erros/erro-compilador';
-import { ehValorLlvm, tipoEhPonteiro, tipoEhVetor } from './ajudantes';
+import { ehValorLlvm, tipoEhDicionario, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor } from './ajudantes';
 
 /**
  * Valores `qualquer` com etiqueta de tipo em tempo de execução.
@@ -55,11 +55,26 @@ export function tipoOperacaoComQualquer(
     tipoEsquerdo: string,
     tipoDireito: string
 ): string | undefined {
-    if (tipoEsquerdo !== 'qualquer' && tipoDireito !== 'qualquer') return undefined;
+    if (tipoEsquerdo !== 'qualquer' && tipoDireito !== 'qualquer') {
+        return operador === 'ADICAO' ? tipoAdicaoDeColecoes(tipoEsquerdo, tipoDireito) : undefined;
+    }
     if (!operadorAceitaQualquer(operador)) return undefined;
     if (operadorEhComparacao(operador)) return 'lógico';
     if (operador === 'ADICAO' && (tipoEsquerdo === 'texto' || tipoDireito === 'texto')) return 'texto';
     return 'qualquer';
+}
+
+/**
+ * `+` com vetor, dicionário ou `nulo`: junta dois vetores, mescla dois dicionários e, com qualquer
+ * outro operando, concatena as representações em texto.
+ */
+function tipoAdicaoDeColecoes(tipoEsquerdo: string, tipoDireito: string): string | undefined {
+    if (tipoEhVetor(tipoEsquerdo) && tipoEhVetor(tipoDireito)) {
+        return tipoElementoVetor(tipoEsquerdo) === tipoElementoVetor(tipoDireito) ? tipoEsquerdo : 'qualquer[]';
+    }
+    if (tipoEhDicionario(tipoEsquerdo) && tipoEhDicionario(tipoDireito)) return 'dicionário';
+    const ehColecaoOuNulo = (tipo: string) => tipo === 'nulo' || tipoEhVetor(tipo) || tipoEhDicionario(tipo);
+    return ehColecaoOuNulo(tipoEsquerdo) || ehColecaoOuNulo(tipoDireito) ? 'texto' : undefined;
 }
 
 /** Global externo de um descritor de bibliotecas/arc.c (ex.: delegua_descritor_texto). */

@@ -238,12 +238,63 @@ static void* concatenar(const void* esquerdo, const void* direito) {
     return resultado;
 }
 
+static int concatena_na_adicao(int32_t tipo) {
+    return eh_textual(tipo) || tipo == DELEGUA_TIPO_NULO || tipo == DELEGUA_TIPO_VETOR ||
+           tipo == DELEGUA_TIPO_DICIONARIO;
+}
+
+// Vetor novo (+1) com os elementos dos dois: na mesma disposição, se for a dos dois, ou de
+// `qualquer`.
+static void* juntar_vetores(const Vetor* a, const Vetor* b) {
+    if (a->gerenciado != b->gerenciado || a->tam_elem != b->tam_elem) {
+        void* qa = delegua_qualquer_para_vetor((void*)a, 0);
+        void* qb = delegua_qualquer_para_vetor((void*)b, 0);
+        void* resultado = juntar_vetores((const Vetor*)qa, (const Vetor*)qb);
+        delegua_arc_liberar(qa);
+        delegua_arc_liberar(qb);
+        return resultado;
+    }
+    Vetor* resultado = delegua_vetor_criar(a->tamanho + b->tamanho, a->tam_elem, a->gerenciado);
+    size_t bytes_a = (size_t)a->tamanho * (size_t)a->tam_elem;
+    size_t bytes_b = (size_t)b->tamanho * (size_t)b->tam_elem;
+    if (bytes_a > 0) memcpy(resultado->ptr, a->ptr, bytes_a);
+    if (bytes_b > 0) memcpy((char*)resultado->ptr + bytes_a, b->ptr, bytes_b);
+    if (resultado->gerenciado) {
+        for (int i = 0; i < resultado->tamanho; i++) delegua_arc_reter(((void**)resultado->ptr)[i]);
+    }
+    return resultado;
+}
+
+static void copiar_entradas(Dicionario* destino, Dicionario* origem) {
+    Vetor* chaves = delegua_dicionario_chaves(origem);
+    for (int i = 0; i < chaves->tamanho; i++) {
+        const char* chave = ((char**)chaves->ptr)[i];
+        delegua_dicionario_definir(destino, chave, delegua_dicionario_obter(origem, chave));
+    }
+    delegua_arc_liberar(chaves);
+}
+
+// Dicionário novo (+1); nas chaves repetidas vale o valor da direita.
+static void* mesclar_dicionarios(Dicionario* a, Dicionario* b) {
+    Dicionario* resultado = delegua_dicionario_criar();
+    copiar_entradas(resultado, a);
+    copiar_entradas(resultado, b);
+    return resultado;
+}
+
 void* delegua_qualquer_operar(int32_t operador, const void* esquerdo, const void* direito) {
     int32_t te = delegua_qualquer_tipo(esquerdo);
     int32_t td = delegua_qualquer_tipo(direito);
 
-    if (operador == DELEGUA_OP_ADICAO && (eh_textual(te) || eh_textual(td))) {
-        return concatenar(esquerdo, direito);
+    if (operador == DELEGUA_OP_ADICAO) {
+        if (te == DELEGUA_TIPO_VETOR && td == DELEGUA_TIPO_VETOR) {
+            return juntar_vetores((const Vetor*)esquerdo, (const Vetor*)direito);
+        }
+        if (te == DELEGUA_TIPO_DICIONARIO && td == DELEGUA_TIPO_DICIONARIO) {
+            return mesclar_dicionarios((Dicionario*)esquerdo, (Dicionario*)direito);
+        }
+        // Com texto, nulo ou coleções, concatena as representações, como o interpretador.
+        if (concatena_na_adicao(te) || concatena_na_adicao(td)) return concatenar(esquerdo, direito);
     }
 
     // Lógicos entram como 0/1, nulo como 0 (como o interpretador).

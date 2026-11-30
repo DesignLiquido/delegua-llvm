@@ -1140,4 +1140,63 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'n5012 11 verdadeiro',
         ]);
     });
+
+    it('`+` junta vetores, mescla dicionários e mostra nulo, como no interpretador', async () => {
+        const linhas = await compilarEExecutar('adicao-colecoes-e-nulo', [
+            'var a = [1]',
+            'var b = a + [2]',
+            'a.adicionar(9)',
+            'escreva(a, b, b[1], b.tamanho())',
+            'var t: texto[] = ["x" + texto(1)]',
+            'var u: texto[] = t + ["y"]',
+            'escreva(u, u[0], [1] + ["x"], [] + [1])',
+            'var i: inteiro[] = [1, 2]',
+            'var k: inteiro[] = i + i',
+            'k += [7]',
+            'escreva(k, k[4], i + a)',
+            'escreva({"a": 1, "b": 2} + {"b": 3, "c": 4})',
+            'escreva(nulo + 1, 1 + nulo, "" + nulo, nulo + "x", nulo + nulo, [1] + "x", [1] + 2)',
+            'var z: texto = nulo',
+            'escreva(z, z + "x", "${z}")',
+            'z += "y"',
+            'escreva(z)',
+            'funcao f(p, q) { retorna p + q }',
+            'escreva(f([1], [2]), f([1], ["a"]), f({"a": 1}, {"a": "n" + texto(2)}), f(nulo, 1), f([1], 2), f(1, 2))',
+            'funcao g(p: inteiro[], d: dicionário) {',
+            '    var s = p + p',
+            '    var m = d + {"z": 1}',
+            '    para cada x em s { escreva(x) }',
+            '    escreva(s[1], m["z"], m)',
+            '}',
+            'g([5, 6], {"w": nulo})',
+            'classe C {',
+            '    itens: inteiro[]',
+            '    construtor() { isto.itens = [1] }',
+            '    juntar() {',
+            '        isto.itens = isto.itens + [2]',
+            '        isto.itens += [3]',
+            '    }',
+            '}',
+            'var c = C()',
+            'c.juntar()',
+            'escreva(c.itens, c.itens[2])',
+        ]);
+
+        expect(linhas).toEqual([
+            '[1, 9] [1, 2] 2 2',
+            '[x1, y] x1 [1, x] [1]',
+            '[1, 2, 1, 2, 7] 7 [1, 2, 1, 9]',
+            '{a: 1, b: 3, c: 4}',
+            'nulo1 1nulo nulo nulox nulonulo [1]x [1]2',
+            'nulo nulox nulo',
+            'nuloy',
+            '[1, 2] [1, a] {a: n2} nulo1 [1]2 3',
+            '5',
+            '6',
+            '5',
+            '6',
+            '6 1 {w: nulo, z: 1}',
+            '[1, 2, 3] 3',
+        ]);
+    });
 });
