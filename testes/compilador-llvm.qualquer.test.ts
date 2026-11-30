@@ -549,6 +549,21 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
         ]);
     });
 
+    it('atribuição composta avalia todo o lado direito antes', async () => {
+        const linhas = await compilarEExecutar('atribuicao-composta-precedencia', [
+            'var n = 10',
+            'n -= 2 + 3',
+            'escreva(n)',
+            'n *= 1 + 1',
+            'escreva(n)',
+            'var v: inteiro[] = [20]',
+            'v[0] /= 2 + 3',
+            'escreva(v[0])',
+        ]);
+
+        expect(linhas).toEqual(['5', '10', '4']);
+    });
+
     it('atribuição composta em variáveis, parâmetros, campos, vetores e dicionários', async () => {
         const linhas = await compilarEExecutar('atribuicao-composta', [
             'var n: inteiro = 7',
