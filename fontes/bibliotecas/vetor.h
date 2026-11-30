@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Deve coincidir com %Vetor = type { ptr, i32, i32, i32, i32 } do IR gerado.
+// O início deve coincidir com %Vetor = type { ptr, i32, i32, i32, i32 } do IR gerado.
 // O próprio Vetor é uma alocação ARC (ver arc.h); `ptr` é um buffer interno do vetor.
 typedef struct {
     void* ptr;
@@ -12,10 +12,21 @@ typedef struct {
     // 1 quando os elementos são ponteiros gerenciados (texto, objetos, vetores, dicionários):
     // o vetor retém o que guarda e libera o que remove ou ao ser destruído.
     int gerenciado;
+    // 1 quando os elementos são `longo` (int64_t), que têm o mesmo tamanho de `número` (double).
+    int longo;
 } Vetor;
 
+// Elementos de um vetor, em delegua_vetor_criar.
+#define DELEGUA_ELEMENTOS_VALORES 0     // inteiro, número ou lógico, conforme o tamanho
+#define DELEGUA_ELEMENTOS_GERENCIADOS 1 // ponteiros gerenciados
+#define DELEGUA_ELEMENTOS_LONGO 2
+
 // Aloca um novo Vetor (ARC, +1) com `tamanho_inicial` elementos zerados de tamanho `tam_elem`.
-Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado);
+// `elementos` é uma das constantes DELEGUA_ELEMENTOS_*.
+Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int elementos);
+
+// Constante DELEGUA_ELEMENTOS_* dos elementos de `v`.
+int delegua_vetor_elementos(const Vetor* v);
 
 // Retorna o número de elementos no vetor.
 int delegua_vetor_tamanho(Vetor* v);

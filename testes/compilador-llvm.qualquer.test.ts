@@ -1214,4 +1214,110 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[1, 2, 3] 3',
         ]);
     });
+
+    it('vetor de longo: métodos tipados e valores sem tipo', async () => {
+        const linhas = await compilarEExecutar('vetor-longo', [
+            'classe C {',
+            '    l: longo[]',
+            '    vazio: longo[]',
+            '    construtor() {',
+            '        isto.l = [5, 6000000000, 1]',
+            '        isto.vazio = []',
+            '    }',
+            '}',
+            'funcao mostrar(v) {',
+            '    escreva(v, v[1], tipo de v[1], v + v, v + [1], "t" + v)',
+            '    para cada x em v { escreva(x + 1) }',
+            '    escreva(v.juntar("-"), v.inclui(6000000000), v.fatiar(0, 2))',
+            '    escreva(v.filtrarPor(funcao(x) { retorna x > 2 }), v.mapear(funcao(x) { retorna x * 2 }))',
+            '    v.adicionar(9)',
+            '    v[0] = 8',
+            '    escreva(v.fatiar(0, 2).inverter(), v.ordenar())',
+            '}',
+            'var c = C()',
+            'mostrar(c.l)',
+            'escreva(c.l, c.l[1], {"a": c.l})',
+            'var i: inteiro = 3',
+            'var n: número = 4',
+            'var l: longo = 7000000000',
+            'c.l.adicionar(i)',
+            'c.l.adicionar(n)',
+            'c.l.adicionar(l)',
+            'c.l.adicionar(2 + 3)',
+            'c.l[0] = i',
+            'c.l[1] = n',
+            'escreva(c.l, c.l.juntar("|"), c.l.inclui(7000000000))',
+            'c.l.ordenar()',
+            'escreva(c.l, c.l.fatiar(0, 2))',
+            'c.vazio.adicionar(6000000000)',
+            'escreva(c.vazio, c.vazio[0] + 1)',
+        ]);
+
+        expect(linhas).toEqual([
+            '[5, 6000000000, 1] 6000000000 longo [5, 6000000000, 1, 5, 6000000000, 1] [5, 6000000000, 1, 1] t[5, 6000000000, 1]',
+            '6',
+            '6000000001',
+            '2',
+            '5-6000000000-1 verdadeiro [5, 6000000000]',
+            '[5, 6000000000] [10, 12000000000, 2]',
+            '[6000000000, 8] [1, 8, 9, 6000000000]',
+            '[1, 8, 9, 6000000000] 8 {a: [1, 8, 9, 6000000000]}',
+            '[3, 4, 9, 6000000000, 3, 4, 7000000000, 5] 3|4|9|6000000000|3|4|7000000000|5 verdadeiro',
+            '[3, 3, 4, 4, 5, 9, 6000000000, 7000000000] [3, 3]',
+            '[6000000000] 6000000001',
+        ]);
+    });
+
+    it('elementos de vetores tipados: valores de outros tipos são convertidos', async () => {
+        const linhas = await compilarEExecutar('elementos-convertidos', [
+            'funcao f(a: inteiro[], b: número[], x) {',
+            '    a.adicionar(x)',
+            '    a[0] = x',
+            '    b.adicionar(x)',
+            '    b[0] = x',
+            '    escreva(a, b)',
+            '}',
+            'f([1, 2], [1.5], 9)',
+            'var l: longo = 5',
+            'var n = 2.5',
+            'var z: inteiro[] = [1]',
+            'z.adicionar(l)',
+            'z.adicionar(n)',
+            'z[0] = l',
+            'escreva(z)',
+            'var r: número[] = [1.5]',
+            'r.adicionar(l)',
+            'r.adicionar(z[2])',
+            'r[0] = l',
+            'escreva(r)',
+        ]);
+
+        expect(linhas).toEqual([
+            '[9, 2, 9] [9, 9]',
+            '[5, 5, 2]',
+            '[5, 5, 2]',
+        ]);
+    });
+
+    it('escreva de parâmetros de vetor tipados', async () => {
+        const linhas = await compilarEExecutar('escreva-parametro-vetor', [
+            'funcao f(a: número[], b: texto[], c: vetor, d: dicionário) {',
+            '    escreva(a, b, c, d)',
+            '    funcao interna() { escreva(a) }',
+            '    interna()',
+            '}',
+            'f([1.5], ["t"], [1, "a"], {"z": 1})',
+            'classe C {',
+            '    mostrar(a: inteiro[], t: texto) { escreva(a, t) }',
+            '}',
+            'var c = C()',
+            'c.mostrar([4, 5], "fim")',
+        ]);
+
+        expect(linhas).toEqual([
+            '[1.5] [t] [1, a] {z: 1}',
+            '[1.5]',
+            '[4, 5] fim',
+        ]);
+    });
 });

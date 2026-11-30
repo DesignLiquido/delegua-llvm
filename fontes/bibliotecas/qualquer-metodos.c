@@ -70,6 +70,7 @@ static void* elemento_vetor(const Vetor* v, int i) {
     }
     if (v->tam_elem == 4) return delegua_qualquer_de_inteiro(*(const int32_t*)elemento);
     if (v->tam_elem == 1) return delegua_qualquer_de_logico(*(const uint8_t*)elemento);
+    if (v->longo) return delegua_qualquer_de_longo(*(const int64_t*)elemento);
     return delegua_qualquer_de_numero(*(const double*)elemento);
 }
 
@@ -79,6 +80,7 @@ static void gravar_elemento(const Vetor* v, char* destino, void* valor) {
     if (v->gerenciado) *(void**)destino = valor;
     else if (v->tam_elem == 4) *(int32_t*)destino = delegua_qualquer_para_inteiro(valor);
     else if (v->tam_elem == 1) *(uint8_t*)destino = (uint8_t)delegua_qualquer_para_logico(valor);
+    else if (v->longo) *(int64_t*)destino = delegua_qualquer_para_longo(valor);
     else *(double*)destino = delegua_qualquer_para_numero(valor);
 }
 
@@ -239,7 +241,7 @@ static void* ordenar_vetor(Vetor* v, void* funcao) {
 }
 
 static void* filtrar_vetor(Vetor* v, void* funcao) {
-    Vetor* saida = delegua_vetor_criar(0, v->tam_elem, v->gerenciado);
+    Vetor* saida = delegua_vetor_criar(0, v->tam_elem, delegua_vetor_elementos(v));
     void* elemento = NULL;
     DELEGUA_ARC_QUADRO(limpeza, 2);
     limpeza.quadro.slots[0] = (void**)&saida;
@@ -390,11 +392,14 @@ void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao) {
     Vetor* v = (Vetor*)valor;
     int gerenciado = disposicao == 0;
     int tam_elem = gerenciado ? (int)sizeof(void*) : disposicao == 1 ? 4 : disposicao == 3 ? 1 : 8;
-    if (v->gerenciado == gerenciado && v->tam_elem == tam_elem) {
+    int elementos = gerenciado         ? DELEGUA_ELEMENTOS_GERENCIADOS
+                    : disposicao == 4 ? DELEGUA_ELEMENTOS_LONGO
+                                      : DELEGUA_ELEMENTOS_VALORES;
+    if (delegua_vetor_elementos(v) == elementos && v->tam_elem == tam_elem) {
         delegua_arc_reter(v);
         return v;
     }
-    Vetor* convertido = delegua_vetor_criar(v->tamanho, tam_elem, gerenciado);
+    Vetor* convertido = delegua_vetor_criar(v->tamanho, tam_elem, elementos);
     for (int i = 0; i < v->tamanho; i++) {
         void* elemento = elemento_vetor(v, i);
         char* destino = (char*)convertido->ptr + (size_t)i * (size_t)tam_elem;
@@ -402,8 +407,7 @@ void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao) {
             *(void**)destino = elemento;
             continue;
         }
-        if (disposicao == 4) *(int64_t*)destino = delegua_qualquer_para_longo(elemento);
-        else gravar_elemento(convertido, destino, elemento);
+        gravar_elemento(convertido, destino, elemento);
         delegua_arc_liberar(elemento);
     }
     return convertido;

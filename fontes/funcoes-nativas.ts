@@ -157,7 +157,7 @@ export function criarFuncaoNativa(this: CompiladorLLVM, modulosImportados?: Set<
     );
     this.funcaoMalloc = this.modulo.getOrInsertFunction('malloc', tipoFuncaoMalloc);
 
-    // Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado)
+    // Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int elementos)
     const tipoFuncaoVetorCriar = llvm.FunctionType.get(
         this.montador.getPtrTy(),
         [this.montador.getInt32Ty(), this.montador.getInt32Ty(), this.montador.getInt32Ty()],

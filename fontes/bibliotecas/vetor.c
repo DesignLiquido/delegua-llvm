@@ -1,6 +1,7 @@
 #include "vetor.h"
 #include "numeros.h"
 #include "arc.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -90,12 +91,18 @@ static int ehGerenciado(const Vetor* v) {
     return v && v->gerenciado && v->tam_elem == (int)sizeof(void*);
 }
 
-Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado) {
+int delegua_vetor_elementos(const Vetor* v) {
+    if (v->gerenciado) return DELEGUA_ELEMENTOS_GERENCIADOS;
+    return v->longo ? DELEGUA_ELEMENTOS_LONGO : DELEGUA_ELEMENTOS_VALORES;
+}
+
+Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int elementos) {
     if (tamanho_inicial < 0) tamanho_inicial = 0;
     if (tam_elem <= 0) tam_elem = (int)sizeof(void*);
     Vetor* v = (Vetor*)delegua_arc_alocar(sizeof(Vetor), &delegua_descritor_vetor);
     v->tam_elem = tam_elem;
-    v->gerenciado = gerenciado && tam_elem == (int)sizeof(void*);
+    v->gerenciado = elementos == DELEGUA_ELEMENTOS_GERENCIADOS && tam_elem == (int)sizeof(void*);
+    v->longo = elementos == DELEGUA_ELEMENTOS_LONGO && tam_elem == (int)sizeof(int64_t);
     v->tamanho = tamanho_inicial;
     if (tamanho_inicial > 0) {
         // + 1: posição sentinela zerada (ver vetor_garantir_capacidade).
@@ -248,15 +255,15 @@ void delegua_vetor_ordenar_com_funcao(Vetor* v, int tam_elem, int (*comparar)(co
 }
 
 Vetor* delegua_vetor_fatiar(Vetor* v, int inicio, int fim, int tam_elem) {
-    if (!v) return delegua_vetor_criar(0, tam_elem, v ? v->gerenciado : 0);
+    if (!v) return delegua_vetor_criar(0, tam_elem, DELEGUA_ELEMENTOS_VALORES);
     if (inicio < 0) inicio = 0;
     if (fim > v->tamanho) fim = v->tamanho;
     if (inicio >= fim) {
-        return delegua_vetor_criar(0, tam_elem, v ? v->gerenciado : 0);
+        return delegua_vetor_criar(0, tam_elem, delegua_vetor_elementos(v));
     }
 
     int novo_tam = fim - inicio;
-    Vetor* saida = delegua_vetor_criar(novo_tam, tam_elem, v->gerenciado);
+    Vetor* saida = delegua_vetor_criar(novo_tam, tam_elem, delegua_vetor_elementos(v));
     if (!saida) return NULL;
     memcpy(saida->ptr,
            (char*)v->ptr + (size_t)inicio * (size_t)tam_elem,

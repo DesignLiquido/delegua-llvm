@@ -146,6 +146,9 @@ static void formatar_vetor(Construtor* c, const Vetor* v, int profundidade) {
             acrescentar(c, numero);
         } else if (v->tam_elem == 1) {
             acrescentar(c, *(const uint8_t*)elemento ? "verdadeiro" : "falso");
+        } else if (v->longo) {
+            snprintf(numero, sizeof numero, "%lld", (long long)*(const int64_t*)elemento);
+            acrescentar(c, numero);
         } else {
             delegua_numero_formatar(numero, sizeof numero, *(const double*)elemento);
             acrescentar(c, numero);
@@ -246,7 +249,7 @@ static int concatena_na_adicao(int32_t tipo) {
 // Vetor novo (+1) com os elementos dos dois: na mesma disposição, se for a dos dois, ou de
 // `qualquer`.
 static void* juntar_vetores(const Vetor* a, const Vetor* b) {
-    if (a->gerenciado != b->gerenciado || a->tam_elem != b->tam_elem) {
+    if (delegua_vetor_elementos(a) != delegua_vetor_elementos(b) || a->tam_elem != b->tam_elem) {
         void* qa = delegua_qualquer_para_vetor((void*)a, 0);
         void* qb = delegua_qualquer_para_vetor((void*)b, 0);
         void* resultado = juntar_vetores((const Vetor*)qa, (const Vetor*)qb);
@@ -254,7 +257,7 @@ static void* juntar_vetores(const Vetor* a, const Vetor* b) {
         delegua_arc_liberar(qb);
         return resultado;
     }
-    Vetor* resultado = delegua_vetor_criar(a->tamanho + b->tamanho, a->tam_elem, a->gerenciado);
+    Vetor* resultado = delegua_vetor_criar(a->tamanho + b->tamanho, a->tam_elem, delegua_vetor_elementos(a));
     size_t bytes_a = (size_t)a->tamanho * (size_t)a->tam_elem;
     size_t bytes_b = (size_t)b->tamanho * (size_t)b->tam_elem;
     if (bytes_a > 0) memcpy(resultado->ptr, a->ptr, bytes_a);
