@@ -123,3 +123,48 @@ describe('Importação de pacotes instalados', () => {
         ]);
     });
 });
+
+describe('pacote declarado como dependência e módulo embutido de mesmo nome', () => {
+    const projetosCriados: string[] = [];
+    afterAll(() => {
+        const fs = require('fs');
+        for (const raiz of projetosCriados) fs.rmSync(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    });
+
+    // Projeto temporário com um pacote `matematica` instalado (mesmo nome do módulo embutido).
+    function criarProjeto(declararDependencia: boolean): string {
+        const fs = require('fs');
+        const os = require('os');
+        const raiz = fs.mkdtempSync(caminho.join(os.tmpdir(), 'delegua-dependencia-'));
+        projetosCriados.push(raiz);
+        const dependencias = declararDependencia ? '{ "matematica": "^0.1.0" }' : '{}';
+        fs.writeFileSync(caminho.join(raiz, 'pacoteca.jsonc'), `{ "nome": "app", "dependencias": ${dependencias} }`);
+        const pacote = caminho.join(raiz, 'pacotes', 'llvm', 'matematica');
+        fs.mkdirSync(pacote, { recursive: true });
+        fs.writeFileSync(caminho.join(pacote, 'pacoteca.jsonc'), '{ "nome": "matematica", "pontoDeEntrada": "matematica.delegua" }');
+        fs.writeFileSync(caminho.join(pacote, 'matematica.delegua'), 'funcao dobrar(x: número): número { retorna x * 2 }');
+        return raiz;
+    }
+
+    async function compilarEm(raiz: string): Promise<string> {
+        const compilador = new CompiladorLLVM();
+        return compilador.compilar(
+            ['importar tudo como matematica de "matematica"', 'escreva(matematica.dobrar(2))'],
+            false,
+            raiz,
+            'inicial.delegua',
+            raiz
+        );
+    }
+
+    it('o pacote prevalece quando o manifesto o declara em "dependencias" e ele está instalado', async () => {
+        const raiz = criarProjeto(true);
+        const resultado = await compilarEm(raiz);
+        expect(resultado).toContain('define double @matematica__dobrar(');
+    });
+
+    it('sem a dependência declarada, o módulo embutido continua prevalecendo', async () => {
+        const raiz = criarProjeto(false);
+        await expect(compilarEm(raiz)).rejects.toThrow(/não encontrada no módulo 'matematica'/);
+    });
+});

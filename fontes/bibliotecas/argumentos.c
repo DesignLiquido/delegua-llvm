@@ -1,5 +1,6 @@
 #include "argumentos.h"
 #include "arc.h"
+#include "qualquer.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -148,3 +149,58 @@ char* delegua_arg_argumento(int indice) {
 }
 
 #endif
+
+// ─── Opções (`--nome valor`), como na realização node ────────────────────────
+
+Vetor* delegua_arg_argumentos(void) {
+    int total = delegua_arg_quantidade_argumentos();
+    Vetor* argumentos = delegua_vetor_criar(total, (int)sizeof(char*), 1);
+    for (int i = 0; i < total; i++) ((char**)argumentos->ptr)[i] = delegua_arg_argumento(i);
+    return argumentos;
+}
+
+Dicionario* delegua_arg_nomeados(void) {
+    Dicionario* nomeados = delegua_dicionario_criar();
+    Vetor* argumentos = delegua_arg_argumentos();
+    char** textos = (char**)argumentos->ptr;
+    for (int i = 0; i < argumentos->tamanho; i++) {
+        const char* argumento = textos[i];
+        int longa = strncmp(argumento, "--", 2) == 0;
+        int curta = !longa && argumento[0] == '-' && strlen(argumento) == 2;
+        if (!longa && !curta) continue;
+
+        char* nome = delegua_arc_texto_copiar(argumento + (longa ? 2 : 1));
+        char* igual = longa ? strchr(nome, '=') : NULL;
+        void* valor;
+        if (igual) {
+            *igual = '\0';
+            valor = delegua_arc_texto_copiar(igual + 1);
+        } else if (i + 1 < argumentos->tamanho && textos[i + 1][0] != '-') {
+            valor = textos[++i];
+            delegua_arc_reter(valor);
+        } else {
+            valor = delegua_qualquer_de_logico(1);
+        }
+        delegua_dicionario_definir(nomeados, nome, valor);
+        delegua_arc_liberar(valor);
+        delegua_arc_liberar(nome);
+    }
+    delegua_arc_liberar(argumentos);
+    return nomeados;
+}
+
+int delegua_arg_tem_argumento(char* nome) {
+    if (!nome) return 0;
+    Dicionario* nomeados = delegua_arg_nomeados();
+    int tem = delegua_dicionario_contem(nomeados, nome);
+    delegua_arc_liberar(nomeados);
+    return tem;
+}
+
+void* delegua_arg_obter_argumento(char* nome, void* padrao) {
+    Dicionario* nomeados = delegua_arg_nomeados();
+    void* valor = nome && delegua_dicionario_contem(nomeados, nome) ? delegua_dicionario_obter(nomeados, nome) : padrao;
+    delegua_arc_reter(valor);
+    delegua_arc_liberar(nomeados);
+    return valor;
+}

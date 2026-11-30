@@ -1,7 +1,12 @@
 #pragma once
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
+// Tamanho, posições e índices de texto contam caracteres (pontos de código UTF-8), não bytes.
+int32_t delegua_texto_tamanho(const char* s);
+// Chamado pelo ARC ao liberar um texto: descarta o índice de caracteres guardado para ele.
+void delegua_texto_esquecer(const void* texto);
 char* delegua_texto_maiusculo(const char* s);
 char* delegua_texto_minusculo(const char* s);
 int   delegua_texto_inclui(const char* s, const char* sub);

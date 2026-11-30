@@ -22,7 +22,7 @@ describe('Compilador - Dicionário', () => {
         expect(resultado).toContain('call void @delegua_dicionario_definir');
     });
 
-    it('Escrita de valor escalar embala em caixa ARC antes de definir', async () => {
+    it('Escrita de valor escalar embala em caixa ARC etiquetada antes de definir', async () => {
         const compilador = new CompiladorLLVM();
         const resultado = await compilador.compilar([
             'var d: qualquer = {}',
@@ -30,8 +30,8 @@ describe('Compilador - Dicionário', () => {
         ]);
 
         expect(resultado).toBeTruthy();
-        // lógico ocupa 1 byte na caixa.
-        expect(resultado).toContain('%dict_caixa = call ptr @delegua_arc_caixa(i64 1)');
+        // lógico vai numa caixa etiquetada (1 byte), identificável em tempo de execução.
+        expect(resultado).toContain('call ptr @delegua_qualquer_de_logico(i32');
         expect(resultado).toContain('call void @delegua_dicionario_definir');
     });
 
@@ -72,21 +72,22 @@ describe('Compilador - Dicionário', () => {
         expect(resultado).not.toContain('call ptr @delegua_dicionario_obter');
     });
 
-    it('Campo bruto `qualquer` (nunca inferido como dicionário) continua barrando acesso por propriedade', async () => {
+    it('Campo bruto `qualquer`: acesso por propriedade resolvido pela etiqueta em tempo de execução', async () => {
         const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'classe Caixa {',
+            '    conteudo: qualquer',
+            '}',
+            'var c: Caixa = Caixa()',
+            'escreva(c.conteudo.rotulo)',
+        ]);
 
-        await expect(
-            compilador.compilar([
-                'classe Caixa {',
-                '    conteudo: qualquer',
-                '}',
-                'var c: Caixa = Caixa()',
-                'escreva(c.conteudo.rotulo)',
-            ])
-        ).rejects.toThrow(/não pode ser acessada em valor de tipo 'qualquer'/);
+        // Nenhuma classe tem `rotulo`: só um dicionário pode responder (senão, exceção).
+        expect(resultado).toContain('call ptr @__qualquer_obter_rotulo');
+        expect(resultado).toContain('call ptr @delegua_qualquer_propriedade_obter');
     });
 
-    it('Valor lido de dicionário desembala com load ao ser atribuído a variável escalar concreta', async () => {
+    it('Valor lido de dicionário é convertido pela etiqueta ao ser atribuído a variável escalar concreta', async () => {
         const compilador = new CompiladorLLVM();
         const resultado = await compilador.compilar([
             'var d: qualquer = {}',
@@ -96,11 +97,11 @@ describe('Compilador - Dicionário', () => {
         ]);
 
         expect(resultado).toBeTruthy();
-        expect(resultado).toContain('desembalar_inicializador');
-        expect(resultado).toContain('load double');
+        // Pela etiqueta: a caixa pode guardar um inteiro, um longo...
+        expect(resultado).toMatch(/%qualquer_para_numero\d* = call double @delegua_qualquer_para_numero\(/);
     });
 
-    it('Escalar computado passado a parâmetro qualquer de método é embalado em caixa ARC', async () => {
+    it('Escalar computado passado a parâmetro qualquer de método é embalado em caixa ARC etiquetada', async () => {
         const compilador = new CompiladorLLVM();
         const resultado = await compilador.compilar([
             'classe Caixa {',
@@ -117,6 +118,6 @@ describe('Compilador - Dicionário', () => {
 
         expect(resultado).toBeTruthy();
         expect(resultado).toContain('call void @Caixa_guardar');
-        expect(resultado).toContain('call ptr @delegua_arc_caixa(i64 8)');
+        expect(resultado).toContain('call ptr @delegua_qualquer_de_numero(double');
     });
 });

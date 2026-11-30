@@ -1,23 +1,144 @@
 #include "./texto.h"
 #include "./arc.h"
 #include <ctype.h>
+#include <stdint.h>
 
-char* delegua_texto_maiusculo(const char* s) {
+// ─── Caracteres (pontos de código UTF-8) ─────────────────────────────────────
+//
+// Os textos são `char*` em UTF-8, mas tamanho, índice, subtexto, encontrar e inverter contam
+// caracteres (pontos de código), como o interpretador. Para um texto com caracteres fora do
+// ASCII, o deslocamento em bytes de cada caractere é guardado num cache pequeno, indexado pelo
+// endereço do texto: laços que percorrem `texto[i]` não recalculam a tabela a cada acesso.
+// Textos só-ASCII não precisam da tabela (índice = byte). Só textos gerenciados pelo ARC entram
+// no cache (o ARC avisa quando um deles é liberado); os demais (memória de FFI) são indexados a
+// cada chamada.
+
+typedef struct {
+    const char* texto;
+    int32_t bytes;
+    int32_t caracteres;
+    int32_t* inicios;  // NULL: só ASCII. Senão inicios[0..caracteres] (o último é `bytes`).
+} IndiceTexto;
+
+#define TAMANHO_CACHE_INDICES 64
+static IndiceTexto cache_indices[TAMANHO_CACHE_INDICES];
+
+static int eh_inicio_de_caractere(unsigned char c) {
+    return (c & 0xC0) != 0x80;
+}
+
+static void construir_indice(const char* s, IndiceTexto* indice) {
+    size_t bytes = strlen(s);
+    int32_t caracteres = 0;
+    int ascii = 1;
+    for (size_t i = 0; i < bytes; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c >= 0x80) ascii = 0;
+        if (eh_inicio_de_caractere(c)) caracteres++;
+    }
+    indice->texto = s;
+    indice->bytes = (int32_t)bytes;
+    indice->caracteres = caracteres;
+    indice->inicios = NULL;
+    if (ascii) return;
+    indice->inicios = (int32_t*)malloc(((size_t)caracteres + 1) * sizeof(int32_t));
+    if (!indice->inicios) abort();
+    int32_t k = 0;
+    for (size_t i = 0; i < bytes; i++) {
+        if (eh_inicio_de_caractere((unsigned char)s[i])) indice->inicios[k++] = (int32_t)i;
+    }
+    indice->inicios[caracteres] = (int32_t)bytes;
+}
+
+static size_t posicao_cache(const char* s) {
+    return ((uintptr_t)s >> 4) % TAMANHO_CACHE_INDICES;
+}
+
+// Índice de caracteres de `s`. Para textos não gerenciados, `temporario` guarda o índice e o
+// chamador o solta com soltar_indice.
+static const IndiceTexto* obter_indice(const char* s, IndiceTexto* temporario) {
+    if (!delegua_arc_eh_gerenciado(s)) {
+        construir_indice(s, temporario);
+        return temporario;
+    }
+    IndiceTexto* entrada = &cache_indices[posicao_cache(s)];
+    if (entrada->texto != s) {
+        free(entrada->inicios);
+        construir_indice(s, entrada);
+    }
+    return entrada;
+}
+
+static void soltar_indice(const IndiceTexto* indice, IndiceTexto* temporario) {
+    if (indice == temporario) free(temporario->inicios);
+}
+
+// Byte em que começa o caractere `caractere` (0 ≤ caractere ≤ total).
+static int32_t byte_do_caractere(const IndiceTexto* indice, int32_t caractere) {
+    return indice->inicios ? indice->inicios[caractere] : caractere;
+}
+
+// Caractere que contém o byte `byte` (busca binária nos inícios).
+static int32_t caractere_do_byte(const IndiceTexto* indice, int32_t byte) {
+    if (!indice->inicios) return byte;
+    int32_t baixo = 0, alto = indice->caracteres;
+    while (baixo < alto) {
+        int32_t meio = (baixo + alto + 1) / 2;
+        if (indice->inicios[meio] <= byte) baixo = meio;
+        else alto = meio - 1;
+    }
+    return baixo;
+}
+
+void delegua_texto_esquecer(const void* texto) {
+    IndiceTexto* entrada = &cache_indices[posicao_cache((const char*)texto)];
+    if (entrada->texto != texto) return;
+    free(entrada->inicios);
+    entrada->texto = NULL;
+    entrada->inicios = NULL;
+}
+
+int32_t delegua_texto_tamanho(const char* s) {
+    if (!s) return 0;
+    IndiceTexto temporario;
+    const IndiceTexto* indice = obter_indice(s, &temporario);
+    int32_t caracteres = indice->caracteres;
+    soltar_indice(indice, &temporario);
+    return caracteres;
+}
+
+// Troca maiúsculas/minúsculas em ASCII e nas letras acentuadas do Latin-1 em UTF-8 (À-Þ ↔ à-þ,
+// codificadas como C3 80-9E ↔ C3 A0-BE, sem × e ÷): o tamanho em bytes não muda. Outros
+// caracteres são copiados como estão.
+static char* trocar_caixa(const char* s, int para_maiusculas) {
     size_t tam = strlen(s);
     char* resultado = delegua_arc_texto_criar(tam);
-    for (size_t i = 0; i <= tam; i++) {
-        resultado[i] = (char)toupper((unsigned char)s[i]);
+    for (size_t i = 0; i < tam; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c < 0x80) {
+            if (para_maiusculas && c >= 'a' && c <= 'z') c = (unsigned char)(c - 32);
+            else if (!para_maiusculas && c >= 'A' && c <= 'Z') c = (unsigned char)(c + 32);
+            resultado[i] = (char)c;
+            continue;
+        }
+        resultado[i] = (char)c;
+        if (c == 0xC3 && i + 1 < tam) {
+            unsigned char segundo = (unsigned char)s[i + 1];
+            if (para_maiusculas && segundo >= 0xA0 && segundo <= 0xBE && segundo != 0xB7) segundo = (unsigned char)(segundo - 0x20);
+            else if (!para_maiusculas && segundo >= 0x80 && segundo <= 0x9E && segundo != 0x97) segundo = (unsigned char)(segundo + 0x20);
+            resultado[++i] = (char)segundo;
+        }
     }
+    resultado[tam] = '\0';
     return resultado;
 }
 
+char* delegua_texto_maiusculo(const char* s) {
+    return trocar_caixa(s, 1);
+}
+
 char* delegua_texto_minusculo(const char* s) {
-    size_t tam = strlen(s);
-    char* resultado = delegua_arc_texto_criar(tam);
-    for (size_t i = 0; i <= tam; i++) {
-        resultado[i] = (char)tolower((unsigned char)s[i]);
-    }
-    return resultado;
+    return trocar_caixa(s, 0);
 }
 
 int delegua_texto_inclui(const char* s, const char* sub) {
@@ -25,17 +146,24 @@ int delegua_texto_inclui(const char* s, const char* sub) {
 }
 
 char* delegua_texto_subtexto(const char* s, int inicio, int fim) {
-    int tam = (int)strlen(s);
+    // `inicio` e `fim` em caracteres.
+    IndiceTexto temporario;
+    const IndiceTexto* indice = obter_indice(s, &temporario);
+    int tam = indice->caracteres;
     if (inicio < 0) inicio = 0;
     if (fim > tam) fim = tam;
     if (inicio >= fim) {
+        soltar_indice(indice, &temporario);
         char* vazio = delegua_arc_texto_criar(0);
         vazio[0] = '\0';
         return vazio;
     }
-    int tamanho = fim - inicio;
+    int32_t de = byte_do_caractere(indice, inicio);
+    int32_t ate = byte_do_caractere(indice, fim);
+    soltar_indice(indice, &temporario);
+    int tamanho = ate - de;
     char* resultado = delegua_arc_texto_criar(tamanho);
-    memcpy(resultado, s + inicio, tamanho);
+    memcpy(resultado, s + de, tamanho);
     resultado[tamanho] = '\0';
     return resultado;
 }
@@ -146,20 +274,34 @@ Vetor* delegua_texto_dividir(const char* s, const char* delimitador, int limite)
     return saida;
 }
 
-char* delegua_texto_caractere_em(const char* s, int indice) {
-    if (!s || indice < 0) return copiar_trecho("", 0);
-    size_t tam = strlen(s);
-    if ((size_t)indice >= tam) return copiar_trecho("", 0);
-    return copiar_trecho(s + indice, 1);
+char* delegua_texto_caractere_em(const char* s, int posicao) {
+    // `posicao` em caracteres: devolve o caractere inteiro (1 a 4 bytes em UTF-8).
+    if (!s || posicao < 0) return copiar_trecho("", 0);
+    IndiceTexto temporario;
+    const IndiceTexto* indice = obter_indice(s, &temporario);
+    if (posicao >= indice->caracteres) {
+        soltar_indice(indice, &temporario);
+        return copiar_trecho("", 0);
+    }
+    int32_t de = byte_do_caractere(indice, posicao);
+    int32_t ate = byte_do_caractere(indice, posicao + 1);
+    soltar_indice(indice, &temporario);
+    return copiar_trecho(s + de, (size_t)(ate - de));
 }
 
 int delegua_texto_encontrar(const char* s, const char* sub, int inicio) {
+    // `inicio` e o resultado em caracteres.
     if (!s || !sub) return -1;
-    int tam = (int)strlen(s);
+    IndiceTexto temporario;
+    const IndiceTexto* indice = obter_indice(s, &temporario);
+    int resultado = -1;
     if (inicio < 0) inicio = 0;
-    if (inicio > tam) return -1;
-    const char* encontrado = strstr(s + inicio, sub);
-    return encontrado ? (int)(encontrado - s) : -1;
+    if (inicio <= indice->caracteres) {
+        const char* encontrado = strstr(s + byte_do_caractere(indice, inicio), sub);
+        if (encontrado) resultado = caractere_do_byte(indice, (int32_t)(encontrado - s));
+    }
+    soltar_indice(indice, &temporario);
+    return resultado;
 }
 
 int delegua_texto_encontrar_ultimo(const char* s, const char* sub) {
@@ -168,7 +310,14 @@ int delegua_texto_encontrar_ultimo(const char* s, const char* sub) {
     size_t tam = strlen(s);
     if (tamSub > tam) return -1;
     for (size_t i = tam - tamSub + 1; i-- > 0;) {
-        if (memcmp(s + i, sub, tamSub) == 0) return (int)i;
+        if (memcmp(s + i, sub, tamSub) == 0) {
+            // Resultado em caracteres.
+            IndiceTexto temporario;
+            const IndiceTexto* indice = obter_indice(s, &temporario);
+            int resultado = caractere_do_byte(indice, (int32_t)i);
+            soltar_indice(indice, &temporario);
+            return resultado;
+        }
     }
     return -1;
 }
@@ -203,7 +352,16 @@ char* delegua_texto_inverter(const char* s) {
     size_t tam = strlen(s);
     char* resultado = delegua_arc_texto_criar(tam);
     if (!resultado) return NULL;
-    for (size_t i = 0; i < tam; i++) resultado[i] = s[tam - 1 - i];
+    // Inverte a ordem dos caracteres, mantendo os bytes de cada um na ordem.
+    size_t escrito = 0;
+    size_t fim = tam;
+    while (fim > 0) {
+        size_t inicio = fim - 1;
+        while (inicio > 0 && !eh_inicio_de_caractere((unsigned char)s[inicio])) inicio--;
+        memcpy(resultado + escrito, s + inicio, fim - inicio);
+        escrito += fim - inicio;
+        fim = inicio;
+    }
     resultado[tam] = '\0';
     return resultado;
 }

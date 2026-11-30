@@ -52,8 +52,42 @@ descrever('Biblioteca argumentos - execução', () => {
 
         expect(linhas[0]).toBe(String(entradas.length));
         entradas.forEach((entrada, indice) => {
-            // tamanho() conta bytes UTF-8.
-            expect(linhas[indice + 1]).toBe(`[${entrada}] ${Buffer.byteLength(entrada, 'utf-8')}`);
+            // tamanho() conta caracteres (pontos de código), não bytes UTF-8.
+            expect(linhas[indice + 1]).toBe(`[${entrada}] ${Array.from(entrada).length}`);
         });
+    }, 300000);
+
+    it('valores do módulo e opções da linha de comando, como na realização node', async () => {
+        const fonte = path.join(diretorio, 'opcoes.delegua');
+        fs.writeFileSync(
+            fonte,
+            [
+                'importar tudo como argumentos de "argumentos"',
+                'escreva(argumentos.quantidade, argumentos.argumentos)',
+                'escreva(argumentos.argumentosNomeados)',
+                'funcao opcao(nome, padraoOpcao) {',
+                '    se argumentos.temArgumento(nome) { retorna argumentos.obterArgumento(nome, padraoOpcao) }',
+                '    retorna padraoOpcao',
+                '}',
+                'escreva(opcao("porta", 80), opcao("x", "p"), opcao("v", falso), opcao("falta", 9.5))',
+                'escreva(argumentos.obterArgumento("nada", 5), argumentos.obterArgumento("nada"))',
+            ].join('\n')
+        );
+        const raiz = path.resolve(__dirname, '..', '..');
+        execFileSync(process.execPath, [require.resolve('ts-node/dist/bin'), path.join(raiz, 'fontes', 'ilc.ts'), fonte], {
+            cwd: raiz,
+            stdio: 'pipe',
+        });
+        const executavel = path.join(diretorio, process.platform === 'win32' ? 'opcoes.exe' : 'opcoes');
+        const executar = (entradas: string[]) =>
+            execFileSync(executavel, entradas, { encoding: 'utf-8' }).trim().split(/\r?\n/);
+
+        expect(executar(['--porta', '8080', '--x=a=b', 'arquivo', '-v', '-n', 'ã'])).toEqual([
+            '7 [--porta, 8080, --x=a=b, arquivo, -v, -n, ã]',
+            '{porta: 8080, x: a=b, v: verdadeiro, n: ã}',
+            '8080 a=b verdadeiro 9.5',
+            '5 nulo',
+        ]);
+        expect(executar([])).toEqual(['0 []', '{}', '80 p falso 9.5', '5 nulo']);
     }, 300000);
 });

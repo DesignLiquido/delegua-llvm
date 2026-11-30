@@ -84,6 +84,26 @@ export function resolverArquivoRelativo(especificador: string, diretorioBase: st
     return caminhoAbsoluto;
 }
 
+const regexImportacaoComoValor =
+    /^(?:var|variavel|variável|const|constante|fixo)\s+([A-Za-z_À-ÿ][\wÀ-ÿ]*)\s*=\s*importar\s*\(\s*(['"])([^'"]+)\2\s*\)\s*;?\s*(?:\/\/.*)?$/;
+
+/**
+ * Importação de arquivo ou pacote como valor, no nível superior (`var m = importar("./m")`),
+ * reescrita como `importar tudo como m de "./m"`, linha a linha. Módulos embutidos
+ * (`var json = importar("json")`) ficam como estão.
+ */
+export function normalizarImportacoesComoValor(
+    codigo: string[],
+    diretorioBase: string,
+    resolver: ResolvedorCaminhoImportacao
+): string[] {
+    return codigo.map((linha) => {
+        const correspondencia = regexImportacaoComoValor.exec(linha.trimEnd());
+        if (!correspondencia || !resolver(correspondencia[3], diretorioBase)) return linha;
+        return `importar tudo como ${correspondencia[1]} de "${correspondencia[3]}"`;
+    });
+}
+
 /**
  * Percorre o grafo de importações a partir do código dado e marca os arquivos importados
  * com `tudo como`. Precisa acontecer antes da análise: um arquivo pode ser importado primeiro
@@ -104,8 +124,13 @@ export function marcarArquivosQualificados(
         if (regexImportacaoTudo.test(linha)) estado.arquivosQualificados.add(caminhoArquivo);
         if (visitados.has(caminhoArquivo) || !fs.existsSync(caminhoArquivo)) continue;
         visitados.add(caminhoArquivo);
-        const linhasArquivo = fs.readFileSync(caminhoArquivo, 'utf-8').split('\n');
-        marcarArquivosQualificados(linhasArquivo, caminho.dirname(caminhoArquivo), resolver, estado, visitados);
+        const diretorioArquivo = caminho.dirname(caminhoArquivo);
+        const linhasArquivo = normalizarImportacoesComoValor(
+            fs.readFileSync(caminhoArquivo, 'utf-8').split('\n'),
+            diretorioArquivo,
+            resolver
+        );
+        marcarArquivosQualificados(linhasArquivo, diretorioArquivo, resolver, estado, visitados);
     }
 }
 

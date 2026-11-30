@@ -69,8 +69,9 @@ describe('Compilador - Funções', () => {
 
         expect(resultado).toBeTruthy();
         expect(resultado).toContain('define i32 @divisao_inteira(i32 %0, i32 %1)');
-        expect(resultado).toContain('  %2 = sdiv i32 %0, %1');
-        expect(resultado).toContain('  ret i32 %2');
+        // Arredonda para baixo, como no interpretador: quociente truncado menos o ajuste.
+        expect(resultado).toContain('  %divisao_quociente = sdiv i32 %0, %1');
+        expect(resultado).toContain('  ret i32 %divisao_inteira');
     });
 
     it('Operações encadeadas, operandos inteiros', async () => {
@@ -176,5 +177,23 @@ describe('Compilador - Funções', () => {
         expect(resultado).toContain('define i1 @maiorQue(i32 %0, i32 %1)');
         expect(resultado).toContain('icmp sgt i32');
         expect(resultado).toContain('ret i1');
+    });
+});
+
+describe('Compilador - parâmetros variádicos', () => {
+    it('agrupa os argumentos excedentes num vetor, em funções e métodos', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'funcao media(...vetores) { retorna vetores.tamanho() }',
+            'escreva(media([1, 2], [3]))',
+            'classe R {',
+            '    rota(nome, ...funcoes) { retorna funcoes.tamanho() }',
+            '}',
+            'escreva(R().rota("a", 1, 2, 3))',
+        ]);
+
+        // Uma chamada de `media` com um único argumento (o vetor dos excedentes).
+        expect(resultado).toMatch(/call [^(]*@media\(ptr [^,)]*\)/);
+        expect(resultado).toMatch(/call [^(]*@R_rota\(ptr [^,]*, ptr [^,]*, ptr [^,)]*\)/);
     });
 });

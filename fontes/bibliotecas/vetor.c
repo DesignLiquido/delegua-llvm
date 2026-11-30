@@ -1,4 +1,5 @@
 #include "vetor.h"
+#include "numeros.h"
 #include "arc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,7 +82,8 @@ static void vetor_visitar_filhos(void* payload, void (*visitante)(void*, void*),
     }
 }
 
-static const ArcDescritor DESCRITOR_VETOR = {"Vetor", vetor_destruir, vetor_visitar_filhos};
+// Exportado para identificar `qualquer` em tempo de execução (qualquer.c).
+const ArcDescritor delegua_descritor_vetor = {"Vetor", vetor_destruir, vetor_visitar_filhos};
 
 // Elementos gerenciados só fazem sentido com tamanho de ponteiro.
 static int ehGerenciado(const Vetor* v) {
@@ -91,7 +93,7 @@ static int ehGerenciado(const Vetor* v) {
 Vetor* delegua_vetor_criar(int tamanho_inicial, int tam_elem, int gerenciado) {
     if (tamanho_inicial < 0) tamanho_inicial = 0;
     if (tam_elem <= 0) tam_elem = (int)sizeof(void*);
-    Vetor* v = (Vetor*)delegua_arc_alocar(sizeof(Vetor), &DESCRITOR_VETOR);
+    Vetor* v = (Vetor*)delegua_arc_alocar(sizeof(Vetor), &delegua_descritor_vetor);
     v->tam_elem = tam_elem;
     v->gerenciado = gerenciado && tam_elem == (int)sizeof(void*);
     v->tamanho = tamanho_inicial;
@@ -211,11 +213,16 @@ void delegua_vetor_ordenar_com_funcao(Vetor* v, int tam_elem, int (*comparar)(co
     size_t n = (size_t)v->tamanho;
     size_t tamanho = (size_t)tam_elem;
     char* origem = (char*)v->ptr;
-    char* auxiliar = (char*)malloc(n * tamanho);
-    if (!auxiliar) return;
+    // Trabalha em duas cópias e só grava no vetor no fim: se o comparador lançar, o vetor fica
+    // intacto (sem elementos repetidos ou perdidos) e o quadro de limpeza libera as cópias.
+    char* auxiliar = (char*)delegua_arc_alocar(2 * n * tamanho, NULL);
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = (void**)&auxiliar;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
 
-    char* de = origem;
-    char* para = auxiliar;
+    char* de = auxiliar;
+    char* para = auxiliar + n * tamanho;
+    memcpy(de, origem, n * tamanho);
     for (size_t largura = 1; largura < n; largura *= 2) {
         for (size_t inicio = 0; inicio < n; inicio += 2 * largura) {
             size_t meio = inicio + largura < n ? inicio + largura : n;
@@ -235,8 +242,9 @@ void delegua_vetor_ordenar_com_funcao(Vetor* v, int tam_elem, int (*comparar)(co
         de = para;
         para = troca;
     }
-    if (de != origem) memcpy(origem, de, n * tamanho);
-    free(auxiliar);
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
+    memcpy(origem, de, n * tamanho);
+    delegua_arc_liberar(auxiliar);
 }
 
 Vetor* delegua_vetor_fatiar(Vetor* v, int inicio, int fim, int tam_elem) {
@@ -301,7 +309,7 @@ char* delegua_vetor_juntar_numero(Vetor* v, const char* sep) {
     char buf[64];
 
     for (int i = 0; i < v->tamanho; i++) {
-        tam_total += (size_t)snprintf(buf, sizeof(buf), "%g", elems[i]);
+        tam_total += (size_t)delegua_numero_formatar(buf, sizeof(buf), elems[i]);
         if (i < v->tamanho - 1) tam_total += tam_sep;
     }
 
@@ -309,7 +317,7 @@ char* delegua_vetor_juntar_numero(Vetor* v, const char* sep) {
 
     char* pos = resultado;
     for (int i = 0; i < v->tamanho; i++) {
-        int escrito = snprintf(pos, tam_total + 1 - (size_t)(pos - resultado), "%g", elems[i]);
+        int escrito = delegua_numero_formatar(pos, tam_total + 1 - (size_t)(pos - resultado), elems[i]);
         pos += escrito;
         if (i < v->tamanho - 1 && sep) {
             memcpy(pos, sep, tam_sep);
@@ -360,8 +368,10 @@ Vetor* delegua_vetor_filtrar_inteiro(Vetor* v, int (*fn)(int)) {
     if (!v || v->tamanho == 0) return delegua_vetor_criar(0, (int)sizeof(int), 0);
     int* elems = (int*)v->ptr;
 
-    char* flags = (char*)malloc((size_t)v->tamanho * sizeof(char));
-    if (!flags) return delegua_vetor_criar(0, (int)sizeof(int), 0);
+    char* flags = (char*)delegua_arc_alocar((size_t)v->tamanho, NULL);
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = (void**)&flags;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
 
     int aprovados = 0;
     for (int i = 0; i < v->tamanho; i++) {
@@ -370,9 +380,10 @@ Vetor* delegua_vetor_filtrar_inteiro(Vetor* v, int (*fn)(int)) {
         if (flags[i]) aprovados++;
     }
 
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     Vetor* saida = delegua_vetor_criar(aprovados, (int)sizeof(int), 0);
     if (!saida) {
-        free(flags);
+        delegua_arc_liberar(flags);
         return NULL;
     }
     if (aprovados > 0) {
@@ -382,7 +393,7 @@ Vetor* delegua_vetor_filtrar_inteiro(Vetor* v, int (*fn)(int)) {
             if (flags[i]) resultado[j++] = elems[i];
         }
     }
-    free(flags);
+    delegua_arc_liberar(flags);
     return saida;
 }
 
@@ -390,8 +401,10 @@ Vetor* delegua_vetor_filtrar_numero(Vetor* v, int (*fn)(double)) {
     if (!v || v->tamanho == 0) return delegua_vetor_criar(0, (int)sizeof(double), 0);
     double* elems = (double*)v->ptr;
 
-    char* flags = (char*)malloc((size_t)v->tamanho * sizeof(char));
-    if (!flags) return delegua_vetor_criar(0, (int)sizeof(double), 0);
+    char* flags = (char*)delegua_arc_alocar((size_t)v->tamanho, NULL);
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = (void**)&flags;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
 
     int aprovados = 0;
     for (int i = 0; i < v->tamanho; i++) {
@@ -400,9 +413,10 @@ Vetor* delegua_vetor_filtrar_numero(Vetor* v, int (*fn)(double)) {
         if (flags[i]) aprovados++;
     }
 
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     Vetor* saida = delegua_vetor_criar(aprovados, (int)sizeof(double), 0);
     if (!saida) {
-        free(flags);
+        delegua_arc_liberar(flags);
         return NULL;
     }
     if (aprovados > 0) {
@@ -412,7 +426,7 @@ Vetor* delegua_vetor_filtrar_numero(Vetor* v, int (*fn)(double)) {
             if (flags[i]) resultado[j++] = elems[i];
         }
     }
-    free(flags);
+    delegua_arc_liberar(flags);
     return saida;
 }
 
@@ -420,9 +434,13 @@ Vetor* delegua_vetor_mapear_inteiro(Vetor* v, int (*fn)(int)) {
     if (!v || v->tamanho == 0) return delegua_vetor_criar(0, (int)sizeof(int), 0);
     Vetor* saida = delegua_vetor_criar(v->tamanho, (int)sizeof(int), 0);
     if (!saida) return NULL;
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = (void**)&saida;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     int* elems = (int*)v->ptr;
     int* resultado = (int*)saida->ptr;
     for (int i = 0; i < v->tamanho; i++) resultado[i] = fn(elems[i]);
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     return saida;
 }
 
@@ -430,20 +448,38 @@ Vetor* delegua_vetor_mapear_numero(Vetor* v, double (*fn)(double)) {
     if (!v || v->tamanho == 0) return delegua_vetor_criar(0, (int)sizeof(double), 0);
     Vetor* saida = delegua_vetor_criar(v->tamanho, (int)sizeof(double), 0);
     if (!saida) return NULL;
+    DELEGUA_ARC_QUADRO(limpeza, 1);
+    limpeza.quadro.slots[0] = (void**)&saida;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     double* elems = (double*)v->ptr;
     double* resultado = (double*)saida->ptr;
     for (int i = 0; i < v->tamanho; i++) resultado[i] = fn(elems[i]);
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     return saida;
 }
 
-Vetor* delegua_vetor_mapear_texto(Vetor* v, char* (*fn)(char*)) {
+Vetor* delegua_vetor_mapear_texto(Vetor* v, char* (*fn)(char**)) {
     if (!v || v->tamanho == 0) return delegua_vetor_criar(0, (int)sizeof(char*), 1);
     // Cada resultado de `fn` (+1) é adotado pelo vetor de saída, sem retenção extra.
     Vetor* saida = delegua_vetor_criar(v->tamanho, (int)sizeof(char*), 1);
     if (!saida) return NULL;
+    char* argumento = NULL;
+    DELEGUA_ARC_QUADRO(limpeza, 2);
+    limpeza.quadro.slots[0] = (void**)&saida;
+    limpeza.quadro.slots[1] = (void**)&argumento;
+    delegua_arc_quadro_empilhar(&limpeza.quadro);
     char** elems = (char**)v->ptr;
     char** resultado = (char**)saida->ptr;
-    for (int i = 0; i < v->tamanho; i++) resultado[i] = fn(elems[i]);
+    for (int i = 0; i < v->tamanho; i++) {
+        // Parâmetros `texto` são passados por endereço (ptr*) no código compilado. O slot tem
+        // referência própria: o texto continua vivo mesmo que a função altere o vetor.
+        argumento = elems[i];
+        delegua_arc_reter(argumento);
+        resultado[i] = fn(&argumento);
+        delegua_arc_liberar(argumento);
+        argumento = NULL;
+    }
+    delegua_arc_quadro_desempilhar(&limpeza.quadro);
     return saida;
 }
 

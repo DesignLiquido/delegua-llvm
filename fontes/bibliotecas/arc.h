@@ -44,6 +44,14 @@ typedef struct {
     const ArcDescritor* tipo;
 } ArcCabecalho;
 
+// Descritores das alocações sem recursos internos, para identificar o conteúdo de um
+// `qualquer` em tempo de execução (ver qualquer.h). Sem destrutor nem filhos.
+extern const ArcDescritor delegua_descritor_texto;
+extern const ArcDescritor delegua_descritor_numero;
+extern const ArcDescritor delegua_descritor_inteiro;
+extern const ArcDescritor delegua_descritor_longo;
+extern const ArcDescritor delegua_descritor_logico;
+
 // Literal de texto imortal com cabeçalho, para constantes devolvidas pelo tempo de execução C:
 //     DELEGUA_TEXTO_ESTATICO(texto_linux, "linux");
 //     return DELEGUA_TEXTO(texto_linux);
@@ -51,7 +59,7 @@ typedef struct {
     static const struct {                                                                    \
         ArcCabecalho cabecalho;                                                              \
         char bytes[sizeof(literal)];                                                         \
-    } nome = {{DELEGUA_ARC_RC_IMORTAL, DELEGUA_ARC_MAGIA, NULL}, literal}
+    } nome = {{DELEGUA_ARC_RC_IMORTAL, DELEGUA_ARC_MAGIA, &delegua_descritor_texto}, literal}
 #define DELEGUA_TEXTO(nome) ((char*)(nome).bytes)
 
 // Aloca `tamanho` bytes zerados com rc = 1. Aborta o programa se faltar memória.
@@ -70,6 +78,10 @@ void delegua_arc_atribuir(void** slot, void* novo);
 // 1 se `p` tem cabeçalho ARC válido (inclui imortais), 0 caso contrário.
 int delegua_arc_eh_gerenciado(const void* p);
 
+// Descritor de `p` se tiver cabeçalho ARC válido; NULL se não for gerenciado ou não tiver
+// descritor. `*gerenciado` (opcional) recebe 1 se `p` tem cabeçalho ARC.
+const ArcDescritor* delegua_arc_descritor(const void* p, int* gerenciado);
+
 // Contagem de referências atual (-1 imortal; 0 se `p` não é gerenciado ou é NULL).
 int32_t delegua_arc_contagem(const void* p);
 
@@ -78,7 +90,7 @@ char* delegua_arc_texto_criar(size_t tamanho);                       // tamanho 
 char* delegua_arc_texto_copiar(const char* s);                       // NULL → NULL
 char* delegua_arc_texto_copiar_trecho(const char* s, size_t tamanho); // copia exatamente `tamanho` bytes
 
-// Caixa para escalares guardados como `qualquer` (dicionários, parâmetros).
+// Caixa sem etiqueta. Escalares guardados como `qualquer` usam delegua_qualquer_de_* (qualquer.h).
 void* delegua_arc_caixa(size_t tamanho);
 
 // ─── Quadros de limpeza (Fase 3: exceções com setjmp/longjmp) ────────────────
@@ -95,6 +107,24 @@ typedef struct ArcQuadroLimpeza {
 } ArcQuadroLimpeza;
 
 void delegua_arc_quadro_empilhar(ArcQuadroLimpeza* quadro);
+
+// Espaço na pilha para um quadro com `n` slots, para código C do tempo de execução que chama
+// de volta código Delégua: uma exceção (longjmp) que atravesse a função C pula as liberações
+// dela, e o quadro faz com que o desenrolar as faça. Uso:
+//     DELEGUA_ARC_QUADRO(limpeza, 1);
+//     limpeza.quadro.slots[0] = (void**)&variavel;
+//     delegua_arc_quadro_empilhar(&limpeza.quadro);
+//     ... chamadas ...
+//     delegua_arc_quadro_desempilhar(&limpeza.quadro);
+// Os slots devem conter um ponteiro +1 ou NULL sempre que uma chamada puder lançar.
+#define DELEGUA_ARC_QUADRO(nome, n)                                    \
+    union {                                                            \
+        ArcQuadroLimpeza quadro;                                       \
+        char espaco[sizeof(ArcQuadroLimpeza) + (n) * sizeof(void**)];  \
+    } nome;                                                            \
+    nome.quadro.anterior = NULL;                                       \
+    nome.quadro.quantidade = (n)
+
 // Saída normal da função (antes do `ret`).
 void delegua_arc_quadro_desempilhar(ArcQuadroLimpeza* quadro);
 // Topo atual (guardado por cada `tente` ao instalar o tratador).

@@ -158,6 +158,17 @@ export function detectarVersaoLlvm(cadeia: CadeiaFerramentas): number | undefine
  */
 export function compatibilizarIrComLlvm(ir: string, versaoMaior?: number): string {
     let resultado = ir;
+    // Constantes especiais de ponto flutuante na sintaxe nova (`+qnan`, `-inf`...): a forma
+    // hexadecimal (bits do double, também usada para float) vale em todas as versões.
+    const HEX_ESPECIAIS: { [literal: string]: string } = {
+        '+qnan': '0x7FF8000000000000',
+        '-qnan': '0xFFF8000000000000',
+        '+inf': '0x7FF0000000000000',
+        '-inf': '0xFFF0000000000000',
+    };
+    resultado = resultado.replace(/(?<=[\s(,])([+-](?:qnan|inf))\b/g, (literal) => HEX_ESPECIAIS[literal]);
+    // Hexadecimal de double na sintaxe nova (`f0x400921FB54442D18`) → forma antiga (`0x...`).
+    resultado = resultado.replace(/(?<=[\s(,])f0x([0-9A-Fa-f]{16})\b/g, '0x$1');
     // `icmp samesign` (LLVM 20+) é só uma indicação para o otimizador: removê-la mantém a
     // comparação correta.
     if (versaoMaior === undefined || versaoMaior < 20) {

@@ -12,11 +12,11 @@ class CompiladorComModuloTeste extends CompiladorLLVM {
     }
 
     obterMapaModulos() {
-        return (this as any).mapaModulos as Map<string, Map<string, llvm.FunctionCallee>>;
+        return this.mapaModulos as unknown as Map<string, Map<string, llvm.FunctionCallee>>;
     }
 
     obterPilhaEscopo() {
-        return (this as any).pilhaVariaveisEscopo;
+        return this.pilhaVariaveisEscopo;
     }
 }
 

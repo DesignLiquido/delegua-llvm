@@ -1,19 +1,16 @@
 import {
     AcessoMetodo,
     AcessoMetodoOuPropriedade,
-    Classe,
-    Para,
-    Se,
+    Literal,
     Super,
-    Variavel,
-    Vetor,
+    Variavel
 } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { tipoEhDicionario, tipoEhInteiroDelegua, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
-import { idsDescendentes } from './excecoes';
 import { VariavelEscopo } from './variavel-escopo';
+import { tipoMetodoQualquer } from './qualquer';
 import { CompiladorLLVM } from './compilador-llvm';
 
 /**
@@ -29,7 +26,8 @@ export async function instanciarClasse(
 ): Promise<llvm.Value> {
     const tipoStruct = this.registroClasses.get(nomeClasse);
     // Alocar no montão (heap) para que o objeto sobreviva ao escopo de pilha atual.
-    // alloca produzia ponteiro dangling quando armazenado em campo de outra classe.
+    // Com alloca, um campo de outra classe que guardasse o objeto ficava com um ponteiro pendente
+    // (para memória de pilha que deixa de existir quando a função retorna).
     const tamanhoStruct = this.layoutDados.getTypeAllocSize(tipoStruct);
     const tamanhoConst = ConstantInt.get(this.contexto, new APInt(64, tamanhoStruct));
 
@@ -110,20 +108,60 @@ export async function instanciarClasse(
         const totalParamsConstrutor = funcaoConstrutor.arg_size() - 1;
         for (let i = 0; i < totalParamsConstrutor; i++) {
             const tipoEsperado = funcaoConstrutor.getArg(i + 1).getType();
+            // Parâmetro declarado sem tipo: `qualquer` (ptr*, valor etiquetado), como nas
+            // funções e nos métodos.
+            const parametroSemTipo = !!paramDefsConstrutor[i] && !paramDefsConstrutor[i].tipoDado;
             let argResolvido: llvm.Value | VariavelEscopo;
             let noArgumento: ConstrutoInterface | undefined;
             if (i < argumentos.length) {
                 noArgumento = argumentos[i];
+                // Literal de vetor: já com o tipo de elemento do parâmetro.
+                this.tiparLiteralVetor(noArgumento, paramDefsConstrutor[i]?.tipoDado);
                 argResolvido = await noArgumento.aceitar(this);
             } else {
                 const paramDef = paramDefsConstrutor[i];
                 if (paramDef?.valorPadrao !== undefined) {
                     noArgumento = paramDef.valorPadrao;
                     argResolvido = await noArgumento.aceitar(this);
+                } else if (parametroSemTipo) {
+                    // Omitido sem valor padrão: nulo, numa caixa (o construtor lê o valor dela).
+                    const caixaNula = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_construtor_nulo', true);
+                    args.push(caixaNula);
+                    continue;
                 } else {
                     args.push(llvm.Constant.getNullValue(tipoEsperado) as unknown as llvm.Value);
                     continue;
                 }
+            }
+            const escalar = this.converterArgumentoParaEscalar(
+                argResolvido,
+                paramDefsConstrutor[i]?.tipoDado,
+                tipoEsperado
+            );
+            if (escalar) {
+                args.push(escalar);
+                continue;
+            }
+            const vetorTipado = noArgumento
+                ? this.vetorParaTipo(
+                      argResolvido,
+                      this.resolverTipoConstruto(noArgumento),
+                      paramDefsConstrutor[i]?.tipoDado
+                  )
+                : undefined;
+            if (vetorTipado) {
+                args.push(vetorTipado);
+                continue;
+            }
+            if (parametroSemTipo) {
+                const valorQualquer = this.operandoComoQualquer(
+                    argResolvido,
+                    noArgumento ? this.resolverTipoConstruto(noArgumento) : 'qualquer'
+                );
+                const caixa = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_construtor_qualquer');
+                this.montador.CreateStore(valorQualquer, caixa);
+                args.push(caixa);
+                continue;
             }
             let valor: llvm.Value;
             // Construtores Délégua fazem "load ptr, ptr %arg" para parâmetros texto/lógico/
@@ -159,7 +197,7 @@ export async function instanciarClasse(
                     // precisa embrulhar em alloca para o construtor poder fazer load.
                     const valorEhPtrDireto =
                         construtorInstanciaValor !== llvm.GetElementPtrInst &&
-                        construtorInstanciaValor !== llvm.AllocaInst;
+                        (construtorInstanciaValor !== llvm.AllocaInst && construtorInstanciaValor !== llvm.GlobalVariable);
                     if (construtorEsperaPtr && valor && tipoEhPonteiro(valor.getType()) && valorEhPtrDireto) {
                         const tmpAlloca = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'box_arg_ptr');
                         this.montador.CreateStore(valor, tmpAlloca);
@@ -317,7 +355,7 @@ export async function chamarMetodoInstancia(
         let textoSlot = objetoPtr;
         const construtorObjPtr = objetoPtr?.constructor;
         const ehSlotTexto =
-            construtorObjPtr === llvm.AllocaInst ||
+            (construtorObjPtr === llvm.AllocaInst || construtorObjPtr === llvm.GlobalVariable) ||
             construtorObjPtr === llvm.Argument ||
             construtorObjPtr === llvm.GetElementPtrInst;
         if (!ehSlotTexto) {
@@ -335,9 +373,16 @@ export async function chamarMetodoInstancia(
         return await this.chamarMetodoVetor(nomeMetodo, vetorPtr, tipoElem, argumentos, acesso.linha);
     }
 
-    // Fallback: parâmetro tipado como qualquer, mas o método é de vetor (ex.: qualquer.tamanho())
-    if ((!nomeClasse || nomeClasse === 'qualquer') && CompiladorLLVM.METODOS_VETOR_BUILTIN.has(nomeMetodo)) {
-        return await this.chamarMetodoVetor(nomeMetodo, objetoPtr, 'qualquer', argumentos, acesso.linha);
+    // Alvo `qualquer` com método embutido de texto/vetor/dicionário (e que nenhuma classe
+    // define): despacho pela etiqueta em tempo de execução (qualquer.ts).
+    const ehSentinelaModulo = objetoResolvido instanceof VariavelEscopo && !objetoResolvido.variavelLlvm;
+    if (
+        (!nomeClasse || nomeClasse === 'qualquer') &&
+        !ehSentinelaModulo &&
+        tipoMetodoQualquer(nomeMetodo) &&
+        ![...this.metodosClasse.values()].some((metodos) => metodos.has(nomeMetodo))
+    ) {
+        return this.chamarMetodoQualquer(nomeMetodo, objetoResolvido as llvm.Value | VariavelEscopo, argumentos);
     }
 
     // Despacho de módulo importado:
@@ -367,6 +412,14 @@ export async function chamarMetodoInstancia(
                 args.push(await this.carregarArgumentoLogicoComoInteiro(argumentos[i]));
             } else if (tipoPar === 'longo' || tipoPar === 'ponteiro' || this.tipoEhOpaco(tipoPar)) {
                 args.push(await this.carregarArgumentoFFI(argumentos[i], tipoPar));
+            } else if (tipoPar === 'qualquer' && i < entrada.tiposParametros.length) {
+                // Valor etiquetado (emprestado).
+                args.push(
+                    this.operandoComoQualquer(
+                        await argumentos[i].aceitar(this),
+                        this.resolverTipoConstruto(argumentos[i])
+                    )
+                );
             } else if (tipoEhVetor(tipoPar)) {
                 // Vetor*: ponteiro para o struct %Vetor no heap.
                 const argResolvido = await argumentos[i].aceitar(this);
@@ -466,29 +519,14 @@ export async function chamarMetodoInstancia(
             nomeSuperAtual = this.superClasses.get(nomeSuperAtual);
         }
     }
-    if (!funcaoLlvm && (!nomeClasse || nomeClasse === 'qualquer')) {
-        // Fallback para objetos tipados como 'qualquer': busca o método em classes registradas.
-        for (const [nomeClasseRegistrada] of this.metodosClasse) {
-            const candidata = this.modulo.getFunction(`${nomeClasseRegistrada}_${nomeMetodo}`);
-            if (candidata) {
-                funcaoLlvm = candidata;
-                break;
-            }
-        }
-        if (funcaoLlvm) {
-            // Para variáveis 'qualquer', variavelLlvm é alloca (ptr-to-ptr): carrega o ptr real.
-            const objPtr = tipoEhPonteiro(objetoPtr?.getType?.())
-                ? this.montador.CreateLoad(this.montador.getPtrTy(), objetoPtr, 'qualquer_obj')
-                : objetoPtr;
-            const argsQualquer: llvm.Value[] = [objPtr];
-            for (const argumento of argumentos) {
-                const argResolvido = await argumento.aceitar(this);
-                argsQualquer.push(
-                    argResolvido instanceof VariavelEscopo ? argResolvido.variavelLlvm : (argResolvido as llvm.Value)
-                );
-            }
-            return this.montador.CreateCall(funcaoLlvm, argsQualquer);
-        }
+    if (!funcaoLlvm && (!nomeClasse || nomeClasse === 'qualquer') && this.algumaClasseTemMetodo(nomeMetodo)) {
+        // Objeto em `qualquer`: o método da classe real, escolhida em tempo de execução pelo
+        // descritor ARC do objeto (objetos-qualquer.ts). Resultado `qualquer`.
+        return this.chamarMetodoObjetoQualquer(
+            this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
+            nomeMetodo,
+            argumentos
+        );
     }
 
     // Despacho dinâmico: por uma interface, sempre; por uma classe, para que a chamada
@@ -513,12 +551,47 @@ export async function chamarMetodoInstancia(
 
     const paramDefsMetodo = this.parametrosMetodosClasse.get(nomeClasse)?.get(nomeMetodo) ?? [];
     const args: llvm.Value[] = [objetoPtr];
-    for (const [indiceArgumento, argumentoOriginal] of argumentos.entries()) {
+    // Argumentos omitidos: valor padrão do parâmetro (`metodo(n = 5)`), ou nulo.
+    // Parâmetro variádico (`metodo(...resto)`): os argumentos excedentes num vetor.
+    const argumentosComPadroes: ConstrutoInterface[] = this.agruparArgumentosVariadicos(
+        argumentos,
+        paramDefsMetodo,
+        acesso.hashArquivo,
+        acesso.linha
+    );
+    for (let indice = argumentosComPadroes.length; indice < paramDefsMetodo.length; indice++) {
+        const padrao = paramDefsMetodo[indice]?.valorPadrao;
+        argumentosComPadroes.push(padrao?.aceitar ? padrao : new Literal(acesso.hashArquivo, acesso.linha, padrao ?? null));
+    }
+    for (const [indiceArgumento, argumentoOriginal] of argumentosComPadroes.entries()) {
         const tipoParamDeclarado = paramDefsMetodo[indiceArgumento]?.tipoDado;
+        // Parâmetro declarado sem tipo: `qualquer` (ptr*, valor etiquetado), como no escopo do método.
+        const parametroSemTipo = !!paramDefsMetodo[indiceArgumento] && !tipoParamDeclarado;
         const argumento = tipoParamDeclarado
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
             : argumentoOriginal;
+        this.tiparLiteralVetor(argumento, tipoParamDeclarado);
         const argResolvido = await argumento.aceitar(this);
+        const escalar = this.converterArgumentoParaEscalar(
+            argResolvido,
+            tipoParamDeclarado,
+            typeof (funcaoLlvm as any).arg_size === 'function' && args.length < funcaoLlvm.arg_size()
+                ? funcaoLlvm.getArg(args.length).getType()
+                : undefined
+        );
+        if (escalar) {
+            args.push(escalar);
+            continue;
+        }
+        const vetorTipado = this.vetorParaTipo(
+            argResolvido,
+            this.resolverTipoConstruto(argumento as ConstrutoInterface),
+            tipoParamDeclarado
+        );
+        if (vetorTipado) {
+            args.push(vetorTipado);
+            continue;
+        }
         if (argResolvido instanceof VariavelEscopo) {
             const valVE = argResolvido.variavelLlvm;
             const construtorInstVE = valVE?.constructor;
@@ -536,7 +609,7 @@ export async function chamarMetodoInstancia(
             // — `load ptr, ptr %2`); nesse caso NÃO tratamos como classe direta mesmo que o
             // tipo inferido do argumento seja uma classe conhecida, senão esse load lê os
             // primeiros 8 bytes do próprio objeto como se fossem um ponteiro (lixo).
-            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer';
+            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer' || parametroSemTipo;
             const paramEsperaClasseOuVetorDireto =
                 this.ehTipoObjeto(tipoParamDeclarado) || tipoEhVetor(tipoParamDeclarado);
             if (
@@ -548,7 +621,7 @@ export async function chamarMetodoInstancia(
                 // AllocaInst e GEP apontam PARA o ponteiro (precisam de load);
                 // Argument/CallInst/LoadInst já SÃO o ponteiro.
                 const precisaCarregar =
-                    construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GetElementPtrInst;
+                    (construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GlobalVariable) || construtorInstVE === llvm.GetElementPtrInst;
                 args.push(
                     precisaCarregar ? this.montador.CreateLoad(this.montador.getPtrTy(), valVE, 'load_obj_arg') : valVE
                 );
@@ -571,7 +644,11 @@ export async function chamarMetodoInstancia(
                     // que faz um load antes de reembalar) — por isso a caixa do heap ainda
                     // precisa ser colocada numa alloca temporária antes de passar.
                     const tipoLlvmArg = this.obterTipoLlvm(argResolvido.tipo);
-                    const valorCarregado = this.montador.CreateLoad(tipoLlvmArg, valVE, 'load_arg_escalar_ve');
+                    // Parâmetro escalar cru da função atual (ex.: `valor: lógico` repassado) já é o
+                    // valor, não um ponteiro para ele: só carrega de alloca/GEP.
+                    const valorCarregado = tipoEhPonteiro(valVE.getType())
+                        ? this.montador.CreateLoad(tipoLlvmArg, valVE, 'load_arg_escalar_ve')
+                        : valVE;
                     const caixaArg = this.embalarValorEmHeap(valorCarregado, tipoLlvmArg);
                     const tmpAllocaCaixa = this.criarAllocaNoBlocoEntrada(
                         this.montador.getPtrTy(),
@@ -589,7 +666,7 @@ export async function chamarMetodoInstancia(
                     !tipoEhPonteiro(tipoParamEsperado) &&
                     valVE &&
                     tipoEhPonteiro(valVE.getType()) &&
-                    (construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GetElementPtrInst)
+                    ((construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GlobalVariable) || construtorInstVE === llvm.GetElementPtrInst)
                 ) {
                     args.push(this.montador.CreateLoad(tipoParamEsperado, valVE, 'load_arg_escalar'));
                     continue;
@@ -601,7 +678,7 @@ export async function chamarMetodoInstancia(
                 // temporária para o callee poder fazer o load.
                 const valVEEhPtrDireto =
                     construtorInstVE !== llvm.GetElementPtrInst &&
-                    construtorInstVE !== llvm.AllocaInst &&
+                    (construtorInstVE !== llvm.AllocaInst && construtorInstVE !== llvm.GlobalVariable) &&
                     construtorInstVE !== llvm.Argument;
                 if (valVE && tipoEhPonteiro(valVE?.getType?.()) && valVEEhPtrDireto) {
                     const tmpAllocaVE = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_ptr_box_ve');
@@ -654,7 +731,7 @@ export async function chamarMetodoInstancia(
             // argumento como uma instância de classe passada a um parâmetro `valor: qualquer`
             // (ex.: `criarValor("funcao", instanciaDeClasse)`) corrompe o ponteiro guardado.
             const tipoArgBruto = this.resolverTipoConstruto(argumento as ConstrutoInterface);
-            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer';
+            const paramExplicitamenteQualquer = tipoParamDeclarado === 'qualquer' || parametroSemTipo;
             const paramEsperaClasseOuVetorDireto =
                 this.ehTipoObjeto(tipoParamDeclarado) || tipoEhVetor(tipoParamDeclarado);
             const podeTratarComoClasseOuVetorDireto =
@@ -670,7 +747,7 @@ export async function chamarMetodoInstancia(
             // AllocaInst e GetElementPtrInst já são ptr* — passam direto.
             const construtorInstVal = val?.constructor;
             const valEhPtrDireto =
-                construtorInstVal !== llvm.GetElementPtrInst && construtorInstVal !== llvm.AllocaInst;
+                construtorInstVal !== llvm.GetElementPtrInst && (construtorInstVal !== llvm.AllocaInst && construtorInstVal !== llvm.GlobalVariable);
             if (val && tipoEhPonteiro(val.getType()) && valEhPtrDireto) {
                 const tmpAlloca = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_ptr_box');
                 this.montador.CreateStore(val, tmpAlloca);
