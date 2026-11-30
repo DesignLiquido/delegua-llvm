@@ -108,19 +108,20 @@ function resolverTipoUnario(this: CompiladorLLVM, unario: Unario): string {
  */
 function resolverTipoBinario(this: CompiladorLLVM, binario: Binario): string {
     const operador = binario.operador?.tipo;
-    const tipoComQualquer = tipoOperacaoComQualquer(
-        operador,
-        this.resolverTipoConstruto(binario.esquerda),
-        this.resolverTipoConstruto(binario.direita)
-    );
+    // Uma vez por lado: numa cadeia (`a + b + c + ...`), resolver o mesmo lado de novo a cada
+    // nível dobraria o trabalho por nível.
+    const tipoEsquerda = this.resolverTipoConstruto(binario.esquerda);
+    const tipoDireita = this.resolverTipoConstruto(binario.direita);
+
+    const tipoComQualquer = tipoOperacaoComQualquer(operador, tipoEsquerda, tipoDireita);
     if (tipoComQualquer) return tipoComQualquer;
+    // Concatenação: o avaliador supõe `lógico` se um dos lados for lógico.
+    if (operador === 'ADICAO' && (tipoEsquerda === 'texto' || tipoDireita === 'texto')) return 'texto';
     if (binario.tipo && binario.tipo !== 'qualquer') return binario.tipo;
     if (['MAIOR', 'MENOR', 'MAIOR_IGUAL', 'MENOR_IGUAL', 'IGUAL_IGUAL', 'DIFERENTE'].includes(operador)) {
         return 'lógico';
     }
     if (['ADICAO', 'SUBTRACAO', 'MULTIPLICACAO', 'MODULO'].includes(operador)) {
-        const tipoEsquerda = this.resolverTipoConstruto(binario.esquerda);
-        const tipoDireita = this.resolverTipoConstruto(binario.direita);
         const conhecidos = ['inteiro', 'longo', 'número', 'texto'];
         if (conhecidos.includes(tipoEsquerda) && conhecidos.includes(tipoDireita)) {
             return definirTipoPrevalente(tipoEsquerda, tipoDireita);

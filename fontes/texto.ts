@@ -3,7 +3,7 @@ import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import { MicroAvaliadorSintatico } from '@designliquido/delegua/avaliador-sintatico';
 import { MicroLexador } from '@designliquido/delegua/lexador';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { tipoEhPonteiro } from './ajudantes';
+import { tipoEhDicionario, tipoEhPonteiro, tipoEhVetor } from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
 import { OperandoInterface } from './interfaces';
 import { VariavelEscopo } from './variavel-escopo';
@@ -74,6 +74,39 @@ export function garantirPonteiroTextoNaoNulo(
     return this.montador.CreateSelect(ehNulo, vazio, textoPtr, `texto_seguro_${sufixoNome}`);
 }
 
+/** `verdadeiro` ou `falso`, como no interpretador. O valor é um lógico (i1) ou um int C (0/1). */
+export function textoDeLogico(this: CompiladorLLVM, valor: llvm.Value): llvm.Value {
+    const condicao = valor.getType().isIntegerTy(1) ? valor : this.inteiroParaLogico(valor, 'texto_logico_cond');
+    return this.montador.CreateSelect(
+        condicao,
+        this.literalTextoArc('verdadeiro'),
+        this.literalTextoArc('falso'),
+        'texto_logico'
+    );
+}
+
+/** Operando de uma concatenação como texto, com a representação que `escreva` mostra. */
+export function textoParaConcatenar(this: CompiladorLLVM, operando: OperandoInterface, sufixoNome: string): llvm.Value {
+    const tipoLlvm = operando.valor?.getType?.();
+    if (tipoLlvm && !tipoEhPonteiro(tipoLlvm)) {
+        if (tipoLlvm.isIntegerTy(1)) return this.textoDeLogico(operando.valor);
+        if (tipoLlvm.isIntegerTy(32)) return this.montador.CreateCall(this.funcaoTextoDeInteiro, [operando.valor]);
+        if (tipoLlvm.isIntegerTy(64)) {
+            const funcao = this.obterFuncaoRuntime('texto_de_longo', this.montador.getPtrTy(), [
+                llvm.Type.getInt64Ty(this.contexto),
+            ]);
+            return this.montador.CreateCall(funcao, [operando.valor]);
+        }
+        if (tipoLlvm.constructor === llvm.Type && tipoLlvm.isDoubleTy()) {
+            return this.montador.CreateCall(this.funcaoTextoDeNumero, [operando.valor]);
+        }
+    }
+    const temDescritor =
+        tipoEhVetor(operando.tipo) || tipoEhDicionario(operando.tipo) || this.ehTipoObjeto(operando.tipo);
+    if (tipoLlvm && temDescritor) return this.converterQualquerPara(operando.valor, 'texto');
+    return this.normalizarOperandoParaTextoSeguro(operando, sufixoNome);
+}
+
 export function normalizarOperandoParaTextoSeguro(
     this: CompiladorLLVM,
     operando: OperandoInterface,
@@ -83,7 +116,13 @@ export function normalizarOperandoParaTextoSeguro(
         return this.obterLiteralTextoSeguro('', `texto_nulo_${sufixoNome}`);
     }
 
-    if (!tipoEhPonteiro(operando.valor?.getType?.())) {
+    const tipoLlvm = operando.valor?.getType?.();
+    const ehLogico = operando.tipo === 'lógico' || operando.tipo === 'logico';
+    if (tipoLlvm?.isIntegerTy?.(1) || (ehLogico && tipoLlvm?.constructor === llvm.IntegerType)) {
+        return this.textoDeLogico(operando.valor);
+    }
+
+    if (!tipoEhPonteiro(tipoLlvm)) {
         return this.obterLiteralTextoSeguro('<nao-texto>', `texto_nao_texto_${sufixoNome}`);
     }
 
@@ -116,7 +155,8 @@ export async function chamarMetodoTexto(
 
         case 'inclui': {
             const sub = await this.carregarArgumentoTexto(argumentos[0]);
-            return this.montador.CreateCall(this.funcaoTextoInclui, [strPtr, sub]);
+            const encontrado = this.montador.CreateCall(this.funcaoTextoInclui, [strPtr, sub]);
+            return this.inteiroParaLogico(encontrado, 'texto_inclui');
         }
 
         case 'subtexto': {
@@ -251,9 +291,7 @@ export async function chamarFuncaoTexto(this: CompiladorLLVM, argumentos: Constr
         return this.montador.CreateCall(funcao, [valor]);
     }
     if (tipoLlvmValor.isIntegerTy(1)) {
-        const verdadeiro = this.literalTextoArc('verdadeiro');
-        const falso = this.literalTextoArc('falso');
-        return this.montador.CreateSelect(valor, verdadeiro, falso, 'texto_logico');
+        return this.textoDeLogico(valor);
     }
     if (tipoLlvmValor.isIntegerTy(8)) {
         valor = this.montador.CreateZExt(valor, this.montador.getInt32Ty(), 'byte_para_int');
@@ -370,9 +408,6 @@ export async function resolverTextoInterpolado(this: CompiladorLLVM, modelo: str
             let valor: llvm.Value = tipoEhPonteiro(varEscopo.variavelLlvm.getType())
                 ? this.montador.CreateLoad(tipoLlvm, varEscopo.variavelLlvm, `load_interp_${parte.nomeVar}`)
                 : varEscopo.variavelLlvm;
-            if (valor.getType().isIntegerTy(1)) {
-                valor = this.montador.CreateZExt(valor, this.montador.getInt32Ty(), `logico_interp_${parte.nomeVar}`);
-            }
             if (!formato || formato.includes('%s')) {
                 valor = this.normalizarOperandoParaTextoSeguro(
                     { valor, tipo: tipo || 'texto' },

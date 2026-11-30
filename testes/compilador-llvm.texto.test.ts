@@ -61,4 +61,11 @@ describe('Compilador - Métodos de Texto', () => {
             ])
         ).rejects.toThrow("Método de texto 'inexistente' não implementado.");
     });
+
+    it('cadeia longa de concatenações compila em tempo linear', async () => {
+        // Resolver o tipo de um lado mais de uma vez por nível dobraria o trabalho a cada termo.
+        const termos = Array.from({ length: 60 }, (_, i) => (i % 2 ? 'a' : '"-"')).join(' + ');
+        const ir = await new CompiladorLLVM().compilar(['var a = 1', 'var s = "x"', `escreva(s + ${termos})`]);
+        expect(ir.match(/call ptr \(ptr, \.\.\.\) @delegua_formatar/g)).toHaveLength(60);
+    }, 30000);
 });

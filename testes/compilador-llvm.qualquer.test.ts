@@ -102,7 +102,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'escreva(divide(0, 0) == divide(0, 0))',
         ]);
 
-        expect(linhas).toEqual(['5', '3.5', '1.5', 'a1', '5', 'verdadeiro', 'falso', 'x=1.5', '0']);
+        expect(linhas).toEqual(['5', '3.5', '1.5', 'a1', '5', 'verdadeiro', 'falso', 'x=1.5', 'falso']);
     });
 
     it('vetores com valores sem tipo', async () => {
@@ -273,7 +273,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '}',
         ]);
 
-        expect(linhas).toEqual(['42', '42', '3', '1', 'a #a', 'b #b']);
+        expect(linhas).toEqual(['42', '42', '3', 'verdadeiro', 'a #a', 'b #b']);
     });
 
     it('laço cujo corpo termina em retorna', async () => {
@@ -1079,6 +1079,65 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '6 15',
             '[a, b]',
             'Valor do tipo número não é um vetor.',
+        ]);
+    });
+
+    it('lógicos são escritos como verdadeiro e falso, como no interpretador', async () => {
+        const linhas = await compilarEExecutar('escreva-logico', [
+            'var a: lógico = verdadeiro',
+            'var b = falso',
+            'escreva(a, b, verdadeiro, 1 > 2, nao a, a e b, "x" == "x")',
+            'escreva(texto(a), "" + a, "i ${a} ${b}", "a" + (1 == 2))',
+            'escreva("abc".inclui("z"), [1, 2].inclui(2), {"a": 1}.contem("a"), "a".comecaCom("a"))',
+            'funcao f(x: lógico) { escreva(x, "p" + texto(x), "${x}") }',
+            'f(b)',
+            'classe K {',
+            '    l: lógico',
+            '    construtor() { isto.l = verdadeiro }',
+            '    negar(): lógico { retorna nao isto.l }',
+            '}',
+            'var k = K()',
+            'escreva(k.l, k.negar(), "${k.l}")',
+            'var v = [verdadeiro, falso]',
+            'escreva(v[1], v)',
+            'para cada x em v { escreva(x) }',
+            'escreva(a) escreva(b)',
+        ]);
+
+        expect(linhas).toEqual([
+            'verdadeiro falso verdadeiro falso falso falso verdadeiro',
+            'verdadeiro verdadeiro i verdadeiro falso afalso',
+            'falso verdadeiro verdadeiro verdadeiro',
+            'falso pfalso falso',
+            'verdadeiro falso verdadeiro',
+            'falso [verdadeiro, falso]',
+            'verdadeiro',
+            'falso',
+            'verdadeiro',
+            'falso',
+        ]);
+    });
+
+    it('escreva de parâmetros escalares e concatenação de texto com outros tipos', async () => {
+        const linhas = await compilarEExecutar('concatenacao-tipos', [
+            'funcao f(n: inteiro, x: número, l: lógico, g: longo) {',
+            '    escreva(n, x, l, g)',
+            '    escreva("" + n + x + l + g)',
+            '}',
+            'f(1, 2.5, verdadeiro, 9999999999)',
+            'var a = 5',
+            'var v: inteiro[] = [1, 2]',
+            'escreva("x" + a, a + "y", "z" + 1.5, 1 + 2 + "x" + 1 + 2, "v" + v + {"k": 1})',
+            'var s = "n" + a',
+            'para (var i = 0; i < 3; i++) { s = s + i }',
+            'escreva(s, ("t" + verdadeiro).tamanho(), "1" == "" + 1)',
+        ]);
+
+        expect(linhas).toEqual([
+            '1 2.5 verdadeiro 9999999999',
+            '12.5verdadeiro9999999999',
+            'x5 5y z1.5 3x12 v[1, 2]{k: 1}',
+            'n5012 11 verdadeiro',
         ]);
     });
 });

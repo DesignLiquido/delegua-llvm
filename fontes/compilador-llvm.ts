@@ -203,6 +203,8 @@ import {
     literalTextoArc,
     garantirPonteiroTextoNaoNulo,
     normalizarOperandoParaTextoSeguro,
+    textoDeLogico,
+    textoParaConcatenar,
     chamarMetodoTexto,
     chamarFuncaoTexto,
     parsearTemplateString,
@@ -356,6 +358,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     literalTextoArc: typeof literalTextoArc;
     garantirPonteiroTextoNaoNulo: typeof garantirPonteiroTextoNaoNulo;
     normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
+    textoDeLogico: typeof textoDeLogico;
+    textoParaConcatenar: typeof textoParaConcatenar;
     chamarMetodoTexto: typeof chamarMetodoTexto;
     chamarFuncaoTexto: typeof chamarFuncaoTexto;
     caractereDeTexto: typeof caractereDeTexto;
@@ -623,7 +627,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         ['longo', '%lld'],
         ['número', '%g'],
         ['texto', '%s'],
-        ['lógico', '%d'],
+        // Escrito como texto: `verdadeiro` ou `falso` (ver textoDeLogico).
+        ['lógico', '%s'],
+        ['logico', '%s'],
     ]);
 
     scanfFormatos: Map<string, string> = new Map<string, string>([
@@ -3780,6 +3786,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const largura = this.larguraTipoInteiro(tipo);
         if (largura === 64) return this.printfFormatos.get('longo');
         if (largura === 32) return this.printfFormatos.get('inteiro');
+        if (largura === 1) return this.printfFormatos.get('lógico');
         return undefined;
     }
 
@@ -3830,18 +3837,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     (this.tipoEhOpaco(tipoArgumento) ? '%s' : undefined);
                 formatosTexto.push(formatoArgumento);
                 const tipoLlvm = this.obterTipoLlvm(tipoArgumento);
-                let valorCarregado: llvm.Value = this.montador.CreateLoad(
-                    tipoLlvm,
-                    argumentoResolvido.variavelLlvm,
-                    'load_var'
-                );
+                // Parâmetro escalar: o próprio argumento é o valor.
+                let valorCarregado: llvm.Value = tipoEhPonteiro(argumentoResolvido.variavelLlvm.getType())
+                    ? this.montador.CreateLoad(tipoLlvm, argumentoResolvido.variavelLlvm, 'load_var')
+                    : argumentoResolvido.variavelLlvm;
                 if ((formatoArgumento || '').includes('%s')) {
                     valorCarregado = this.normalizarOperandoParaTextoSeguro(
                         { valor: valorCarregado, tipo: tipoArgumento || 'texto' },
                         'escreva_var'
                     );
-                } else if (valorCarregado.getType().isIntegerTy(1)) {
-                    valorCarregado = this.montador.CreateZExt(valorCarregado, this.montador.getInt32Ty(), 'logico_escreva');
                 }
                 argumentosResolvidos.push(valorCarregado);
             } else {
@@ -3874,12 +3878,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                             { valor: argumentoResolvido as llvm.Value, tipo: tipoArgumento || 'texto' },
                             'escreva_val'
                         )
-                    );
-                } else if (ehValorLlvm(argumentoResolvido) && (argumentoResolvido as llvm.Value).getType().isIntegerTy(1)) {
-                    // Argumentos variádicos do printf são promovidos a int: um i1 cru
-                    // deixaria os bits altos indefinidos.
-                    argumentosResolvidos.push(
-                        this.montador.CreateZExt(argumentoResolvido as llvm.Value, this.montador.getInt32Ty(), 'logico_escreva')
                     );
                 } else {
                     argumentosResolvidos.push(argumentoResolvido);
@@ -4244,6 +4242,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         encontrar: 'inteiro',
         encontrarUltimo: 'inteiro',
         encontrarÚltimo: 'inteiro',
+        inclui: 'lógico',
         comecaCom: 'lógico',
         começaCom: 'lógico',
         terminaCom: 'lógico',
@@ -4702,7 +4701,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     // Converte um inteiro C (0/1) em lógico (i1).
-    protected inteiroParaLogico(valor: llvm.Value, nome: string): llvm.Value {
+    inteiroParaLogico(valor: llvm.Value, nome: string): llvm.Value {
         return this.montador.CreateICmpNE(valor, ConstantInt.get(this.contexto, new APInt(32, 0)), nome);
     }
 
@@ -5867,6 +5866,8 @@ CompiladorLLVM.prototype.resolverIgualdade = resolverIgualdade;
 CompiladorLLVM.prototype.obterLiteralTextoSeguro = obterLiteralTextoSeguro;
 CompiladorLLVM.prototype.literalTextoArc = literalTextoArc;
 CompiladorLLVM.prototype.garantirPonteiroTextoNaoNulo = garantirPonteiroTextoNaoNulo;
+CompiladorLLVM.prototype.textoDeLogico = textoDeLogico;
+CompiladorLLVM.prototype.textoParaConcatenar = textoParaConcatenar;
 CompiladorLLVM.prototype.normalizarOperandoParaTextoSeguro = normalizarOperandoParaTextoSeguro;
 CompiladorLLVM.prototype.chamarMetodoTexto = chamarMetodoTexto;
 CompiladorLLVM.prototype.chamarFuncaoTexto = chamarFuncaoTexto;

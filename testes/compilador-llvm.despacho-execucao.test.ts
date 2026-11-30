@@ -143,6 +143,6 @@ descrever('Despacho dinâmico e longo - execução', () => {
             'escreva(n > v.maior)',
         ]);
 
-        expect(linhas).toEqual(['9999999999', '10000000000', '12345678901', '1']);
+        expect(linhas).toEqual(['9999999999', '10000000000', '12345678901', 'verdadeiro']);
     }, 300000);
 });
