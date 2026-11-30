@@ -376,7 +376,7 @@ rede.fechar(servidor)
 var cliente = rede.conectar("exemplo.com", 80, 3000)
 ```
 
-Funções: `escutar`, `portaLocal`, `aceitar`, `conectar`, `ler(conexao, maxBytes, tempoLimite)` (o que estiver disponível; `""` quando o outro lado fecha), `lerAte(conexao, delimitador, maxBytes, tempoLimite)`, `escrever`, `fechar`, `ultimoErro`, `codificarComponenteUrl` e `decodificarComponenteUrl`. No Windows o módulo liga o Winsock (`ws2_32`) automaticamente.
+Funções: `escutar`, `portaLocal`, `aceitar`, `conectar`, `ler(conexao, maxBytes, tempoLimite)` (o que estiver disponível; `""` quando o outro lado fecha), `lerAte(conexao, delimitador, maxBytes, tempoLimite)`, `escrever`, `escreverArquivo(conexao, caminho)` (os bytes do arquivo, sem conversão), `fechar`, `ultimoErro`, `codificarComponenteUrl` e `decodificarComponenteUrl`. No Windows o módulo liga o Winsock (`ws2_32`) automaticamente.
 
 ## Módulo `tempo`
 

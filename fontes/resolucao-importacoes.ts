@@ -15,6 +15,7 @@ import {
     EstadoEspacosNomes,
     ImportacoesLocais,
     marcarArquivosQualificados,
+    normalizarImportacoesComoValor,
     qualificarMembros,
     renomearReferencias,
     resolverArquivoRelativo,
@@ -124,6 +125,15 @@ function resolvedorCaminhos(contexto: ContextoResolucao) {
         const pacote = contexto.pacotes.get(especificador) ?? localizarPacote(especificador, diretorioBase);
         return pacote?.pontoDeEntrada ?? null;
     };
+}
+
+/** Código com `var m = importar("./m")` reescrito como `importar tudo como m de "./m"`. */
+export function normalizarCodigoImportacoes(
+    codigo: string[],
+    diretorioBase: string,
+    contexto: ContextoResolucao
+): string[] {
+    return normalizarImportacoesComoValor(codigo, diretorioBase, resolvedorCaminhos(contexto));
 }
 
 /**
@@ -292,8 +302,12 @@ export async function resolverEMesclarDeclaracoes(
         }
 
         const conteudo = fs.readFileSync(caminhoAbsoluto, 'utf-8');
-        const linhasArquivo = normalizarRetornosEstruturados(conteudo.split('\n'));
         const diretorioArquivo = caminho.dirname(caminhoAbsoluto);
+        const linhasArquivo = normalizarCodigoImportacoes(
+            normalizarRetornosEstruturados(conteudo.split('\n')),
+            diretorioArquivo,
+            contexto
+        );
 
         // Resolve dependências do arquivo importado antes de parseá-lo.
         const resultadoDeps = await resolverEMesclarDeclaracoes(

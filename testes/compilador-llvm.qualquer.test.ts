@@ -649,4 +649,28 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual(['1 -1 -1 1 0 1', '1 -1 -1 0.5 -0.5', '0.5 1.5 0', '1 1', '-7 7 -7 7', '1 0.5']);
     });
+
+    it('argumentos `qualquer` para parâmetros escalares são convertidos pela etiqueta', async () => {
+        const linhas = await compilarEExecutar('argumentos-qualquer', [
+            'funcao i(a: inteiro): inteiro { retorna a + 1 }',
+            'funcao n(a: número): número { retorna a + 0.5 }',
+            'funcao g(a: longo): longo { retorna a + 1 }',
+            'funcao l(a: lógico): texto { se a { retorna "sim" } retorna "não" }',
+            'classe C {',
+            '    x: inteiro',
+            '    construtor(a: inteiro, b: texto) { isto.x = a }',
+            '    somar(a: inteiro, b: número): número { retorna a + b }',
+            '}',
+            'funcao testar(q, d) {',
+            '    var local = d["a"]',
+            '    var c = C(d["a"], d["b"])',
+            '    escreva(i(q), n(q), g(q), l(q > 5))',
+            '    escreva(i(d["a"]), n(d["a"]), l(d["c"]), i(local), n(local))',
+            '    escreva(c.x, c.somar(q, d["a"]), c.somar(local, local))',
+            '}',
+            'testar(3, {"a": 7, "b": "bb", "c": verdadeiro})',
+        ]);
+
+        expect(linhas).toEqual(['4 3.5 4 não', '8 7.5 sim 8 7.5', '7 10 14']);
+    });
 });

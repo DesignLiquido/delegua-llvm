@@ -3,7 +3,7 @@ import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import type { CompiladorLLVM } from './compilador-llvm';
 import { VariavelEscopo } from './variavel-escopo';
 import { ErroCompilador } from './erros/erro-compilador';
-import { tipoEhPonteiro, tipoEhVetor } from './ajudantes';
+import { ehValorLlvm, tipoEhPonteiro, tipoEhVetor } from './ajudantes';
 
 /**
  * Valores `qualquer` com etiqueta de tipo em tempo de execução.
@@ -246,6 +246,39 @@ export function converterQualquerPara(this: CompiladorLLVM, valor: llvm.Value, t
         default:
             return valor;
     }
+}
+
+/**
+ * Argumento já resolvido para um parâmetro escalar, quando precisa de conversão: um `qualquer`
+ * (variável ou valor) é convertido pela etiqueta em tempo de execução, e um escalar de outro tipo
+ * é convertido para o do parâmetro. Nos demais casos devolve undefined (quem chama segue a regra
+ * do tipo do argumento).
+ */
+export function converterArgumentoParaEscalar(
+    this: CompiladorLLVM,
+    argumento: unknown,
+    tipoParametro: string | undefined | null,
+    tipoEsperado: llvm.Type | undefined
+): llvm.Value | undefined {
+    const ehEscalar = TIPOS_ESCALARES.has(tipoParametro) || tipoParametro === 'numero' || tipoParametro === 'logico';
+    if (!ehEscalar || !tipoEsperado || tipoEhPonteiro(tipoEsperado)) return undefined;
+
+    if (argumento instanceof VariavelEscopo) {
+        if (argumento.tipo !== 'qualquer' || !argumento.variavelLlvm) return undefined;
+        if (!tipoEhPonteiro(argumento.variavelLlvm.getType())) return undefined;
+        return this.ajustarQualquerAoTipoLlvm(this.operandoComoQualquer(argumento, 'qualquer'), tipoEsperado);
+    }
+
+    if (!ehValorLlvm(argumento)) return undefined;
+    const valor = argumento as llvm.Value;
+    if (tipoEhPonteiro(valor.getType())) {
+        // Alloca e GEP são endereços de um valor, não um `qualquer`.
+        if (valor.constructor === llvm.AllocaInst || valor.constructor === llvm.GetElementPtrInst) return undefined;
+        return this.ajustarQualquerAoTipoLlvm(valor, tipoEsperado);
+    }
+    return this.tiposLlvmIguais(valor.getType(), tipoEsperado)
+        ? undefined
+        : this.ajustarQualquerAoTipoLlvm(valor, tipoEsperado);
 }
 
 /**

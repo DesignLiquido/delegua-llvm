@@ -26,6 +26,7 @@ export function registrarModuloRede(this: CompiladorLLVM): void {
         ['ler', reg('delegua_rede_ler', ['opaco:soquete', 'inteiro', 'inteiro'], 'texto')],
         ['lerAte', reg('delegua_rede_ler_ate', ['opaco:soquete', 'texto', 'inteiro', 'inteiro'], 'texto')],
         ['escrever', reg('delegua_rede_escrever', ['opaco:soquete', 'texto'], 'lógico')],
+        ['escreverArquivo', reg('delegua_rede_escrever_arquivo', ['opaco:soquete', 'texto'], 'lógico')],
         ['fechar', reg('delegua_rede_fechar', ['opaco:soquete'], 'vazio')],
         ['ultimoErro', reg('delegua_rede_ultimo_erro', [], 'texto')],
         ['codificarComponenteUrl', reg('delegua_rede_codificar_componente_url', ['texto'], 'texto')],

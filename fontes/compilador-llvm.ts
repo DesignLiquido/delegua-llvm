@@ -131,6 +131,7 @@ import {
     ehImportacaoResolvida,
     criarContextoResolucao,
     registrarSimbolosImportados,
+    normalizarCodigoImportacoes,
     prepararImportacoesLocais,
 } from './resolucao-importacoes';
 import { ImportacoesLocais, renomearReferencias } from './espacos-nomes';
@@ -223,6 +224,7 @@ import {
 } from './colecoes';
 import {
     ajustarQualquerAoTipoLlvm,
+    converterArgumentoParaEscalar,
     chamarMetodoQualquer,
     converterQualquerPara,
     definirIndiceQualquer,
@@ -384,6 +386,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     slotGlobalEmDeclaracao: typeof slotGlobalEmDeclaracao;
     // qualquer.ts
     ajustarQualquerAoTipoLlvm: typeof ajustarQualquerAoTipoLlvm;
+    converterArgumentoParaEscalar: typeof converterArgumentoParaEscalar;
     chamarMetodoQualquer: typeof chamarMetodoQualquer;
     definirIndiceQualquer: typeof definirIndiceQualquer;
     obterIndiceQualquer: typeof obterIndiceQualquer;
@@ -5107,6 +5110,18 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
                 const argumentoAjustado = this.resolverArgumentoChamada(argumento, tiposParametros[indice]);
                 let argumentoResolvido = await argumentoAjustado.aceitar(this);
+                const funcaoChamada = entidadeChamadaResolvida.variavelLlvm;
+                const escalar = this.converterArgumentoParaEscalar(
+                    argumentoResolvido,
+                    tipoParamDeclarado,
+                    funcaoChamada?.constructor === llvm.Function && indice < funcaoChamada.arg_size()
+                        ? funcaoChamada.getArg(indice).getType()
+                        : undefined
+                );
+                if (escalar) {
+                    argumentos.push(escalar);
+                    continue;
+                }
                 if (tipoEhVetor(tipoParamDeclarado)) {
                     // Parâmetro vetor recebe ptr para o %Vetor (ver declararPrototipoFuncao).
                     argumentos.push(this.ponteiroParaVetor(argumentoResolvido));
@@ -5452,6 +5467,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         contextoResolucao.prepararAvaliador = (avaliador) => CompiladorLLVM.ajustarAvaliadorSintatico(avaliador);
 
         if (diretorioBase) {
+            codigo = normalizarCodigoImportacoes(codigo, diretorioBase, contextoResolucao);
             const registroClasses: { [nome: string]: Declaracao } = {};
             const resultadoImportacoes = await resolverEMesclarDeclaracoes(
                 codigo,
@@ -5767,6 +5783,7 @@ CompiladorLLVM.prototype.coletarDicionarioEmVetor = coletarDicionarioEmVetor;
 CompiladorLLVM.prototype.embalarValorParaDicionario = embalarValorParaDicionario;
 CompiladorLLVM.prototype.embalarValorEmHeap = embalarValorEmHeap;
 CompiladorLLVM.prototype.ajustarQualquerAoTipoLlvm = ajustarQualquerAoTipoLlvm;
+CompiladorLLVM.prototype.converterArgumentoParaEscalar = converterArgumentoParaEscalar;
 CompiladorLLVM.prototype.declararGlobaisNivelSuperior = declararGlobaisNivelSuperior;
 CompiladorLLVM.prototype.algumaClasseTemCampo = algumaClasseTemCampo;
 CompiladorLLVM.prototype.chamarValorFuncao = chamarValorFuncao;

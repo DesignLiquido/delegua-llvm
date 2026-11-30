@@ -131,6 +131,15 @@ export async function instanciarClasse(
                     continue;
                 }
             }
+            const escalar = this.converterArgumentoParaEscalar(
+                argResolvido,
+                paramDefsConstrutor[i]?.tipoDado,
+                tipoEsperado
+            );
+            if (escalar) {
+                args.push(escalar);
+                continue;
+            }
             if (parametroSemTipo) {
                 const valorQualquer = this.operandoComoQualquer(
                     argResolvido,
@@ -541,6 +550,17 @@ export async function chamarMetodoInstancia(
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
             : argumentoOriginal;
         const argResolvido = await argumento.aceitar(this);
+        const escalar = this.converterArgumentoParaEscalar(
+            argResolvido,
+            tipoParamDeclarado,
+            typeof (funcaoLlvm as any).arg_size === 'function' && args.length < funcaoLlvm.arg_size()
+                ? funcaoLlvm.getArg(args.length).getType()
+                : undefined
+        );
+        if (escalar) {
+            args.push(escalar);
+            continue;
+        }
         if (argResolvido instanceof VariavelEscopo) {
             const valVE = argResolvido.variavelLlvm;
             const construtorInstVE = valVE?.constructor;
