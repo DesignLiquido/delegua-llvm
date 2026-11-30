@@ -194,13 +194,15 @@ gdb ./meu_programa
 (gdb) run
 ```
 
+O LLVM IR gerado é guardado em `<programa>_debug.ll`, ao lado do código-fonte.
+
 > **Nota:** O uso de `-g` desativa a otimização `-O2` no binário gerado. Para produção, omita a flag.
 
 ### Variáveis de ambiente
 
 | Variável | Valor | Descrição |
 |----------|-------|-----------|
-| `DELEGUA_DEBUG` | `true` | Exibe o LLVM IR gerado no console antes de compilar |
+| `DELEGUA_DEBUG` | `true` | Exibe o LLVM IR gerado no console antes de compilar e o guarda em `<programa>_debug.ll` |
 | `DELEGUA_FLAGS_C` | flags do compilador C | Flags extras passadas ao compilar a biblioteca de tempo de execução e ao ligar o binário (ex.: `-fsanitize=address`, que também instrumenta o código gerado) |
 | `DELEGUA_ARC_DEPURACAO` | `1` ou `estrito` | Lida pelo **binário gerado**, não pelo compilador: ver [Gerenciamento de memória (ARC)](#gerenciamento-de-memória-arc) |
 

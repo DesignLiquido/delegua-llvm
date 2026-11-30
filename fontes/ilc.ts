@@ -326,7 +326,10 @@ async function principal() {
             prepararIrParaAlvo(compatibilizarIrComLlvm(ir, versaoLlvmCompiladorC), cadeia),
             flagsExtrasC
         );
-        fs.writeFileSync(irPath.replace(/\.ll$/, '_debug.ll'), irCompativel);
+        // Cópia do IR que permanece depois da compilação, só para depuração.
+        if (emitirDebug || process.env.DELEGUA_DEBUG === 'true') {
+            fs.writeFileSync(irPath.replace(/\.ll$/, '_debug.ll'), irCompativel);
+        }
         fs.writeFileSync(irPath, irCompativel);
         arquivosTemporarios.push(irPath);
         taquigrafarSucesso(`IR gerado`);
