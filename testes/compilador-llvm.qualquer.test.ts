@@ -1320,4 +1320,38 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[4, 5] fim',
         ]);
     });
+
+    it('variáveis declaradas como longo[] e lógico[]', async () => {
+        const linhas = await compilarEExecutar('variaveis-longo-logico', [
+            'funcao mostrar(v) { escreva(v, v[0], tipo de v[0]) }',
+            'var v: longo[] = [5, 6000000000]',
+            'v.adicionar(7)',
+            'v[0] = 8',
+            'escreva(v, v[1] + 1, v.juntar("-"))',
+            'mostrar(v)',
+            'var vazio: longo[] = []',
+            'vazio.adicionar(6000000000)',
+            'mostrar(vazio)',
+            'para cada x em v { escreva(x) }',
+            'var b: lógico[] = [verdadeiro, falso]',
+            'b.adicionar(1 > 2)',
+            'b[1] = verdadeiro',
+            'escreva(b, b.juntar(","), b.inclui(falso))',
+            'mostrar(b)',
+            'funcao f(x: longo[]): longo[] { retorna x }',
+            'escreva(f(v), f(v)[0])',
+        ]);
+
+        expect(linhas).toEqual([
+            '[8, 6000000000, 7] 6000000001 8-6000000000-7',
+            '[8, 6000000000, 7] 8 longo',
+            '[6000000000] 6000000000 longo',
+            '8',
+            '6000000000',
+            '7',
+            '[verdadeiro, verdadeiro, falso] verdadeiro,verdadeiro,falso verdadeiro',
+            '[verdadeiro, verdadeiro, falso] verdadeiro lógico',
+            '[8, 6000000000, 7] 8',
+        ]);
+    });
 });
