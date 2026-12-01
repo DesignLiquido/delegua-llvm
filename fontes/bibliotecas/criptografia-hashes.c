@@ -1,10 +1,8 @@
 // Sub-fase F.1b — hashes, HMAC, aleatório, UUID, PBKDF2.
-// Compilar com: clang ... criptografia-hashes.c -lcrypto
+// Compilar com criptografia-cng.c (Windows) ou criptografia-openssl.c (demais sistemas).
 #include "criptografia.h"
 #include "arc.h"
-#include <openssl/evp.h>
-#include <openssl/hmac.h>
-#include <openssl/rand.h>
+#include "criptografia-primitivas.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,57 +20,49 @@ static char* bytes_para_hex(const unsigned char* bytes, unsigned int n) {
     return hex;
 }
 
-// Calcula um digest EVP e retorna a string hexadecimal.
-static char* digest_evp(const EVP_MD* algoritmo, const char* texto) {
+// Calcula um resumo e retorna a string hexadecimal.
+static char* resumo_hex(AlgoritmoResumo algoritmo, const char* texto) {
     if (!texto) return NULL;
-    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
-    if (!ctx) return NULL;
-    unsigned char digest[EVP_MAX_MD_SIZE];
-    unsigned int  len = 0;
-    EVP_DigestInit_ex(ctx, algoritmo, NULL);
-    EVP_DigestUpdate(ctx, texto, strlen(texto));
-    EVP_DigestFinal_ex(ctx, digest, &len);
-    EVP_MD_CTX_free(ctx);
-    return bytes_para_hex(digest, len);
+    unsigned char resumo[DELEGUA_CRIPT_RESUMO_MAXIMO];
+    size_t tamanho = 0;
+    if (!delegua_cript_prim_resumo(algoritmo, texto, strlen(texto), resumo, &tamanho)) return NULL;
+    return bytes_para_hex(resumo, (unsigned int)tamanho);
 }
 
 // ── Hashes ───────────────────────────────────────────────────────────────────
 
 char* delegua_cript_md5(char* texto) {
-    return digest_evp(EVP_md5(), texto);
+    return resumo_hex(RESUMO_MD5, texto);
 }
 
 char* delegua_cript_sha1(char* texto) {
-    return digest_evp(EVP_sha1(), texto);
+    return resumo_hex(RESUMO_SHA1, texto);
 }
 
 char* delegua_cript_sha256(char* texto) {
-    return digest_evp(EVP_sha256(), texto);
+    return resumo_hex(RESUMO_SHA256, texto);
 }
 
 char* delegua_cript_sha512(char* texto) {
-    return digest_evp(EVP_sha512(), texto);
+    return resumo_hex(RESUMO_SHA512, texto);
 }
 
 // ── HMAC ─────────────────────────────────────────────────────────────────────
 
-static char* hmac_evp(const EVP_MD* algoritmo, const char* texto, const char* chave) {
+static char* hmac_hex(AlgoritmoResumo algoritmo, const char* texto, const char* chave) {
     if (!texto || !chave) return NULL;
-    unsigned char digest[EVP_MAX_MD_SIZE];
-    unsigned int  len = 0;
-    HMAC(algoritmo,
-         chave, (int)strlen(chave),
-         (const unsigned char*)texto, strlen(texto),
-         digest, &len);
-    return bytes_para_hex(digest, len);
+    unsigned char resumo[DELEGUA_CRIPT_RESUMO_MAXIMO];
+    size_t tamanho = 0;
+    if (!delegua_cript_prim_hmac(algoritmo, chave, strlen(chave), texto, strlen(texto), resumo, &tamanho)) return NULL;
+    return bytes_para_hex(resumo, (unsigned int)tamanho);
 }
 
 char* delegua_cript_hmac_sha256(char* texto, char* chave) {
-    return hmac_evp(EVP_sha256(), texto, chave);
+    return hmac_hex(RESUMO_SHA256, texto, chave);
 }
 
 char* delegua_cript_hmac_sha512(char* texto, char* chave) {
-    return hmac_evp(EVP_sha512(), texto, chave);
+    return hmac_hex(RESUMO_SHA512, texto, chave);
 }
 
 // ── Aleatório ────────────────────────────────────────────────────────────────
@@ -82,7 +72,7 @@ char* delegua_cript_bytes_aleatorios(int n) {
     if (n <= 0) return NULL;
     unsigned char* buf = (unsigned char*)malloc(n);
     if (!buf) return NULL;
-    if (RAND_bytes(buf, n) != 1) { free(buf); return NULL; }
+    if (!delegua_cript_prim_aleatorio(buf, (size_t)n)) { free(buf); return NULL; }
     char* hex = bytes_para_hex(buf, (unsigned int)n);
     free(buf);
     return hex;
@@ -95,7 +85,7 @@ char* delegua_cript_texto_aleatorio(int n) {
     if (n <= 0) return NULL;
     unsigned char* buf = (unsigned char*)malloc(n);
     if (!buf) return NULL;
-    if (RAND_bytes(buf, n) != 1) { free(buf); return NULL; }
+    if (!delegua_cript_prim_aleatorio(buf, (size_t)n)) { free(buf); return NULL; }
     char* resultado = delegua_arc_texto_criar(n);
     if (!resultado) { free(buf); return NULL; }
     for (int i = 0; i < n; i++) {
@@ -110,7 +100,7 @@ char* delegua_cript_texto_aleatorio(int n) {
 
 char* delegua_cript_uuid(void) {
     unsigned char b[16];
-    if (RAND_bytes(b, 16) != 1) return NULL;
+    if (!delegua_cript_prim_aleatorio(b, sizeof(b))) return NULL;
     // RFC 4122: version 4, variant 10xx
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
@@ -134,10 +124,7 @@ char* delegua_cript_pbkdf2(char* senha, char* sal, int iter, int tam) {
     if (!senha || !sal || iter <= 0 || tam <= 0) return NULL;
     unsigned char* chave = (unsigned char*)malloc(tam);
     if (!chave) return NULL;
-    PKCS5_PBKDF2_HMAC(
-        senha, (int)strlen(senha),
-        (const unsigned char*)sal, (int)strlen(sal),
-        iter, EVP_sha256(), tam, chave);
+    if (!delegua_cript_prim_pbkdf2_sha256(senha, sal, iter, chave, (size_t)tam)) { free(chave); return NULL; }
     char* hex = bytes_para_hex(chave, (unsigned int)tam);
     free(chave);
     return hex;

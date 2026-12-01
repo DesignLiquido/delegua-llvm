@@ -549,7 +549,12 @@ export async function chamarMetodoInstancia(
         throw erroMetodo;
     }
 
-    const paramDefsMetodo = this.parametrosMetodosClasse.get(nomeClasse)?.get(nomeMetodo) ?? [];
+    // Os parâmetros (tipos e valores padrão) são os da classe em que o método está declarado.
+    let classeDoMetodo: string | undefined = nomeClasse;
+    while (classeDoMetodo && !this.parametrosMetodosClasse.get(classeDoMetodo)?.has(nomeMetodo)) {
+        classeDoMetodo = this.superClasses.get(classeDoMetodo);
+    }
+    const paramDefsMetodo = this.parametrosMetodosClasse.get(classeDoMetodo)?.get(nomeMetodo) ?? [];
     const args: llvm.Value[] = [objetoPtr];
     // Argumentos omitidos: valor padrão do parâmetro (`metodo(n = 5)`), ou nulo.
     // Parâmetro variádico (`metodo(...resto)`): os argumentos excedentes num vetor.

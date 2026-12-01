@@ -277,10 +277,10 @@
   dependencies:
     "@jridgewell/trace-mapping" "0.3.9"
 
-"@designliquido/delegua@^1.28.9":
-  version "1.28.9"
-  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.28.9.tgz#fac3494288578b3938233040e92fa286536a04d2"
-  integrity sha512-wOOUKDUq6JddJ+SJ0mFh56IZNwb7q8J8i9muF8H65OlX0w97vmjq8M1zhQ1MoIMHmwfAztN8TmvXgW8uPXm6mw==
+"@designliquido/delegua@^1.28.10":
+  version "1.28.10"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.28.10.tgz#0d89ddfe7e93fac36d4c0dd52bf65bf93f4774b8"
+  integrity sha512-QEa56WBkO+Bxvpd36Dd3LwRb62OWhU2zTmkXNK14palpE/OS5n1lO5mNNIKtwu8WGcR/Ew8AWiKbwFkBf8tuNA==
   dependencies:
     antlr4ts "^0.5.0-alpha.4"
     browser-process-hrtime "^1.0.0"

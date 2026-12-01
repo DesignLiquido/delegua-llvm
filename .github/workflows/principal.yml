@@ -107,11 +107,16 @@ jobs:
           testes/compilador-llvm.despacho-execucao
           testes/compilador-llvm.qualquer
           testes/compilador-llvm.globais
+          testes/compilador-llvm.condicoes-execucao
+          testes/compilador-llvm.finalmente-execucao
+          testes/compilador-llvm.super-execucao
+          testes/compilador-llvm.ternario-execucao
           testes/compilador-llvm.importacao-como-valor
           testes/espacos-nomes
           testes/bibliotecas/arc
           testes/bibliotecas/argumentos-execucao
           testes/bibliotecas/rede-execucao
+          testes/bibliotecas/criptografia-execucao
           testes/bibliotecas/http-execucao
 
   compilacao-cruzada:

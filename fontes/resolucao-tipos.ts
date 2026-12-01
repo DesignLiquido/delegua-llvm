@@ -13,6 +13,7 @@ import {
     Leia,
     ReferenciaFuncao,
     Separador,
+    SeTernario,
     Unario,
     Variavel,
     Vetor,
@@ -67,6 +68,8 @@ export function resolverTipoDeConstruto(this: CompiladorLLVM, construto: Constru
             const nomeMembro = acessoNomeavel.simbolo?.lexema ?? acessoNomeavel.nomePropriedade;
             return resolverTipoAcessoMembro.call(this, acesso, acesso.objeto, nomeMembro);
         }
+        case SeTernario:
+            return this.tipoTernario(construto as SeTernario);
         case ReferenciaFuncao:
             if (referenciaEhValorDeFuncao.call(this, construto as ReferenciaFuncao)) return 'qualquer';
             return construto.tipo;
