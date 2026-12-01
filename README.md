@@ -178,7 +178,7 @@ Observações:
 
 - Com `zig cc`, os executáveis para Windows usam a ABI GNU (MinGW) em vez da MSVC.
 - Os tamanhos de estruturas estrangeiras (`tamanhoEmBytes()`) são calculados para o alvo.
-- Módulos que dependem de bibliotecas do sistema (`http` → libcurl, `criptografia` → OpenSSL) precisam dessas bibliotecas compiladas para o alvo.
+- Fora do Windows, os módulos `http` (libcurl) e `criptografia` (OpenSSL) precisam dessas bibliotecas compiladas para o alvo. No Windows, eles usam componentes do sistema (WinHTTP e CNG).
 
 ### Depuração simbólica
 

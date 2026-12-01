@@ -112,6 +112,7 @@ jobs:
           testes/bibliotecas/arc
           testes/bibliotecas/argumentos-execucao
           testes/bibliotecas/rede-execucao
+          testes/bibliotecas/criptografia-execucao
           testes/bibliotecas/http-execucao
 
   compilacao-cruzada:

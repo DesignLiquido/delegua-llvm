@@ -29,11 +29,23 @@ const MAPA_MODULOS: Map<string, BibliotecaCompilacao> = new Map([
             flagsLinkPorSistema: { windows: ['-lwinhttp'], linux: ['-lcurl'], darwin: ['-lcurl'] },
         },
     ],
+    // CNG e CryptoAPI (parte do sistema) no Windows; OpenSSL nos demais sistemas.
     [
         'criptografia',
         {
-            arquivosC: ['criptografia.c', 'criptografia-hashes.c', 'criptografia-aes-rsa.c'],
-            flagsLink: ['-lssl', '-lcrypto'],
+            arquivosC: [
+                'criptografia.c',
+                'criptografia-hashes.c',
+                'criptografia-aes-rsa.c',
+                'criptografia-cng.c',
+                'criptografia-openssl.c',
+            ],
+            flagsLink: [],
+            flagsLinkPorSistema: {
+                windows: ['-lbcrypt', '-lcrypt32'],
+                linux: ['-lssl', '-lcrypto'],
+                darwin: ['-lssl', '-lcrypto'],
+            },
         },
     ],
     ['dados', { arquivosC: ['dados.c'], flagsLink: [] }],
