@@ -121,7 +121,10 @@ import {
     compilarFalhar,
     compilarTente,
     criarObjetoExcecao,
+    emitirRetorno,
     emitirSaidaDeTentes,
+    saidaTemFinalmente,
+    TenteAtivo,
     herdaDeExcecao,
     idsDescendentes,
     mensagemDeExcecao,
@@ -539,7 +542,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     comparadoresOrdenacao: Map<llvm.Function, Map<string, llvm.Function>> = new Map();
     // Quantidade de corpos de `tente` abertos na função sendo compilada (ver excecoes.ts):
     // retorna/sustar/continua precisam remover os tratadores correspondentes.
-    tentesAtivos: number = 0;
+    pilhaTentes: TenteAtivo[] = [];
     contadorComparadores: number = 0;
     // Preenchidos por compilar(), para o ligador (ilc): módulos embutidos usados por
     // qualquer arquivo do programa e fontes/bibliotecas nativas declaradas por pacotes.
@@ -550,7 +553,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     protected classesComMarcadorTipo: Set<string> = new Set();
     protected contadoresNaoNegativos: Set<string> = new Set();
     protected tipoEstruturaVetor: llvm.StructType = null;
-    protected pilhaBlocosLoop: Array<{ blocoSaida: llvm.BasicBlock; blocoRetorno: llvm.BasicBlock; tentesAtivos?: number }> = [];
+    pilhaBlocosLoop: Array<{ blocoSaida: llvm.BasicBlock; blocoRetorno: llvm.BasicBlock; tentesAtivos?: number }> = [];
     protected contemExcecoes: boolean = false;
     /** Funções LLVM já criadas por declararPrototipoFuncao, por declaração. */
     protected prototiposFuncoes: Map<FuncaoDeclaracao, llvm.Function> = new Map();
@@ -693,7 +696,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     criarObjetoExcecao: (mensagem: llvm.Value) => llvm.Value;
     compilarFalhar: (expressao: Falhar) => Promise<void>;
     compilarTente: (declaracao: Tente) => Promise<void>;
-    emitirSaidaDeTentes: (quantidade: number) => void;
+    emitirRetorno: (valor: llvm.Value | undefined, reter: boolean) => Promise<void>;
+    emitirSaidaDeTentes: (restantes: number) => Promise<boolean>;
+    saidaTemFinalmente: (restantes: number) => boolean;
 
     // vetor.ordenar(funcao) (implementado via mixin em ordenacao.ts).
     ordenarComFuncao: (
@@ -967,7 +972,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     // Aceita (processa) todas as declarações de um bloco/arranjo.
-    protected async aceitarListaDeclaracoes(declaracoes: Declaracao[] | undefined): Promise<void> {
+    async aceitarListaDeclaracoes(declaracoes: Declaracao[] | undefined): Promise<void> {
         if (!declaracoes) return;
         for (const declaracao of declaracoes) {
             await declaracao.aceitar(this);
@@ -1349,7 +1354,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.montador.CreateCondBr(cond, blocoCorpo, blocoApos);
 
         this.montador.SetInsertPoint(blocoCorpo);
-        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoCond, tentesAtivos: this.tentesAtivos });
+        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoCond, tentesAtivos: this.pilhaTentes.length });
         await this.aceitarListaDeclaracoes(declaracao.corpo.declaracoes);
         this.pilhaBlocosLoop.pop();
         // O corpo pode terminar em `retorna`, `sustar` ou `continua` (bloco já terminado).
@@ -1432,7 +1437,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
         // Corpo do laço.
         this.montador.SetInsertPoint(blocoCorpo);
-        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoCondicao, tentesAtivos: this.tentesAtivos });
+        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoCondicao, tentesAtivos: this.pilhaTentes.length });
         await this.aceitarListaDeclaracoes(
             declaracao.caminhoFazer?.declaracoes
         );
@@ -1688,14 +1693,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             );
         }
         this.pilhaVariaveisEscopo.empilhar(escopoIteracao);
-        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoInc, tentesAtivos: this.tentesAtivos });
+        this.pilhaBlocosLoop.push({ blocoSaida: blocoApos, blocoRetorno: blocoInc, tentesAtivos: this.pilhaTentes.length });
 
         await this.processarDeclaracoesBloco(corpo);
 
         this.pilhaBlocosLoop.pop();
         this.pilhaVariaveisEscopo.removerUltimo();
 
-        this.montador.CreateBr(blocoInc);
+        // O corpo pode terminar em `retorna` (bloco já terminado).
+        if (!this.montador.GetInsertBlock().getTerminator()) this.montador.CreateBr(blocoInc);
 
         // Incremento: i++.
         this.montador.SetInsertPoint(blocoInc);
@@ -2872,11 +2878,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             // `retorna` sem valor devolve o valor nulo do tipo de retorno da função LLVM: uma
             // função sem tipo declarado (ou 'nulo'/'qualquer') é compilada com retorno ptr.
             const tipoRetornoLlvm = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
-            this.emitirSaidaDeTentes(this.tentesAtivos);
             if (!tipoRetornoLlvm || tipoRetornoLlvm.isVoidTy()) {
-                this.registrarRetornoArc(this.montador.CreateRetVoid());
+                await this.emitirRetorno(undefined, false);
             } else {
-                this.registrarRetornoArc(this.montador.CreateRet(llvm.Constant.getNullValue(tipoRetornoLlvm) as unknown as llvm.Value));
+                await this.emitirRetorno(llvm.Constant.getNullValue(tipoRetornoLlvm) as unknown as llvm.Value, false);
             }
             return Promise.resolve();
         }
@@ -2898,12 +2903,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             const tipoRetorno = declaracao.valor.tipo || valorResolvido.tipo || 'número';
             // Instâncias de classe e vetores: o ptr já é o valor final (ponteiro direto no heap).
             if (this.ehTipoObjeto(valorResolvido.tipo) || tipoEhVetor(valorResolvido.tipo)) {
-                this.emitirSaidaDeTentes(this.tentesAtivos);
                 const ptrRetorno = this.ehTipoObjeto(valorResolvido.tipo)
                     ? this.carregarPtrClasseSePreciso(valorResolvido)
                     : this.ponteiroParaVetor(valorResolvido);
-                this.reterRetornoArc(ptrRetorno);
-                this.registrarRetornoArc(this.montador.CreateRet(ptrRetorno));
+                await this.emitirRetorno(ptrRetorno, true);
                 return Promise.resolve();
             }
             if (tipoEhPonteiro(valorResolvido.variavelLlvm.getType())) {
@@ -2927,18 +2930,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
                     tipoRetornoFuncaoVariavel && !tipoRetornoFuncaoVariavel.isVoidTy()
                         ? this.ajustarQualquerAoTipoLlvm(valorCarregado, tipoRetornoFuncaoVariavel)
                         : valorCarregado;
-                this.emitirSaidaDeTentes(this.tentesAtivos);
-                this.reterRetornoArc(valorRetorno);
-                this.registrarRetornoArc(this.montador.CreateRet(valorRetorno));
+                await this.emitirRetorno(valorRetorno, true);
             } else {
                 const tipoRetornoFuncaoVariavel = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
                 const valorRetorno =
                     tipoRetornoFuncaoVariavel && !tipoRetornoFuncaoVariavel.isVoidTy()
                         ? this.ajustarQualquerAoTipoLlvm(valorResolvido.variavelLlvm, tipoRetornoFuncaoVariavel)
                         : valorResolvido.variavelLlvm;
-                this.emitirSaidaDeTentes(this.tentesAtivos);
-                this.reterRetornoArc(valorRetorno);
-                this.registrarRetornoArc(this.montador.CreateRet(valorRetorno));
+                await this.emitirRetorno(valorRetorno, true);
             }
             return Promise.resolve();
         }
@@ -2974,10 +2973,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             valorFinal = this.ajustarQualquerAoTipoLlvm(valorFinal, tipoRetornoLlvmFuncao);
         }
 
-        this.emitirSaidaDeTentes(this.tentesAtivos);
         // Retorno entregue com +1: retém (o slot local de origem, se houver, é liberado antes do `ret`).
-        this.reterRetornoArc(valorFinal);
-        this.registrarRetornoArc(this.montador.CreateRet(valorFinal));
+        await this.emitirRetorno(valorFinal, true);
         return Promise.resolve();
     }
 
@@ -3024,11 +3021,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve(new VariavelEscopo(istoEscopo.variavelLlvm, undefined, nomeSuperClasse));
     }
 
-    visitarExpressaoSustar(declaracao?: Sustar): SustarQuebra | void {
+    // Assíncrona (a interface é síncrona) porque a saída pode executar blocos `finalmente`.
+    async visitarExpressaoSustar(declaracao?: Sustar): Promise<any> {
         if (this.montador && this.pilhaBlocosLoop.length > 0) {
             const { blocoSaida, tentesAtivos } = this.pilhaBlocosLoop[this.pilhaBlocosLoop.length - 1];
-            this.emitirSaidaDeTentes(this.tentesAtivos - (tentesAtivos ?? 0));
-            this.montador.CreateBr(blocoSaida);
+            if (await this.emitirSaidaDeTentes(tentesAtivos ?? 0)) this.montador.CreateBr(blocoSaida);
             // Cria bloco morto para absorver instruções subsequentes no mesmo bloco (nunca alcançado).
             const funcaoAtual = this.montador.GetInsertBlock().getParent();
             const blocoMorto = llvm.BasicBlock.Create(this.contexto, 'sustar_morto', funcaoAtual);
@@ -3314,14 +3311,14 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
         // Variáveis capturadas por funções anônimas do corpo (funcoes-valor.ts).
         this.iniciarCapturasCorpo(funcaoConstruto.corpo);
-        const tentesAtivosAnteriores = this.tentesAtivos;
-        this.tentesAtivos = 0;
+        const pilhaTentesAnterior = this.pilhaTentes;
+        this.pilhaTentes = [];
         try {
             for (const construtoInstrucao of funcaoConstruto.corpo) {
                 await construtoInstrucao.aceitar(this);
             }
         } finally {
-            this.tentesAtivos = tentesAtivosAnteriores;
+            this.pilhaTentes = pilhaTentesAnterior;
             this.encerrarCapturasCorpo();
         }
     }
@@ -3958,7 +3955,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.montador.CreateCondBr(condicao, blocoCorpoLoop, blocoAposLoop);
 
         this.montador.SetInsertPoint(blocoCorpoLoop);
-        this.pilhaBlocosLoop.push({ blocoSaida: blocoAposLoop, blocoRetorno: blocoIncremento, tentesAtivos: this.tentesAtivos });
+        this.pilhaBlocosLoop.push({ blocoSaida: blocoAposLoop, blocoRetorno: blocoIncremento, tentesAtivos: this.pilhaTentes.length });
         await this.processarDeclaracoesBloco(declaracao.corpo.declaracoes);
         this.pilhaBlocosLoop.pop();
 
@@ -4644,11 +4641,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    visitarExpressaoContinua(_: Continua): ContinuarQuebra {
+    // Assíncrona pelo mesmo motivo de visitarExpressaoSustar.
+    async visitarExpressaoContinua(_: Continua): Promise<any> {
         if (this.montador && this.pilhaBlocosLoop.length > 0) {
             const { blocoRetorno, tentesAtivos } = this.pilhaBlocosLoop[this.pilhaBlocosLoop.length - 1];
-            this.emitirSaidaDeTentes(this.tentesAtivos - (tentesAtivos ?? 0));
-            this.montador.CreateBr(blocoRetorno);
+            if (await this.emitirSaidaDeTentes(tentesAtivos ?? 0)) this.montador.CreateBr(blocoRetorno);
             // Cria bloco morto para absorver instruções subsequentes no mesmo bloco (nunca alcançado).
             const funcaoAtual = this.montador.GetInsertBlock().getParent();
             const blocoMorto = llvm.BasicBlock.Create(this.contexto, 'continua_morto', funcaoAtual);
@@ -5487,7 +5484,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.estruturasEstrangeiras = new Map();
         this.trampolinsFFI = new Map();
         this.comparadoresOrdenacao = new Map();
-        this.tentesAtivos = 0;
+        this.pilhaTentes = [];
         this.contadorComparadores = 0;
         this.bibliotecasEstrangeiras = new Set();
         this.classesEstrangeiras = new Set();
@@ -5852,7 +5849,9 @@ CompiladorLLVM.prototype.mensagemDeExcecao = mensagemDeExcecao;
 CompiladorLLVM.prototype.criarObjetoExcecao = criarObjetoExcecao;
 CompiladorLLVM.prototype.compilarFalhar = compilarFalhar;
 CompiladorLLVM.prototype.compilarTente = compilarTente;
+CompiladorLLVM.prototype.emitirRetorno = emitirRetorno;
 CompiladorLLVM.prototype.emitirSaidaDeTentes = emitirSaidaDeTentes;
+CompiladorLLVM.prototype.saidaTemFinalmente = saidaTemFinalmente;
 CompiladorLLVM.prototype.obterComparadorOrdenacao = obterComparadorOrdenacao;
 CompiladorLLVM.prototype.obterTipoDebug = obterTipoDebug;
 CompiladorLLVM.prototype.definirLocalizacaoDebug = definirLocalizacaoDebug;

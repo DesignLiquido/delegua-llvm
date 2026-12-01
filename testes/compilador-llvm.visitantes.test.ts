@@ -84,8 +84,8 @@ describe('Compilador LLVM - visitantes', () => {
             await expect(compilador.visitarExpressaoSuper({} as any)).resolves.toBeNull();
         });
 
-        it('Sustar retorna sem valor', () => {
-            expect(compilador.visitarExpressaoSustar({} as any)).toBeUndefined();
+        it('Sustar retorna sem valor', async () => {
+            await expect(compilador.visitarExpressaoSustar({} as any)).resolves.toBeUndefined();
         });
 
         it('AcessoIntervaloVariavel retorna sem erro', async () => {
@@ -287,8 +287,8 @@ describe('Compilador LLVM - visitantes', () => {
             expect(resultado).toBe('ok');
         });
 
-        it('Continua retorna quebra de continuar', () => {
-            const resultado = compilador.visitarExpressaoContinua({} as any);
+        it('Continua retorna quebra de continuar', async () => {
+            const resultado = await compilador.visitarExpressaoContinua({} as any);
             expect(resultado).toBeTruthy();
             expect(resultado.constructor.name).toBe('ContinuarQuebra');
         });
