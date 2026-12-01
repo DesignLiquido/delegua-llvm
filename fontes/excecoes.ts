@@ -16,6 +16,9 @@ import { VariavelEscopo } from './variavel-escopo';
  *   - `pegue (erro)` recebe o objeto; `pegue (erro: Tipo)` só trata instâncias de Tipo
  *     (ou subclasses); vale o primeiro bloco correspondente; sem correspondência, a
  *     exceção continua propagando (depois de `finalmente`);
+ *   - `finalmente` roda em toda saída do `tente`: pelo fim, por `retorna`/`sustar`/`continua`
+ *     (do mais interno para o mais externo) e por exceção, inclusive a lançada num `pegue` ou
+ *     `senão`. O valor de `retorna` é avaliado antes; um `retorna` no `finalmente` o substitui;
  *   - exceção não tratada: a mensagem vai para a saída de erro e o programa termina com 1.
  *
  * Segurança do setjmp: variáveis alteradas dentro do `tente` não podem ficar em registradores
@@ -28,6 +31,14 @@ export const NOME_CLASSE_EXCECAO = 'Excecao';
 const ID_CLASSE_EXCECAO = 1000000;
 // DELEGUA_TAMANHO_QUADRO_EXCECAO em excecoes.h.
 const TAMANHO_QUADRO_EXCECAO = 1024;
+
+/** Um `tente` cujo corpo está sendo emitido (tratador empilhado). */
+export interface TenteAtivo {
+    declaracoesFinalmente: any[];
+    // Contexto em que o `finalmente` é emitido, qualquer que seja o ponto de saída do corpo.
+    profundidadeLacos: number;
+    profundidadeEscopos: number;
+}
 
 function erroCompilacao(mensagem: string, linha?: number): ErroCompilador {
     const erro = new ErroCompilador(mensagem);
@@ -180,13 +191,69 @@ export async function compilarFalhar(this: CompiladorLLVM, expressao: Falhar): P
     this.montador.SetInsertPoint(llvm.BasicBlock.Create(this.contexto, 'apos_falhar', funcaoAtual));
 }
 
-/** Remove `quantidade` tratadores (saída de corpos de `tente` por retorna/sustar/continua). */
-export function emitirSaidaDeTentes(this: CompiladorLLVM, quantidade: number): void {
-    if (quantidade <= 0) return;
-    const desempilhar = this.obterFuncaoRuntime('delegua_excecao_desempilhar', llvm.Type.getVoidTy(this.contexto), []);
-    for (let i = 0; i < quantidade; i++) {
-        this.montador.CreateCall(desempilhar, []);
+function emitirDesempilhar(compilador: CompiladorLLVM): void {
+    compilador.montador.CreateCall(
+        compilador.obterFuncaoRuntime('delegua_excecao_desempilhar', llvm.Type.getVoidTy(compilador.contexto), []),
+        []
+    );
+}
+
+/** Verdadeiro se a saída dos `tente` além dos `restantes` mais externos executa algum `finalmente`. */
+export function saidaTemFinalmente(this: CompiladorLLVM, restantes: number): boolean {
+    return this.pilhaTentes.slice(restantes).some((tente) => tente.declaracoesFinalmente.length > 0);
+}
+
+/**
+ * Sai de corpos de `tente` por retorna/sustar/continua, até restarem `restantes`: do mais interno
+ * para o mais externo, remove o tratador e executa o `finalmente`. Devolve falso se um `finalmente`
+ * terminou o bloco (tem o seu próprio retorna, sustar...): o chamador não deve emitir a sua saída.
+ */
+export async function emitirSaidaDeTentes(this: CompiladorLLVM, restantes: number): Promise<boolean> {
+    const pilhaTentes = this.pilhaTentes;
+    const pilhaBlocosLoop = this.pilhaBlocosLoop;
+    const escopos = this.pilhaVariaveisEscopo.pilha;
+    try {
+        for (let i = pilhaTentes.length - 1; i >= restantes; i--) {
+            const { declaracoesFinalmente, profundidadeLacos, profundidadeEscopos } = pilhaTentes[i];
+            emitirDesempilhar(this);
+            if (declaracoesFinalmente.length === 0) continue;
+            // O `finalmente` está fora do corpo deste `tente` (e dos laços e escopos dentro dele).
+            this.pilhaTentes = pilhaTentes.slice(0, i);
+            this.pilhaBlocosLoop = pilhaBlocosLoop.slice(0, profundidadeLacos);
+            this.pilhaVariaveisEscopo.pilha = escopos.slice(0, profundidadeEscopos);
+            await this.aceitarListaDeclaracoes(declaracoesFinalmente);
+            if (blocoTerminado(this)) return false;
+        }
+        return true;
+    } finally {
+        this.pilhaTentes = pilhaTentes;
+        this.pilhaBlocosLoop = pilhaBlocosLoop;
+        this.pilhaVariaveisEscopo.pilha = escopos;
     }
+}
+
+/**
+ * Emite `ret valor` (já avaliado; undefined para `ret void`), saindo antes dos `tente` ativos. Se
+ * algum tem `finalmente`, o valor fica num slot dono da função enquanto ele executa: o
+ * `finalmente` pode reatribuir a variável de origem ou soltar os temporários da instrução.
+ */
+export async function emitirRetorno(this: CompiladorLLVM, valor: llvm.Value | undefined, reter: boolean): Promise<void> {
+    let valorRetorno = valor;
+    let slot: llvm.Value | undefined;
+    const guardar = valor !== undefined && this.saidaTemFinalmente(0);
+    if (guardar) {
+        slot = this.criarAllocaNoBlocoEntrada(valor.getType(), 'retorno.pendente', true);
+        const proprio = reter && this.retornoPonteiroEhProprio(this.tipoRetornoFuncaoAtual);
+        this.armazenarVariavelArc(slot, valor, proprio ? 'qualquer' : 'ponteiro');
+    }
+    if (!(await this.emitirSaidaDeTentes(0))) return;
+    if (guardar) valorRetorno = this.montador.CreateLoad(valor.getType(), slot, 'retorno');
+    if (valorRetorno === undefined) {
+        this.registrarRetornoArc(this.montador.CreateRetVoid());
+        return;
+    }
+    if (reter) this.reterRetornoArc(valorRetorno);
+    this.registrarRetornoArc(this.montador.CreateRet(valorRetorno));
 }
 
 function blocoTerminado(compilador: CompiladorLLVM): boolean {
@@ -215,6 +282,15 @@ export async function compilarTente(this: CompiladorLLVM, declaracao: Tente): Pr
     const blocosPegue: BlocoPegue[] = Array.isArray(declaracao.caminhoPegue) ? declaracao.caminhoPegue : [];
     const declaracoesSenao = declaracoesDe(declaracao.caminhoSenao);
     const declaracoesFinalmente = declaracoesDe(declaracao.caminhoFinalmente);
+
+    // `tente A pegue B senão C finalmente F` é `tente { tente A pegue B senão C } finalmente F`:
+    // assim F também roda quando B ou C terminam por exceção, retorna, sustar ou continua.
+    if (declaracoesFinalmente.length > 0 && (blocosPegue.length > 0 || declaracoesSenao.length > 0)) {
+        const copia = (campos: any): Tente => Object.assign(Object.create(Object.getPrototypeOf(declaracao)), declaracao, campos);
+        const interno = copia({ caminhoFinalmente: [] });
+        await this.compilarTente(copia({ caminhoTente: [interno], caminhoPegue: [], caminhoSenao: [] }));
+        return;
+    }
 
     const novoBloco = (nome: string) => llvm.BasicBlock.Create(this.contexto, nome, funcaoAtual);
     const blocoCorpo = novoBloco('tente_corpo');
@@ -246,14 +322,18 @@ export async function compilarTente(this: CompiladorLLVM, declaracao: Tente): Pr
 
     // ── Corpo do tente (tratador ativo) ──
     this.montador.SetInsertPoint(blocoCorpo);
-    this.tentesAtivos++;
+    this.pilhaTentes.push({
+        declaracoesFinalmente,
+        profundidadeLacos: this.pilhaBlocosLoop.length,
+        profundidadeEscopos: this.pilhaVariaveisEscopo.pilha.length,
+    });
     try {
         await this.aceitarListaDeclaracoes(declaracoesDe(declaracao.caminhoTente));
     } finally {
-        this.tentesAtivos--;
+        this.pilhaTentes.pop();
     }
     if (!blocoTerminado(this)) {
-        this.emitirSaidaDeTentes(1);
+        emitirDesempilhar(this);
         // Sucesso: senão, depois finalmente.
         await this.aceitarListaDeclaracoes(declaracoesSenao);
         if (!blocoTerminado(this)) {
