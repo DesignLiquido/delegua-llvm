@@ -480,6 +480,31 @@ char* delegua_arq_nome_base(char* caminho) {
     return resultado;
 }
 
+#ifndef _WIN32
+// Remove "//", "." e ".." de um caminho absoluto, sem consultar o disco.
+static void normalizar_caminho_absoluto(char* caminho) {
+    char* escrita = caminho;
+    const char* leitura = caminho;
+    while (*leitura) {
+        while (*leitura == '/') leitura++;
+        const char* fim = leitura;
+        while (*fim && *fim != '/') fim++;
+        size_t tamanho = (size_t)(fim - leitura);
+        if (tamanho == 2 && leitura[0] == '.' && leitura[1] == '.') {
+            while (escrita > caminho && *--escrita != '/') {}
+        } else if (tamanho > 0 && !(tamanho == 1 && leitura[0] == '.')) {
+            *escrita++ = '/';
+            memmove(escrita, leitura, tamanho);
+            escrita += tamanho;
+        }
+        leitura = fim;
+    }
+    if (escrita == caminho) *escrita++ = '/';
+    *escrita = '\0';
+}
+#endif
+
+// Como no Windows e no Node.js, o caminho não precisa existir.
 char* delegua_arq_caminho_absoluto(char* caminho) {
     if (!caminho) return NULL;
 #ifdef _WIN32
@@ -492,10 +517,34 @@ char* delegua_arq_caminho_absoluto(char* caminho) {
 #else
     char resolvido[PATH_MAX];
     if (realpath(caminho, resolvido)) return duplicar_texto(resolvido);
-    if (caminho[0] == '/') return duplicar_texto(caminho);
-    char* atual = delegua_arq_diretorio_atual();
-    char* resultado = delegua_arq_juntar_caminhos(atual, caminho);
-    delegua_arc_liberar(atual);
-    return resultado;
+    char* completo;
+    if (caminho[0] == '/') {
+        completo = duplicar_texto(caminho);
+    } else {
+        char* atual = delegua_arq_diretorio_atual();
+        completo = delegua_arq_juntar_caminhos(atual, caminho);
+        delegua_arc_liberar(atual);
+    }
+    if (!completo) return NULL;
+    normalizar_caminho_absoluto(completo);
+
+    // O diretório mais interno que existe é resolvido (ligações simbólicas), como será quando o
+    // caminho existir; o resto é acrescentado.
+    for (size_t corte = strlen(completo); corte > 0; corte--) {
+        if (completo[corte] != '\0' && completo[corte] != '/') continue;
+        char separador = completo[corte];
+        completo[corte] = '\0';
+        int existe = realpath(completo, resolvido) != NULL;
+        completo[corte] = separador;
+        if (!existe) continue;
+        if (separador == '\0') {
+            delegua_arc_liberar(completo);
+            return duplicar_texto(resolvido);
+        }
+        char* resultado = delegua_arq_juntar_caminhos(resolvido, completo + corte + 1);
+        delegua_arc_liberar(completo);
+        return resultado;
+    }
+    return completo;
 #endif
 }

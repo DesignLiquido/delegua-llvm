@@ -114,6 +114,7 @@ jobs:
           testes/compilador-llvm.importacao-como-valor
           testes/espacos-nomes
           testes/bibliotecas/arc
+          testes/bibliotecas/arquivos-execucao
           testes/bibliotecas/argumentos-execucao
           testes/bibliotecas/rede-execucao
           testes/bibliotecas/criptografia-execucao
