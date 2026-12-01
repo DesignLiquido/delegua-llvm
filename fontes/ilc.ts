@@ -43,6 +43,22 @@ function lerConfiguracaoDelprops(diretorio: string): Record<string, string> {
     return resultado;
 }
 
+// No pacote publicado, o package.json fica ao lado deste arquivo; no repositório, um nível acima.
+function versaoCompilador(): string {
+    for (const caminho of [path.join(__dirname, 'package.json'), path.join(__dirname, '..', 'package.json')]) {
+        if (fs.existsSync(caminho)) return JSON.parse(fs.readFileSync(caminho, 'utf-8')).version;
+    }
+    return '?';
+}
+
+function centralizar(texto: string, largura: number): string {
+    const esquerda = Math.floor((largura - texto.length) / 2);
+    return texto.padStart(texto.length + esquerda).padEnd(largura);
+}
+
+// Colunas entre as bordas do logotipo.
+const LARGURA_LOGO = 66;
+
 const LOGO = `
 ╔══════════════════════════════════════════════════════════════════╗
 ║                                                                  ║
@@ -61,7 +77,7 @@ const LOGO = `
 ║                    ╚══════╝╚══════╝ ╚═══╝  ╚═╝     ╚═╝           ║
 ║                                                                  ║
 ║              Compilador Delégua → LLVM → Nativo                  ║
-║                         v9.2.0                                   ║
+║${centralizar(`v${versaoCompilador()}`, LARGURA_LOGO)}║
 ╚══════════════════════════════════════════════════════════════════╝
 `;
 
