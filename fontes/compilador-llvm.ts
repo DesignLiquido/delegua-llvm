@@ -2983,24 +2983,117 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
+    /**
+     * Tipo de `condicao ? a : b`: o dos dois ramos, se for o mesmo; o numérico prevalente; o
+     * ancestral comum de duas classes; o do outro ramo, se um é `nulo` e o outro, ponteiro. Nos
+     * demais casos, `qualquer`.
+     */
+    tipoTernario(expressao: SeTernario): string {
+        const tipoSe = this.resolverTipoConstruto(expressao.expressaoSe) ?? 'qualquer';
+        const tipoSenao = this.resolverTipoConstruto(expressao.expressaoSenao) ?? 'qualquer';
+        if (tipoSe === tipoSenao) return tipoSe === 'nulo' ? 'qualquer' : tipoSe;
+
+        const numericos = ['inteiro', 'longo', 'número', 'numero'];
+        if (numericos.includes(tipoSe) && numericos.includes(tipoSenao)) {
+            return definirTipoPrevalente(
+                tipoSe === 'numero' ? 'número' : tipoSe,
+                tipoSenao === 'numero' ? 'número' : tipoSenao
+            );
+        }
+
+        const ehPonteiro = (tipo: string) =>
+            tipo === 'texto' || tipoEhVetor(tipo) || tipoEhDicionario(tipo) || this.ehTipoObjeto(tipo);
+        if (tipoSe === 'nulo' && ehPonteiro(tipoSenao)) return tipoSenao;
+        if (tipoSenao === 'nulo' && ehPonteiro(tipoSe)) return tipoSe;
+
+        // Um literal de vetor segue o tipo dos elementos do outro ramo (ex.: `c ? nomes : []`).
+        if (tipoEhVetor(tipoSe) && tipoEhVetor(tipoSenao)) {
+            if (expressao.expressaoSenao instanceof Vetor && expressao.expressaoSenao.valores.length === 0) return tipoSe;
+            if (expressao.expressaoSe instanceof Vetor && expressao.expressaoSe.valores.length === 0) return tipoSenao;
+        }
+
+        if (this.ehTipoObjeto(tipoSe) && this.ehTipoObjeto(tipoSenao)) {
+            const ancestrais: string[] = [];
+            for (let atual: string | undefined = tipoSe; atual; atual = this.superClasses.get(atual)) ancestrais.push(atual);
+            for (let atual: string | undefined = tipoSenao; atual; atual = this.superClasses.get(atual)) {
+                if (ancestrais.includes(atual)) return atual;
+            }
+        }
+        return 'qualquer';
+    }
+
+    /** Valor de um ramo do ternário, no tipo do resultado. Indefinido se o ramo não tem valor. */
+    protected async avaliarRamoTernario(ramo: ConstrutoInterface, tipoResultado: string): Promise<llvm.Value | undefined> {
+        this.tiparLiteralVetor(ramo, tipoResultado);
+        const resolvido = await ramo.aceitar(this);
+        const tipoRamo = this.tipoValorCarregado(resolvido, this.resolverTipoConstruto(ramo));
+
+        if (!(resolvido instanceof VariavelEscopo)) {
+            if (typeof (resolvido as any)?.getType !== 'function') {
+                const erroRamo = new ErroCompilador(
+                    `Expressão não suportada em um ramo do ternário (${(ramo as any)?.constructor?.name ?? 'desconhecida'}).`
+                );
+                erroRamo.linha = ramo.linha;
+                throw erroRamo;
+            }
+            if ((resolvido as llvm.Value).getType().isVoidTy?.()) return undefined;
+        }
+
+        if (tipoResultado === 'qualquer') return this.operandoComoQualquer(resolvido, tipoRamo);
+        const valor =
+            resolvido instanceof VariavelEscopo && tipoEhVetor(tipoResultado) && tipoEhVetor(tipoRamo)
+                ? this.ponteiroParaVetor(resolvido)
+                : this.resolverOperando(resolvido, tipoRamo).valor;
+        return this.ajustarQualquerAoTipoLlvm(valor, this.obterTipoValorTernario(tipoResultado));
+    }
+
+    /** Tipo LLVM do valor (já carregado) do ternário: vetores e instâncias são ponteiros. */
+    protected obterTipoValorTernario(tipo: string): llvm.Type {
+        return tipoEhVetor(tipo) || tipoEhDicionario(tipo) || this.ehTipoObjeto(tipo)
+            ? this.montador.getPtrTy()
+            : this.obterTipoLlvm(tipo);
+    }
+
     async visitarExpressaoSeTernario(expressao: SeTernario): Promise<any> {
-        // Avalia condição e retorna um dos ramos.
+        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
+        const tipo = this.tipoTernario(expressao);
+        // Quem consulta o tipo no AST precisa do mesmo tipo com que o valor é gerado.
+        expressao.tipo = tipo as any;
+
         const condicaoResolvida = await expressao.condicao.aceitar(this);
         const condicao = this.carregarCondicao(condicaoResolvida, expressao.condicao.tipo, 'ternary_cond');
-        // Simplificação: não cria blocos, escolhe por valor conhecido em tempo de compilação; caso contrário, avalia ambos e retorna cond ? then : else as expressão.
-        // Aqui apenas avalia both and creates a select instruction if cond is an llvm.Value boolean.
-        const expressaoSeResolvida = await expressao.expressaoSe.aceitar(this);
-        const expressaoSenaoResolvida = await expressao.expressaoSenao.aceitar(this);
-        try {
-            return this.montador.CreateSelect(
-                condicao as llvm.Value,
-                expressaoSeResolvida as llvm.Value,
-                expressaoSenaoResolvida as llvm.Value,
-                'ternary_sel'
-            );
-        } catch {
-            return Promise.resolve(expressaoSeResolvida);
+
+        // Só o ramo escolhido é avaliado.
+        const funcaoAtual = this.montador.GetInsertBlock().getParent();
+        const blocoSe = llvm.BasicBlock.Create(this.contexto, 'ternario_se', funcaoAtual);
+        const blocoSenao = llvm.BasicBlock.Create(this.contexto, 'ternario_senao', funcaoAtual);
+        const blocoApos = llvm.BasicBlock.Create(this.contexto, 'ternario_apos', funcaoAtual);
+        this.montador.CreateCondBr(condicao, blocoSe, blocoSenao);
+
+        const semValor = tipo === 'vazio';
+        const tipoLlvm = semValor ? undefined : this.obterTipoValorTernario(tipo);
+        const resultado = semValor ? undefined : this.criarAllocaNoBlocoEntrada(tipoLlvm, 'ternario_resultado');
+
+        for (const [bloco, ramo] of [
+            [blocoSe, expressao.expressaoSe],
+            [blocoSenao, expressao.expressaoSenao],
+        ] as [llvm.BasicBlock, ConstrutoInterface][]) {
+            this.montador.SetInsertPoint(bloco);
+            if (semValor) {
+                await ramo.aceitar(this);
+            } else {
+                const valor = await this.avaliarRamoTernario(ramo, tipo);
+                this.montador.CreateStore(
+                    valor ?? (llvm.Constant.getNullValue(tipoLlvm) as unknown as llvm.Value),
+                    resultado
+                );
+            }
+            this.montador.CreateBr(blocoApos);
         }
+
+        this.montador.SetInsertPoint(blocoApos);
+        if (semValor) return Promise.resolve();
+        return Promise.resolve(this.montador.CreateLoad(tipoLlvm, resultado, 'ternario_valor'));
     }
 
     async visitarExpressaoSuper(expressao: Super): Promise<any> {
@@ -3933,7 +4026,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarDeclaracaoPara(declaracao: Para): Promise<Promise<any> | void> {
-        this.definirLocalizacaoDebug(declaracao.condicao.linha ?? 0, 0);
+        this.definirLocalizacaoDebug(declaracao.condicao?.linha ?? declaracao.linha ?? 0, 0);
         const funcaoAtual = this.montador.GetInsertBlock().getParent();
 
         // Detecta contadores garantidamente não-negativos para habilitar flags GEP nuw/nusw.
@@ -3952,7 +4045,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             }
         }
 
-        for (const inicializador of [].concat(declaracao.inicializador)) {
+        for (const inicializador of [].concat(declaracao.inicializador ?? [])) {
             await inicializador.aceitar(this);
         }
 
@@ -3964,14 +4057,18 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.montador.CreateBr(blocoCabecaLoop);
         this.montador.SetInsertPoint(blocoCabecaLoop);
 
-        const condicaoRaw = await declaracao.condicao.aceitar(this);
-        const condicao = this.carregarCondicao(
-            condicaoRaw,
-            declaracao.condicao.tipo,
-            this.NOMES_BLOCOS.LOAD_CONDICAO_PARA
-        );
-
-        this.montador.CreateCondBr(condicao, blocoCorpoLoop, blocoAposLoop);
+        if (declaracao.condicao) {
+            const condicaoRaw = await declaracao.condicao.aceitar(this);
+            const condicao = this.carregarCondicao(
+                condicaoRaw,
+                declaracao.condicao.tipo,
+                this.NOMES_BLOCOS.LOAD_CONDICAO_PARA
+            );
+            this.montador.CreateCondBr(condicao, blocoCorpoLoop, blocoAposLoop);
+        } else {
+            // Sem condição: só `sustar`, `retorna` ou uma exceção encerram o laço.
+            this.montador.CreateBr(blocoCorpoLoop);
+        }
 
         this.montador.SetInsertPoint(blocoCorpoLoop);
         this.pilhaBlocosLoop.push({ blocoSaida: blocoAposLoop, blocoRetorno: blocoIncremento, tentesAtivos: this.pilhaTentes.length });

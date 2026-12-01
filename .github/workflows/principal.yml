@@ -107,6 +107,9 @@ jobs:
           testes/compilador-llvm.despacho-execucao
           testes/compilador-llvm.qualquer
           testes/compilador-llvm.globais
+          testes/compilador-llvm.condicoes-execucao
+          testes/compilador-llvm.finalmente-execucao
+          testes/compilador-llvm.ternario-execucao
           testes/compilador-llvm.importacao-como-valor
           testes/espacos-nomes
           testes/bibliotecas/arc
