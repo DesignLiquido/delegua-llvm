@@ -5145,6 +5145,17 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     async visitarExpressaoDeChamada(expressao: Chamada): Promise<any> {
         this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
+        // `super(...)` é `super.construtor(...)`.
+        if (expressao.entidadeChamada.constructor === Super) {
+            const simboloSuper = (expressao.entidadeChamada as Super).simboloChave;
+            const construtor = new AcessoMetodoOuPropriedade(expressao.hashArquivo, expressao.entidadeChamada, {
+                ...simboloSuper,
+                lexema: 'construtor',
+            } as any);
+            return await this.visitarExpressaoDeChamada(
+                new Chamada(expressao.hashArquivo, construtor, expressao.argumentos)
+            );
+        }
         // Instanciação de classe: Ponto(...)
         if (expressao.entidadeChamada.constructor === Variavel) {
             const nomeEntidadeChamada = (expressao.entidadeChamada as Variavel).simbolo.lexema;
