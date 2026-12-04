@@ -92,7 +92,7 @@ jobs:
           done
 
       # Programas compilados com ASan + LSan (DELEGUA_FLAGS_C), no modo estrito do ARC
-      # (testes/configuracao-arc.ts), incluindo a suíte de estresse.
+      # (testes/utilitarios/configuracao-arc.ts), incluindo a suíte de estresse.
       - name: Run execution and stress tests with sanitizers
         env:
           DELEGUA_FLAGS_C: -fsanitize=address -fno-omit-frame-pointer
