@@ -8,6 +8,8 @@ import { criarRegistradorFuncaoModulo } from './registrador';
  *   var processo = importar("processo")
  *   processo.sair(1)
  *   processo.escreverErro("falhou")
+ *   processo.escreverSemQuebra("50%")        // stdout, sem quebra de linha
+ *   processo.ehTerminal(1)                  // verdadeiro se stdout é um terminal com sequências ANSI
  *   processo.sistemaOperacional()           // "windows" | "darwin" | "linux" | ...
  *   processo.arquitetura()                  // "amd64" | "arm64" | ...
  *   processo.variavelAmbiente("HOME")       // texto ou nulo
@@ -22,6 +24,8 @@ export function registrarModuloProcesso(this: CompiladorLLVM): void {
     const funcoes = new Map<string, EntradaFuncaoModulo>([
         ['sair', reg('delegua_processo_sair', ['inteiro'], 'vazio')],
         ['escreverErro', reg('delegua_processo_escrever_erro', ['texto'], 'vazio')],
+        ['escreverSemQuebra', reg('delegua_processo_escrever_sem_quebra', ['texto'], 'vazio')],
+        ['ehTerminal', reg('delegua_processo_eh_terminal', ['inteiro'], 'lógico')],
         ['sistemaOperacional', reg('delegua_processo_sistema_operacional', [], 'texto')],
         ['arquitetura', reg('delegua_processo_arquitetura', [], 'texto')],
         ['variavelAmbiente', reg('delegua_processo_variavel_ambiente', ['texto'], 'texto')],

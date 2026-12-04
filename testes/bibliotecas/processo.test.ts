@@ -42,6 +42,22 @@ describe('Compilador - módulo processo', () => {
         expect(ir).toMatch(/icmp ne i32 %\d+, 0/);
     });
 
+    it('escreverSemQuebra escreve na saída padrão', async () => {
+        const ir = await compilar(['var processo = importar("processo")', 'processo.escreverSemQuebra("50%")']);
+        expect(ir).toContain('call void @delegua_processo_escrever_sem_quebra(');
+    });
+
+    it('ehTerminal recebe o descritor e devolve lógico', async () => {
+        const ir = await compilar([
+            'var processo = importar("processo")',
+            'se processo.ehTerminal(1) {',
+            '  escreva("terminal")',
+            '}',
+        ]);
+        expect(ir).toContain('call i32 @delegua_processo_eh_terminal(i32 1)');
+        expect(ir).toMatch(/icmp ne i32 %\d+, 0/);
+    });
+
     it('executar recebe texto[] como Vetor* e completa argumentos omitidos com nulo', async () => {
         const ir = await compilar([
             'var processo = importar("processo")',
