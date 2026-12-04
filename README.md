@@ -375,6 +375,8 @@ processo.variavelAmbiente("HOME")        // texto, ou nulo se não definida
 processo.executar("git", ["status"], "./repositorio")       // código de saída (-1: não iniciou)
 processo.executarCapturando("git", ["rev-parse", "HEAD"])   // saída padrão; código em ultimoCodigoSaida()
 processo.escreverErro("mensagem")        // stderr
+processo.escreverSemQuebra("texto")      // stdout, sem quebra de linha (barras de progresso com retorno de carro)
+processo.ehTerminal(1)                   // stdout é um terminal com sequências ANSI? (0: stdin, 2: stderr)
 processo.sair(1)
 ```
 

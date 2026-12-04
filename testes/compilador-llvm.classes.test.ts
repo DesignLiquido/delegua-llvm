@@ -272,4 +272,40 @@ describe('Compilador - Classes', () => {
             "@fraco só se aplica a campos que referenciam objetos, vetores ou dicionários; 'n' é 'inteiro'."
         );
     });
+
+    it('Variável sem tipo passada a parâmetro inteiro de método é convertida, não relida como i32', async () => {
+        const resultado = await new CompiladorLLVM().compilar([
+            'classe C {',
+            '    mostrar(a: inteiro) {',
+            '        escreva(a)',
+            '    }',
+            '    contar() {',
+            '        var x = 0',
+            '        x = x + 5',
+            '        isto.mostrar(x)',
+            '    }',
+            '}',
+        ]);
+
+        expect(resultado).toContain('%load_arg_escalar = load double, ptr %x');
+        expect(resultado).toMatch(/fptosi double %load_arg_escalar to i32/);
+        expect(resultado).not.toContain('load i32, ptr %x');
+    });
+
+    it('Variável inteiro passada a parâmetro número de método é convertida', async () => {
+        const resultado = await new CompiladorLLVM().compilar([
+            'classe C {',
+            '    mostrar(a: número) {',
+            '        escreva(a)',
+            '    }',
+            '    contar() {',
+            '        var x: inteiro = 3',
+            '        isto.mostrar(x)',
+            '    }',
+            '}',
+        ]);
+
+        expect(resultado).toContain('%load_arg_escalar = load i32, ptr %x');
+        expect(resultado).toMatch(/sitofp i32 %load_arg_escalar to double/);
+    });
 });

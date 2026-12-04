@@ -7,6 +7,14 @@ void  delegua_processo_sair(int codigo);
 // Escreve o texto na saída de erro (stderr), seguido de quebra de linha.
 void  delegua_processo_escrever_erro(char* texto);
 
+// Escreve o texto na saída padrão (stdout), sem quebra de linha, e a descarrega.
+void  delegua_processo_escrever_sem_quebra(char* texto);
+
+// 1 se o descritor (0: stdin, 1: stdout, 2: stderr) é um terminal que interpreta sequências
+// ANSI (cores, retorno de carro, apagar linha); 0 se é arquivo, canal ou terminal sem esse suporte. No
+// Windows, ativa o processamento de sequências do console (restaurado ao terminar).
+int   delegua_processo_eh_terminal(int descritor);
+
 // Sistema operacional para o qual o programa foi compilado:
 // "windows", "darwin", "linux", "freebsd", "wasm" ou "desconhecido".
 char* delegua_processo_sistema_operacional(void);

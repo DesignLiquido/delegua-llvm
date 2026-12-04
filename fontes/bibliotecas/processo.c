@@ -6,6 +6,7 @@
 
 #ifdef _WIN32
     #include <windows.h>
+    #include <io.h>
 #else
     #include <errno.h>
     #include <fcntl.h>
@@ -74,6 +75,66 @@ void delegua_processo_escrever_erro(char* texto) {
     fputs(texto ? texto : "", stderr);
     fputc('\n', stderr);
     fflush(stderr);
+}
+
+void delegua_processo_escrever_sem_quebra(char* texto) {
+    fputs(texto ? texto : "", stdout);
+    fflush(stdout);
+}
+
+// ── Terminal ────────────────────────────────────────────────────────────────
+
+#ifdef _WIN32
+#ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#endif
+
+// Modos originais dos consoles de stdout e stderr, restaurados ao terminar.
+static HANDLE console_alterado[2] = { NULL, NULL };
+static DWORD modo_console_original[2] = { 0, 0 };
+static int restauracao_console_registrada = 0;
+
+static void restaurar_modos_console(void) {
+    fflush(stdout);
+    fflush(stderr);
+    for (int i = 0; i < 2; i++) {
+        if (console_alterado[i]) SetConsoleMode(console_alterado[i], modo_console_original[i]);
+    }
+}
+
+// Ativa as sequências ANSI no console do descritor 1 ou 2. Retorna 0 se o console não as aceita
+// (Windows anterior ao 10).
+static int ativar_sequencias_console(int descritor) {
+    HANDLE console = GetStdHandle(descritor == 2 ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE);
+    DWORD modo = 0;
+    if (console == NULL || console == INVALID_HANDLE_VALUE || !GetConsoleMode(console, &modo)) return 0;
+    if (modo & ENABLE_VIRTUAL_TERMINAL_PROCESSING) return 1;
+    if (!SetConsoleMode(console, modo | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) return 0;
+    int indice = descritor - 1;
+    if (!console_alterado[indice]) {
+        console_alterado[indice] = console;
+        modo_console_original[indice] = modo;
+    }
+    if (!restauracao_console_registrada) {
+        restauracao_console_registrada = 1;
+        atexit(restaurar_modos_console);
+    }
+    return 1;
+}
+#endif
+
+int delegua_processo_eh_terminal(int descritor) {
+    if (descritor < 0 || descritor > 2) return 0;
+#ifdef _WIN32
+    if (!_isatty(descritor)) return 0;
+    if (descritor == 0) return 1;
+    return ativar_sequencias_console(descritor);
+#else
+    if (!isatty(descritor)) return 0;
+    const char* termo = getenv("TERM");
+    if (termo && strcmp(termo, "dumb") == 0) return 0;
+    return 1;
+#endif
 }
 
 char* delegua_processo_sistema_operacional(void) {
