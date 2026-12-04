@@ -666,6 +666,9 @@ export async function chamarMetodoInstancia(
 
                 // Parâmetro escalar (ex.: `lógico` declarado no método) e argumento que é
                 // o endereço de uma variável local ou campo: passa o valor, não o endereço.
+                // Carrega com o tipo da própria variável e converte para o do parâmetro: uma
+                // variável sem tipo (`var x = 0`) é `número` (double), e lê-la como i32 pegaria
+                // os 32 bits baixos do double (0 para inteiros pequenos).
                 if (
                     tipoParamEsperado &&
                     !tipoEhPonteiro(tipoParamEsperado) &&
@@ -673,7 +676,11 @@ export async function chamarMetodoInstancia(
                     tipoEhPonteiro(valVE.getType()) &&
                     ((construtorInstVE === llvm.AllocaInst || construtorInstVE === llvm.GlobalVariable) || construtorInstVE === llvm.GetElementPtrInst)
                 ) {
-                    args.push(this.montador.CreateLoad(tipoParamEsperado, valVE, 'load_arg_escalar'));
+                    const tipoCarga = tipoArgEhEscalarConcreto
+                        ? this.obterTipoLlvm(argResolvido.tipo)
+                        : tipoParamEsperado;
+                    const carregado = this.montador.CreateLoad(tipoCarga, valVE, 'load_arg_escalar');
+                    args.push(this.coagirEscalar(carregado, tipoParamEsperado, 'arg_escalar'));
                     continue;
                 }
 
