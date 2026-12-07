@@ -15,9 +15,13 @@
   ],
   "scripts": {
     "deixar-codigo-bonito": "yarn prettier --config .prettierrc --write fontes/**/*.ts",
-    "empacotar": "yarn rimraf ./dist && tsc && yarn copyfiles -u 1 \"fontes/bibliotecas/**\" ./dist && node ferramentas/preparar-distribuicao.js",
+    "empacotar": "yarn rimraf ./dist && yarn gerar-definicoes-modulos && tsc && yarn copyfiles -u 1 \"fontes/bibliotecas/**\" ./dist && node ferramentas/preparar-distribuicao.js",
     "testes-unitarios": "jest --coverage",
+    "gerar-definicoes-modulos": "ts-node ferramentas/gerar-definicoes-modulos.ts",
     "executar": "ts-node fontes/ilc.ts"
+  },
+  "delegua": {
+    "definicoesModulos": "./definicoes-modulos.json"
   },
   "repository": {
     "type": "git",

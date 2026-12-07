@@ -1,6 +1,7 @@
 import llvm from '@designliquido/llvm-bindings';
 import type { CompiladorLLVM } from '../compilador-llvm';
 import { EntradaFuncaoModulo } from '../interfaces/entrada-funcao-modulo';
+import { DefinicaoModulo } from '../definicoes-modulos/tipos';
 
 export type RegistradorFuncaoModulo = (
     nomeCFunc: string,
@@ -46,5 +47,25 @@ export function criarRegistradorFuncaoModulo(compilador: CompiladorLLVM): Regist
         const tipo = llvm.FunctionType.get(paraLlvm(tipoRetorno), tiposParametros.map(paraLlvm), false);
         const callee = compilador.modulo.getOrInsertFunction(nomeCFunc, tipo);
         return { callee, tiposParametros, tipoRetorno };
+    };
+}
+
+/**
+ * Cria o registrador de um módulo a partir de sua definição (`definicoes-modulos/`):
+ * declara as funções C e monta a entrada do módulo no mapaModulos.
+ */
+export function registradorDeModulo(definicao: DefinicaoModulo): (this: CompiladorLLVM) => void {
+    return function (this: CompiladorLLVM): void {
+        const reg = criarRegistradorFuncaoModulo(this);
+        const funcoes = new Map<string, EntradaFuncaoModulo>();
+        for (const [nomeMembro, membro] of Object.entries(definicao.membros)) {
+            const entrada = reg(
+                membro.funcaoC,
+                membro.argumentos.map((argumento) => argumento.tipo),
+                membro.tipoRetorno
+            );
+            funcoes.set(nomeMembro, membro.ehValor ? { ...entrada, ehValor: true } : entrada);
+        }
+        this.mapaModulos.set(definicao.nome, funcoes);
     };
 }

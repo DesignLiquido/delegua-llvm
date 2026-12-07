@@ -42,8 +42,9 @@ for (const campo of ['main', 'types']) {
 
 fs.writeFileSync(path.join(dist, 'package.json'), JSON.stringify(pacote, null, 2) + '\n');
 
-for (const arquivo of ['LICENSE', 'README.md']) {
+// definicoes-modulos.json: assinaturas dos módulos embutidos, lidas por editores (package.json: delegua.definicoesModulos).
+for (const arquivo of ['LICENSE', 'README.md', 'definicoes-modulos.json']) {
     fs.copyFileSync(path.join(raiz, arquivo), path.join(dist, arquivo));
 }
 
-console.log(`dist/ preparado: bin ${JSON.stringify(pacote.bin)}, LICENSE e README.md copiados.`);
+console.log(`dist/ preparado: bin ${JSON.stringify(pacote.bin)}, LICENSE, README.md e definicoes-modulos.json copiados.`);
