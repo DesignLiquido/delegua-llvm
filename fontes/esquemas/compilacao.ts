@@ -1,6 +1,6 @@
-import { DefinicaoPropriedade } from '@designliquido/delprops';
+import { DefinicaoPropriedadeInterface } from '@designliquido/delprops';
 
-const esquemaCompilacao: DefinicaoPropriedade[] = [
+const esquemaCompilacao: DefinicaoPropriedadeInterface[] = [
     {
         nome: 'arquivoSaida',
         tipo: 'texto',
