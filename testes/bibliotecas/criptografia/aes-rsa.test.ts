@@ -105,7 +105,7 @@ describe('Compilador - delegua-criptografia F.1c: AES-256-GCM e RSA', () => {
             const compilador = new CompiladorLLVM();
             const resultado = await compilador.compilar([
                 'var cript = importar("criptografia")',
-                'var valido: inteiro = cript.verificarAssinaturaRsa("documento", "assinatura-hex", "chave-publica-pem")',
+                'var valido: lógico = cript.verificarAssinaturaRsa("documento", "assinatura-hex", "chave-publica-pem")',
                 'escreva(valido)',
             ]);
             expect(resultado).toBeTruthy();
@@ -119,7 +119,7 @@ describe('Compilador - delegua-criptografia F.1c: AES-256-GCM e RSA', () => {
                 'var priv: texto = cript.gerarChavePrivadaRsa(2048)',
                 'var pub: texto = cript.derivarChavePublicaRsa(priv)',
                 'var assinatura: texto = cript.assinarRsa("doc", priv)',
-                'var valido: inteiro = cript.verificarAssinaturaRsa("doc", assinatura, pub)',
+                'var valido: lógico = cript.verificarAssinaturaRsa("doc", assinatura, pub)',
                 'escreva(valido)',
             ]);
             expect(resultado).toBeTruthy();

@@ -168,8 +168,8 @@ escreva(criptografia.sha256("Olá Mundo"))
         verificarAssinaturaRsa: {
             funcaoC: 'delegua_cript_rsa_verificar',
             argumentos: [{ nome: 'texto', tipo: 'texto' }, { nome: 'assinatura', tipo: 'texto' }, { nome: 'chavePublica', tipo: 'texto' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se a assinatura (hexadecimal) do texto é válida para a chave pública RSA; 0 caso contrário.',
+            tipoRetorno: 'lógico',
+            documentacao: 'Se a assinatura (hexadecimal) do texto é válida para a chave pública RSA.',
         },
     },
 };

@@ -39,7 +39,7 @@ describe('Compilador - Biblioteca delegua-arquivos (Fase B.1)', () => {
             const compilador = new CompiladorLLVM();
             const resultado = await compilador.compilar([
                 'var arq = importar("arquivos")',
-                'var existe: inteiro = arq.diretorioExiste("./pasta")',
+                'var existe: lógico = arq.diretorioExiste("./pasta")',
                 'escreva(existe)',
             ]);
             expect(resultado).toBeTruthy();
@@ -50,7 +50,7 @@ describe('Compilador - Biblioteca delegua-arquivos (Fase B.1)', () => {
             const compilador = new CompiladorLLVM();
             const resultado = await compilador.compilar([
                 'var arq = importar("arquivos")',
-                'var ok: inteiro = arq.eArquivo("./arquivo.txt")',
+                'var ok: lógico = arq.eArquivo("./arquivo.txt")',
                 'escreva(ok)',
             ]);
             expect(resultado).toBeTruthy();
@@ -61,7 +61,7 @@ describe('Compilador - Biblioteca delegua-arquivos (Fase B.1)', () => {
             const compilador = new CompiladorLLVM();
             const resultado = await compilador.compilar([
                 'var arq = importar("arquivos")',
-                'var ok: inteiro = arq.eDiretorio("./pasta")',
+                'var ok: lógico = arq.eDiretorio("./pasta")',
                 'escreva(ok)',
             ]);
             expect(resultado).toBeTruthy();

@@ -25,20 +25,20 @@ escreva(arquivos.lerTexto("saida.txt"))
         diretorioExiste: {
             funcaoC: 'delegua_arq_diretorio_existe',
             argumentos: [{ nome: 'caminhoArquivo', tipo: 'texto' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se o caminho existe e é um diretório; 0 caso contrário.',
+            tipoRetorno: 'lógico',
+            documentacao: 'Se o caminho existe e é um diretório.',
         },
         eArquivo: {
             funcaoC: 'delegua_arq_e_arquivo',
-            argumentos: [{ nome: 'caminho', tipo: 'texto' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se o caminho existe e é um arquivo; 0 caso contrário.',
+            argumentos: [{ nome: 'caminhoArquivo', tipo: 'texto' }],
+            tipoRetorno: 'lógico',
+            documentacao: 'Se o caminho existe e é um arquivo.',
         },
         eDiretorio: {
             funcaoC: 'delegua_arq_e_diretorio',
-            argumentos: [{ nome: 'caminho', tipo: 'texto' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se o caminho existe e é um diretório; 0 caso contrário.',
+            argumentos: [{ nome: 'caminhoArquivo', tipo: 'texto' }],
+            tipoRetorno: 'lógico',
+            documentacao: 'Se o caminho existe e é um diretório.',
         },
         paraTexto: {
             funcaoC: 'delegua_arq_para_texto',
@@ -67,14 +67,14 @@ escreva(arquivos.lerTexto("saida.txt"))
         instanciaEArquivo: {
             funcaoC: 'delegua_arq_instancia_e_arquivo',
             argumentos: [{ nome: 'arquivo', tipo: 'opaco:arquivo' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se o arquivo aberto é um arquivo; 0 caso contrário.',
+            tipoRetorno: 'lógico',
+            documentacao: 'Se o arquivo aberto é um arquivo.',
         },
         instanciaEDiretorio: {
             funcaoC: 'delegua_arq_instancia_e_diretorio',
             argumentos: [{ nome: 'arquivo', tipo: 'opaco:arquivo' }],
-            tipoRetorno: 'inteiro',
-            documentacao: '1 se o arquivo aberto é um diretório; 0 caso contrário.',
+            tipoRetorno: 'lógico',
+            documentacao: 'Se o arquivo aberto é um diretório.',
         },
         liberar: {
             funcaoC: 'delegua_arq_liberar',

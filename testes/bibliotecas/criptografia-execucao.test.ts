@@ -146,7 +146,7 @@ descrever('Módulo criptografia - execução', () => {
         expect(decifrado.toString()).toBe('olá');
         expect(crypto.verify('sha256', Buffer.from('mensagem'), publica, Buffer.from(assinatura, 'hex'))).toBe(true);
         expect(idaEVolta).toBe('ida e volta');
-        expect(verificada).toMatch(/^(1|verdadeiro)$/);
+        expect(verificada).toBe('verdadeiro');
     });
 
     it.each([1024, 2048, 3072])('RSA de %i bits com chaves do Node.js', (bits: number) => {
@@ -166,10 +166,10 @@ descrever('Módulo criptografia - execução', () => {
             'escreva(cript.assinarRsa("mensagem", pkcs8))',
             'escreva(cript.assinarRsa("mensagem", pkcs1))',
             'escreva(cript.derivarChavePublicaRsa(pkcs1) == publica)',
-            `var valida: inteiro = cript.verificarAssinaturaRsa("mensagem", "${assinatura}", publica)`,
-            `var invalida: inteiro = cript.verificarAssinaturaRsa("outra", "${assinatura}", publica)`,
-            'se valida == 1 { escreva("válida") } senao { escreva("inválida") }',
-            'se invalida == 1 { escreva("válida") } senao { escreva("inválida") }',
+            `var valida: lógico = cript.verificarAssinaturaRsa("mensagem", "${assinatura}", publica)`,
+            `var invalida: lógico = cript.verificarAssinaturaRsa("outra", "${assinatura}", publica)`,
+            'se valida { escreva("válida") } senao { escreva("inválida") }',
+            'se invalida { escreva("válida") } senao { escreva("inválida") }',
             'var semChave: texto = cript.descriptografarRsa("00", "não é uma chave")',
             'escreva(semChave == nulo)',
             `var longo: texto = cript.criptografarRsa(${texto('x'.repeat(bits / 8))}, publica)`,
