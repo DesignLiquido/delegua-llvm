@@ -43,6 +43,7 @@ descrever('Condições - execução', () => {
     it('variáveis sem tipo com resultados inteiro e lógico de módulos', () => {
         const saida = executar('modulos', [
             'var arquivos = importar("arquivos")',
+            'var memoria = importar("memoria")',
             'var sim = arquivos.eDiretorio(".")',
             'var nenhum = arquivos.eDiretorio("nao-existe")',
             'var existe = arquivos.existe(".")',
@@ -55,14 +56,15 @@ descrever('Condições - execução', () => {
             'escreva(nao sim)',
             'escreva(sim ? "ternário sim" : "errado")',
             'escreva(nenhum ? "errado" : "ternário não")',
-            'escreva(-sim)',
-            'var contador = arquivos.eDiretorio(".")',
+            'var tamanho = memoria.tamanhoPonteiro()',
+            'escreva(-tamanho)',
+            'var contador = memoria.tamanhoPonteiro()',
             'contador++',
             'escreva(contador)',
             'contador--',
             'contador--',
             'escreva(contador)',
-            'var repete = arquivos.eDiretorio(".")',
+            'var repete = memoria.tamanhoPonteiro()',
             'enquanto repete { escreva("enquanto")',
             '    repete = 0 }',
             'repete = 1',
@@ -77,7 +79,7 @@ descrever('Condições - execução', () => {
             'escreva(f())',
         ]);
         expect(saida).toEqual([
-            'se sim', 'se não', 'existe', 'nao nenhum', 'falso', 'ternário sim', 'ternário não', '-1', '2', '0',
+            'se sim', 'se não', 'existe', 'nao nenhum', 'falso', 'ternário sim', 'ternário não', '-8', '9', '7',
             'enquanto', 'para', 'fazer', 'função',
         ]);
     });
