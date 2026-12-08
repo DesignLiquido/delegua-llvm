@@ -38,6 +38,7 @@
     "commander": "^12.1.0"
   },
   "devDependencies": {
+    "@designliquido/delegua-node": "^1.26.0",
     "@types/estree": "^1.0.8",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.9.0",
