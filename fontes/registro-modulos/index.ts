@@ -13,7 +13,7 @@ import {
     moduloProcesso,
     moduloRede,
     moduloTempo,
-} from '../definicoes-modulos';
+} from '../definicoes-modulos/index';
 import { registradorDeModulo } from './registrador';
 
 // Cada módulo é declarado a partir de sua definição em `definicoes-modulos/`.
