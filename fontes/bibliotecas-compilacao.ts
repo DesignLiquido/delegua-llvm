@@ -48,7 +48,7 @@ const MAPA_MODULOS: Map<string, BibliotecaCompilacao> = new Map([
             },
         },
     ],
-    ['dados', { arquivosC: ['dados.c'], flagsLink: [] }],
+    ['dados', { arquivosC: ['dados.c', 'csv.c'], flagsLink: [] }],
     // CommandLineToArgvW (shell32) no Windows, para ler os argumentos em UTF-16.
     ['argumentos', { arquivosC: ['argumentos.c'], flagsLink: [], flagsLinkPorSistema: { windows: ['-lshell32'] } }],
     ['processo', { arquivosC: ['processo.c'], flagsLink: [] }],
@@ -64,12 +64,70 @@ export function ehModuloEmbutido(nome: string): boolean {
     return MAPA_MODULOS.has(nome);
 }
 
+function removerComentarios(linhasCodigo: string[]): string[] {
+    const resultado: string[] = [];
+    let emBloco = false;
+
+    for (const linha of linhasCodigo) {
+        let limpa = '';
+        let emTexto: string | null = null;
+        let i = 0;
+
+        while (i < linha.length) {
+            const ch = linha[i];
+            const prox = linha[i + 1];
+
+            if (emBloco) {
+                if (ch === '*' && prox === '/') {
+                    emBloco = false;
+                    i += 2;
+                    continue;
+                }
+                i++;
+                continue;
+            }
+
+            if (emTexto) {
+                limpa += ch;
+                if (ch === '\\' && prox !== undefined) {
+                    limpa += prox;
+                    i += 2;
+                    continue;
+                }
+                if (ch === emTexto) {
+                    emTexto = null;
+                }
+                i++;
+                continue;
+            }
+
+            if (ch === '/' && prox === '/') {
+                break;
+            }
+            if (ch === '/' && prox === '*') {
+                emBloco = true;
+                i += 2;
+                continue;
+            }
+            if (ch === '"' || ch === "'") {
+                emTexto = ch;
+            }
+            limpa += ch;
+            i++;
+        }
+
+        resultado.push(limpa);
+    }
+
+    return resultado;
+}
+
 export function detectarModulosImportados(linhasCodigo: string[]): string[] {
     const modulos: Set<string> = new Set();
     const regex = /importar\s*\(\s*['"](\w+)['"]\s*\)/;
     const regexDe = /importar\s+.*\s+de\s+['"](\w+)['"]/;
 
-    for (const linha of linhasCodigo) {
+    for (const linha of removerComentarios(linhasCodigo)) {
         const match = regex.exec(linha) || regexDe.exec(linha);
         if (match) {
             modulos.add(match[1]);
