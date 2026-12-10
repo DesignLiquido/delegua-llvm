@@ -82,6 +82,7 @@ import { ContinuarQuebra, SustarQuebra } from '@designliquido/delegua/quebras';
 import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/llvm-bindings';
 
 import { AnalisadorSemanticoLLVM } from './analisador-semantico/analisador-semantico';
+import { detectarModulosImportados } from './bibliotecas-compilacao';
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
 import { funcaoPodeSerChamadaDireto, tipoVetorInferido, vetorComoQualquer, vetorParaTipo } from './vetores-tipados';
@@ -5793,13 +5794,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
 
         // Detecta módulos importados para registrar apenas as funções necessárias.
-        const modulosImportados = new Set<string>();
-        const regexImportar = /importar\s*\(\s*['"](\w+)['"]\s*\)/;
-        const regexDe = /importar\s+.*\s+de\s+['"](\w+)['"]/;
-        for (const linha of codigo) {
-            const match = regexImportar.exec(linha) || regexDe.exec(linha);
-            if (match) modulosImportados.add(match[1]);
-        }
+        const modulosImportados = new Set<string>(detectarModulosImportados(codigo));
         // Módulos usados por arquivos e pacotes importados também precisam ser registrados.
         contextoResolucao.modulosEmbutidos.forEach((modulo) => modulosImportados.add(modulo));
         modulosImportados.forEach((modulo) => this.modulosUtilizados.add(modulo));

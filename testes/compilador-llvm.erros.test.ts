@@ -40,4 +40,17 @@ describe('Compilador - Erros', () => {
         ])).rejects.toThrow("Erro sintático: Variável não definida: 'naoDeclarada'.");
     });
 
+    it('Comentários com importar não devem registrar módulos nativos falsamente', async () => {
+        const compilador = new CompiladorLLVM();
+
+        await compilador.compilar([
+            '// importar tudo como http de "http"',
+            '/* var d = importar("dados") */',
+            'escreva("ok")',
+        ]);
+
+        expect(compilador.modulosUtilizados.has('http')).toBe(false);
+        expect(compilador.modulosUtilizados.has('dados')).toBe(false);
+    });
+
 });
