@@ -81,6 +81,7 @@ import { ConstrutoInterface, ParametroInterface, VisitanteDeleguaInterface } fro
 import { ContinuarQuebra, SustarQuebra } from '@designliquido/delegua/quebras';
 import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/llvm-bindings';
 
+import { AnalisadorSemanticoLLVM } from './analisador-semantico/analisador-semantico';
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
 import { funcaoPodeSerChamadaDireto, tipoVetorInferido, vetorComoQualquer, vetorParaTipo } from './vetores-tipados';
@@ -5784,6 +5785,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         // O núcleo tipa literais decimais como `real`; para o compilador, é `número`.
         normalizarTiposReais(todasDeclaracoes);
         normalizarVetoresSemElemento(todasDeclaracoes);
+
+        const analisadorSemantico = new AnalisadorSemanticoLLVM();
+        const diagnosticosSemanticos = analisadorSemantico.analisar(todasDeclaracoes, this.mapaHashParaCaminho);
+        if (diagnosticosSemanticos.length > 0) {
+            throw AnalisadorSemanticoLLVM.paraErroCompilador(diagnosticosSemanticos[0]);
+        }
 
         // Detecta módulos importados para registrar apenas as funções necessárias.
         const modulosImportados = new Set<string>();
