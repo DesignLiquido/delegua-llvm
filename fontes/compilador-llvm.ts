@@ -77,7 +77,6 @@ import {
     Extensao,
     InterfaceDeclaracao,
 } from '@designliquido/delegua';
-import { lerMetadadosClasse, lerMetadadosMetodo } from '@designliquido/delegua/ffi';
 import { ConstrutoInterface, ParametroInterface, VisitanteDeleguaInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/llvm-bindings';
 
@@ -95,7 +94,7 @@ import {
     vetorParaTipo,
 } from './vetores/vetores-tipados';
 import { normalizarVetoresSemElemento } from './vetores/vetores-sem-elemento';
-import { AvaliadorSintaticoComTipagem, DicionarioDialeto, ListaCompreensaoDialeto, OperandoInterface, PassesModuloComRun, TipoDeDialeto } from './interfaces';
+import { AvaliadorSintaticoComTipagem, OperandoInterface, PassesModuloComRun, TipoDeDialeto } from './interfaces';
 
 import { EntradaFuncaoModulo } from './interfaces/entrada-funcao-modulo';
 import {
@@ -140,7 +139,6 @@ import {
     idsDescendentes,
     mensagemDeExcecao,
     registrarClasseExcecao,
-    NOME_CLASSE_EXCECAO,
     textoDeObjetoLancado,
 } from './excecoes';
 import {
@@ -161,15 +159,7 @@ import {
     tipoEhDicionario,
     normalizarTiposReais,
     tipoElementoVetor,
-    definirTipoPrevalente,
-    normalizarParaTipoInteiro,
-    ehValorLlvm,
     tipoEhPonteiro,
-    operandoEhInteiro,
-    operandoEhPonteiroOuTexto,
-    expressaoEhLiteralInteiro,
-    criarConstanteInteira,
-    substituirParametrosAnteriores,
 } from './ajudantes';
 
 import {
@@ -254,7 +244,6 @@ import {
     obterDescritorQualquer,
     operandoComoQualquer,
     operarQualquer,
-    tipoOperacaoComQualquer,
     veracidadeQualquer,
 } from './qualquer';
 import { resolverTipoDeConstruto } from './resolucao-tipos';
@@ -335,7 +324,6 @@ import {
     compilarExpressaoDeAtribuicao,
     resolverGepPropriedadeAlvo,
     compilarExpressaoDefinirValor,
-    OPERADORES_COMPOSTOS,
 } from './atribuicoes/atribuicoes';
 import {
     compilarExpressaoAcessoIndiceVariavel,
@@ -387,6 +375,48 @@ import {
     ehLeituraDeDicionario,
     formatoNumericoPeloTipoLlvm,
 } from './escrita/escreva';
+
+import {
+    compilarExpressaoDeChamada,
+    agruparArgumentosVariadicos,
+    resolverPonteiroDeFuncao,
+    compilarLambda,
+    carregarArgumentoTexto,
+    carregarArgumentoInteiro,
+    chamarAleatorioEntre,
+    carregarArgumentoNumero,
+    carregarArgumentoLogicoComoInteiro,
+} from './chamadas/chamadas';
+import {
+    compilarExpressaoBinaria,
+    compilarExpressaoLogica,
+    compilarExpressaoUnaria,
+    compilarExpressaoAgrupamento,
+} from './expressoes/operadores';
+import {
+    compilarDeclaracaoClasse,
+    tipoRetornoMetodo,
+    compilarExpressaoSuper,
+} from './declaracoes/classes';
+import {
+    compilarExpressaoVetor,
+    elementosVetorSaoQualquer,
+    compilarExpressaoDicionario,
+    compilarExpressaoListaCompreensao,
+} from './expressoes/literais-colecoes';
+import {
+    compilarDeclaracaoDefinicaoFuncao,
+    declararPrototipoFuncao,
+    compilarCorpoFuncao,
+    inferirTipoRetornoCorpo,
+    compilarExpressaoRetornar,
+    compilarExpressaoFuncaoConstruto,
+} from './funcoes/definicao';
+import {
+    compilarExpressaoAcessoMetodo,
+    compilarExpressaoAcessoMetodoOuPropriedade,
+    compilarExpressaoAcessoPropriedade,
+} from './expressoes/acesso-membros';
 
 export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // Métodos implementados como mixins (ver as atribuições ao protótipo no fim do arquivo).
@@ -877,6 +907,42 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     ehLeituraDeDicionario: typeof ehLeituraDeDicionario;
     formatoNumericoPeloTipoLlvm: typeof formatoNumericoPeloTipoLlvm;
 
+    // chamadas/chamadas.ts
+    compilarExpressaoDeChamada: typeof compilarExpressaoDeChamada;
+    agruparArgumentosVariadicos: typeof agruparArgumentosVariadicos;
+    resolverPonteiroDeFuncao: typeof resolverPonteiroDeFuncao;
+    compilarLambda: typeof compilarLambda;
+    carregarArgumentoTexto: typeof carregarArgumentoTexto;
+    carregarArgumentoInteiro: typeof carregarArgumentoInteiro;
+    chamarAleatorioEntre: typeof chamarAleatorioEntre;
+    carregarArgumentoNumero: typeof carregarArgumentoNumero;
+    carregarArgumentoLogicoComoInteiro: typeof carregarArgumentoLogicoComoInteiro;
+    // expressoes/operadores.ts
+    compilarExpressaoBinaria: typeof compilarExpressaoBinaria;
+    compilarExpressaoLogica: typeof compilarExpressaoLogica;
+    compilarExpressaoUnaria: typeof compilarExpressaoUnaria;
+    compilarExpressaoAgrupamento: typeof compilarExpressaoAgrupamento;
+    // declaracoes/classes.ts
+    compilarDeclaracaoClasse: typeof compilarDeclaracaoClasse;
+    tipoRetornoMetodo: typeof tipoRetornoMetodo;
+    compilarExpressaoSuper: typeof compilarExpressaoSuper;
+    // expressoes/literais-colecoes.ts
+    compilarExpressaoVetor: typeof compilarExpressaoVetor;
+    elementosVetorSaoQualquer: typeof elementosVetorSaoQualquer;
+    compilarExpressaoDicionario: typeof compilarExpressaoDicionario;
+    compilarExpressaoListaCompreensao: typeof compilarExpressaoListaCompreensao;
+    // funcoes/definicao.ts
+    compilarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
+    declararPrototipoFuncao: typeof declararPrototipoFuncao;
+    compilarCorpoFuncao: typeof compilarCorpoFuncao;
+    inferirTipoRetornoCorpo: typeof inferirTipoRetornoCorpo;
+    compilarExpressaoRetornar: typeof compilarExpressaoRetornar;
+    compilarExpressaoFuncaoConstruto: typeof compilarExpressaoFuncaoConstruto;
+    // expressoes/acesso-membros.ts
+    compilarExpressaoAcessoMetodo: typeof compilarExpressaoAcessoMetodo;
+    compilarExpressaoAcessoMetodoOuPropriedade: typeof compilarExpressaoAcessoMetodoOuPropriedade;
+    compilarExpressaoAcessoPropriedade: typeof compilarExpressaoAcessoPropriedade;
+
     constructor() {
         this.lexador = new Lexador();
         this.avaliadorSintatico = new AvaliadorSintatico();
@@ -930,75 +996,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
             return this.veracidadeQualquer(valor);
         }
         return valor;
-    }
-
-    /**
-     * Com um parâmetro variádico no fim (`...resto`), agrupa os argumentos a partir dele num
-     * literal de vetor de `qualquer`; sem ele, devolve os argumentos como estão.
-     */
-    agruparArgumentosVariadicos(
-        argumentos: ConstrutoInterface[],
-        parametros: ParametroInterface[],
-        hashArquivo: number,
-        linha: number
-    ): ConstrutoInterface[] {
-        const ultimo = parametros?.[parametros.length - 1];
-        if (ultimo?.abrangencia !== 'multiplo') return [...argumentos];
-        const fixos = argumentos.slice(0, parametros.length - 1);
-        const restantes = argumentos.slice(parametros.length - 1);
-        return [...fixos, new Vetor(hashArquivo, linha, restantes, 'qualquer[]')];
-    }
-
-    /**
-     * Elementos de um literal de vetor guardados como `qualquer`: algum é `qualquer`, ou há tipos
-     * diferentes entre eles (números inteiros e reais contam como o mesmo tipo).
-     */
-    protected elementosVetorSaoQualquer(valores: ConstrutoInterface[]): boolean {
-        const normalizar = (tipo: string) =>
-            ['inteiro', 'número', 'numero', 'longo', 'real'].includes(tipo) ? 'número' : tipoEhVetor(tipo) ? 'vetor' : tipo;
-        const tipos = new Set<string>();
-        for (const valor of valores) {
-            const tipo = this.resolverTipoConstruto(valor);
-            if (tipo === 'qualquer') return true;
-            // Literal nulo não define o tipo dos demais.
-            if (tipo && tipo !== 'nulo') tipos.add(normalizar(tipo));
-        }
-        return tipos.size > 1;
-    }
-
-    /**
-     * Tipo de retorno de um método. Sem tipo declarado, o avaliador às vezes informa `vazio` mesmo
-     * com `retorna valor` no corpo: o método devolve então `qualquer` (valor etiquetado).
-     */
-    protected tipoRetornoMetodo(funcao: FuncaoConstruto, ehConstrutor: boolean): string {
-        if (ehConstrutor) return 'vazio';
-        const tipo = funcao.tipo ?? this.inferirTipoRetornoCorpo(funcao.corpo);
-        if (tipo === 'vazio' && this.inferirTipoRetornoCorpo(funcao.corpo) !== 'vazio') return 'qualquer';
-        if (tipo === 'nulo' && !funcao.tipoExplicito) return 'qualquer';
-        return tipo;
-    }
-
-    /**
-     * 'vazio' se nenhum `retorna valor` aparece no corpo; senão um tipo não vazio. Percorre todas
-     * as instruções aninhadas (`se`, `senão`, `enquanto`, `escolha`, `tente`...), mas não entra
-     * em funções anônimas, cujos `retorna` são delas.
-     */
-    protected inferirTipoRetornoCorpo(corpo: Declaracao[]): string {
-        if (!corpo) return 'vazio';
-        const visitados = new Set<unknown>();
-        const temRetornoComValor = (no: any): boolean => {
-            if (!no || typeof no !== 'object' || visitados.has(no)) return false;
-            visitados.add(no);
-            if (Array.isArray(no)) return no.some(temRetornoComValor);
-            if (no instanceof FuncaoConstruto) return false;
-            if (no instanceof Retorna) return no.valor != null;
-            for (const chave of Object.keys(no)) {
-                const valor = no[chave];
-                if (valor && typeof valor === 'object' && temRetornoComValor(valor)) return true;
-            }
-            return false;
-        };
-        return temRetornoComValor(corpo) ? 'lógico' : 'vazio';
     }
 
     // Guarda um valor em uma VariavelEscopo (ou faz nothing se o destino não for ponteiro).
@@ -1092,244 +1089,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarDeclaracaoClasse(declaracao: Classe): Promise<any> {
-        const nomeClasse = declaracao.simbolo.lexema;
-        // Classe estrangeira com @definicao: emite `declare` via getOrInsertFunction
-        // e registra no mapaModulos para despacho sem ponteiro self.
-        if (declaracao.estrangeira) {
-            // Campos: a classe estrangeira também descreve uma estrutura C (ver ffi/compilacao-ffi.ts).
-            if (declaracao.propriedades?.length) {
-                this.registrarEstruturaEstrangeira(declaracao);
-                this.classesEstrangeiras.add(nomeClasse);
-                if (!this.mapaModulos.has(nomeClasse)) this.mapaModulos.set(nomeClasse, new Map());
-            }
-            const meta = lerMetadadosClasse(declaracao.decoradores);
-            if (meta) {
-                // biblioteca="nativo": os símbolos vêm das fontes C do próprio pacote
-                // ("nativo.fontes" no pacoteca.jsonc), compiladas junto com o programa —
-                // não há biblioteca do sistema para ligar.
-                if (meta.biblioteca !== CompiladorLLVM.BIBLIOTECA_NATIVA_PACOTE) {
-                    this.bibliotecasEstrangeiras.add(meta.biblioteca);
-                }
-                this.classesEstrangeiras.add(nomeClasse);
-                const funcoes = new Map<string, EntradaFuncaoModulo>();
-                for (const metodo of declaracao.metodos) {
-                    const nomeMetodo = metodo.simbolo.lexema;
-                    const metaMetodo = lerMetadadosMetodo(metodo.decoradores, nomeMetodo, meta.prefixo);
-                    const tiposParams = (metodo.funcao?.parametros ?? []).map(p => p.tipoDado ?? 'vazio');
-                    const tipoRetorno = metodo.tipo ?? 'vazio';
-                    const tiposLlvm = tiposParams.map(t => this.tipoFFIParaLlvm(t));
-                    const tipoRetornoLlvm = this.tipoFFIParaLlvm(tipoRetorno);
-                    const tipoFuncao = llvm.FunctionType.get(tipoRetornoLlvm, tiposLlvm, false);
-                    const callee = this.modulo.getOrInsertFunction(metaMetodo.simbolo, tipoFuncao);
-                    funcoes.set(nomeMetodo, { callee, tiposParametros: tiposParams, tipoRetorno });
-                }
-                this.mapaModulos.set(nomeClasse, funcoes);
-                this.metodosClasse.set(nomeClasse, new Map(
-                    [...funcoes.entries()].map(([nome, e]) => [nome, e.tipoRetorno === 'byte' ? 'inteiro' : e.tipoRetorno])
-                ));
-            }
-            return;
-        }
-
-        // Detecta superclasse (primeira entrada em superClasses, se existir).
-        const superClasseRef = declaracao.superClasses?.[0] as { simbolo?: { lexema?: string }; tipo?: string };
-        const nomeSuperClasse: string | null = superClasseRef?.simbolo?.lexema ?? superClasseRef?.tipo ?? null;
-        const temSuperClasseRegistrada = !!nomeSuperClasse && this.indicesPropriedades.has(nomeSuperClasse);
-
-        this.idClasse.set(nomeClasse, this.proximoIdClasse++);
-        this.interfacesDaClasse.set(nomeClasse, (declaracao.implementa ?? []).map((simbolo) => simbolo.lexema));
-
-        // 1. Coletar tipos LLVM das propriedades e construir o struct.
-        //    Com herança plana: campos do pai vêm primeiro, depois os próprios.
-        const tiposPropsLlvm: llvm.Type[] = [];
-        const mapaIndices: Map<string, number> = new Map();
-        const mapaTipos: Map<string, string> = new Map();
-
-        if (temSuperClasseRegistrada) {
-            const indicesPai = this.indicesPropriedades.get(nomeSuperClasse);
-            const tiposPai = this.tiposPropriedades.get(nomeSuperClasse);
-            // Ordena pelo índice para garantir a ordem original dos campos.
-            const camposPai = [...indicesPai.entries()].sort((a, b) => a[1] - b[1]);
-            for (const [nomeCampo] of camposPai) {
-                const tipoCampo = tiposPai.get(nomeCampo);
-                tiposPropsLlvm.push(this.obterTipoLlvm(tipoCampo));
-                mapaIndices.set(nomeCampo, tiposPropsLlvm.length - 1);
-                mapaTipos.set(nomeCampo, tipoCampo);
-            }
-        } else {
-            // Classe raiz (sem superclasse registrada): reserva o campo 0 oculto com o id de
-            // identidade em tempo de execução (usado por eInstanciaDe). Subclasses herdam este
-            // campo automaticamente pelo laço de cópia de campos do pai, acima.
-            tiposPropsLlvm.push(this.obterTipoLlvm('inteiro'));
-            mapaIndices.set('__tipoId', tiposPropsLlvm.length - 1);
-            mapaTipos.set('__tipoId', 'inteiro');
-        }
-
-        // Campos @fraco (referência fraca, Fase 4.2): herdados da superclasse + próprios.
-        const camposFracos = new Set<string>(
-            temSuperClasseRegistrada ? this.camposFracosArc.get(nomeSuperClasse) ?? [] : []
-        );
-        for (const propriedade of declaracao.propriedades) {
-            const tipoProp = propriedade.tipo || 'número';
-            tiposPropsLlvm.push(this.obterTipoLlvm(tipoProp));
-            mapaIndices.set(propriedade.nome.lexema, tiposPropsLlvm.length - 1);
-            mapaTipos.set(propriedade.nome.lexema, tipoProp);
-            const decoradorFraco = (propriedade.decoradores ?? []).find(
-                (decorador) => decorador?.nome === '@fraco' || decorador?.nome === 'fraco'
-            );
-            if (decoradorFraco) {
-                if (!this.tipoGerenciadoArc(tipoProp) || tipoProp === 'texto') {
-                    const erroFraco = new ErroCompilador(
-                        `@fraco só se aplica a campos que referenciam objetos, vetores ou dicionários; '${propriedade.nome.lexema}' é '${tipoProp}'.`
-                    );
-                    erroFraco.linha = decoradorFraco.linha ?? propriedade.nome.linha;
-                    throw erroFraco;
-                }
-                camposFracos.add(propriedade.nome.lexema);
-            }
-        }
-        this.camposFracosArc.set(nomeClasse, camposFracos);
-
-        const tipoStruct = llvm.StructType.create(this.contexto, nomeClasse);
-        tipoStruct.setBody(tiposPropsLlvm);
-
-        this.registroClasses.set(nomeClasse, tipoStruct);
-        this.indicesPropriedades.set(nomeClasse, mapaIndices);
-        this.tiposPropriedades.set(nomeClasse, mapaTipos);
-
-        if (!this.classesComMarcadorTipo.has(nomeClasse)) {
-            const tipoFuncaoMarcador = llvm.FunctionType.get(
-                llvm.Type.getVoidTy(this.contexto),
-                [llvm.PointerType.get(this.contexto, 0)],
-                false
-            );
-            llvm.Function.Create(
-                tipoFuncaoMarcador,
-                llvm.Function.LinkageTypes.ExternalLinkage,
-                `__delegua_tipo_${nomeClasse}`,
-                this.modulo
-            );
-            this.classesComMarcadorTipo.add(nomeClasse);
-        }
-
-        // 2. Compilar cada método como função LLVM com %NomeClasse* como primeiro parâmetro
-        const tipoSelf = llvm.PointerType.get(this.contexto, 0);
-        if (!this.metodosClasse.has(nomeClasse)) {
-            this.metodosClasse.set(nomeClasse, new Map());
-        }
-        if (!this.parametrosMetodosClasse.has(nomeClasse)) {
-            this.parametrosMetodosClasse.set(nomeClasse, new Map());
-        }
-
-        // Passo 2a: pré-declarar todas as funções antes de compilar qualquer corpo,
-        // permitindo referências cruzadas entre métodos da mesma classe.
-        const funcoesMetodos = new Map<string, llvm.Function>();
-        for (const metodo of declaracao.metodos) {
-            const ehConstrutor = metodo.simbolo.lexema === 'construtor';
-            const nomeFuncaoLlvm = `${nomeClasse}_${metodo.simbolo.lexema}`;
-
-            const tiposParametros: llvm.Type[] = [tipoSelf];
-            for (const parametro of metodo.funcao.parametros) {
-                // Vetores são sempre passados por ponteiro (ptr), nunca por valor (%Vetor).
-                tiposParametros.push(
-                    tipoEhVetor(parametro.tipoDado)
-                        ? llvm.PointerType.get(this.contexto, 0)
-                        : this.obterTipoLlvm(parametro.tipoDado)
-                );
-            }
-
-            const tipoRetornoStr: string = this.tipoRetornoMetodo(metodo.funcao, ehConstrutor);
-            // 'vazio' → void; 'nulo' e 'qualquer' → ptr (null pointer / opaque any).
-            const tipoRetorno =
-                tipoRetornoStr === 'vazio'
-                    ? llvm.Type.getVoidTy(this.contexto)
-                    : this.obterTipoLlvm(tipoRetornoStr);
-
-            const tipoFuncao = llvm.FunctionType.get(tipoRetorno, tiposParametros, false);
-            const objetoLlvmFuncaoPre = llvm.Function.Create(
-                tipoFuncao,
-                llvm.Function.LinkageTypes.ExternalLinkage,
-                nomeFuncaoLlvm,
-                this.modulo
-            );
-            funcoesMetodos.set(metodo.simbolo.lexema, objetoLlvmFuncaoPre);
-            this.registrarFuncaoDeleguaArc(objetoLlvmFuncaoPre, nomeFuncaoLlvm, tipoRetornoStr);
-
-            this.metodosClasse.get(nomeClasse).set(metodo.simbolo.lexema, tipoRetornoStr);
-            this.parametrosMetodosClasse.get(nomeClasse).set(metodo.simbolo.lexema, metodo.funcao.parametros);
-        }
-
-        // Passo 2b: compilar os corpos usando as funções já declaradas.
-        for (const metodo of declaracao.metodos) {
-            const ehConstrutor = metodo.simbolo.lexema === 'construtor';
-            const objetoLlvmFuncao = funcoesMetodos.get(metodo.simbolo.lexema);
-
-            const tipoRetornoStr: string = this.tipoRetornoMetodo(metodo.funcao, ehConstrutor);
-
-            // Escopo do método: arg 0 = %self (isto), restantes = parâmetros
-            const mapaVariaveis: Map<string, VariavelEscopo> = new Map();
-            const selfArg = objetoLlvmFuncao.getArg(0);
-            mapaVariaveis.set('isto', new VariavelEscopo(selfArg, undefined, nomeClasse));
-
-            for (const [indice, parametro] of metodo.funcao.parametros.entries()) {
-                const argLlvm = objetoLlvmFuncao.getArg(indice + 1);
-                // Parâmetro sem tipo é `qualquer` (ptr*, valor etiquetado).
-                mapaVariaveis.set(parametro.nome.lexema, new VariavelEscopo(argLlvm, undefined, parametro.tipoDado ?? 'qualquer'));
-            }
-
-            this.pilhaVariaveisEscopo.empilhar(mapaVariaveis);
-            this.pilhaIsto.push(selfArg);
-            const tipoRetornoAnteriorMetodo = this.tipoRetornoFuncaoAtual;
-            this.tipoRetornoFuncaoAtual = tipoRetornoStr;
-            const linhaMetodo = (metodo.simbolo as any).linha ?? 0;
-            const hashMetodo = (metodo.simbolo as any).hashArquivo as number | undefined;
-            this.criarSubprogramaDebug(objetoLlvmFuncao, metodo.simbolo.lexema, linhaMetodo, this.obterArquivoDebugParaHash(hashMetodo));
-            // Prepara parâmetros do método para debug info; arg 0 é 'isto' (self).
-            const parametrosDebugMetodo = this.construtorDebug
-                ? metodo.funcao.parametros.map((parametro, indice) => ({
-                      arg: objetoLlvmFuncao.getArg(indice + 1),
-                      nome: parametro.nome.lexema,
-                      tipo: parametro.tipoDado ?? 'qualquer',
-                      argNo: indice + 2,
-                      linha: linhaMetodo,
-                  }))
-                : undefined;
-            await this.visitarCorpoFuncao(metodo.funcao, objetoLlvmFuncao, parametrosDebugMetodo);
-            this.finalizarSubprogramaDebug();
-            const blocoAtualMetodo = this.montador.GetInsertBlock();
-            if (blocoAtualMetodo && !blocoAtualMetodo.getTerminator()) {
-                if (tipoRetornoStr === 'vazio') {
-                    this.registrarRetornoArc(this.montador.CreateRetVoid());
-                } else if (tipoRetornoStr === 'nulo' || tipoRetornoStr === 'qualquer') {
-                    this.registrarRetornoArc(
-                        this.montador.CreateRet(llvm.Constant.getNullValue(this.montador.getPtrTy()) as unknown as llvm.Value)
-                    );
-                } else {
-                    this.montador.CreateUnreachable();
-                }
-            }
-            this.encerrarQuadroArc();
-            this.tipoRetornoFuncaoAtual = tipoRetornoAnteriorMetodo;
-            this.pilhaIsto.pop();
-            this.pilhaVariaveisEscopo.removerUltimo();
-        }
-
-        // Registra relação de herança e copia métodos herdados não sobrescritos.
-        if (nomeSuperClasse) {
-            this.superClasses.set(nomeClasse, nomeSuperClasse);
-
-            const metodosPai = this.metodosClasse.get(nomeSuperClasse);
-            if (metodosPai) {
-                const nomesPropriosFilho = new Set(declaracao.metodos.map((m) => m.simbolo.lexema));
-                for (const [nomeMetodo, tipoRetorno] of metodosPai.entries()) {
-                    if (!nomesPropriosFilho.has(nomeMetodo) && nomeMetodo !== 'construtor') {
-                        this.metodosClasse.get(nomeClasse).set(nomeMetodo, tipoRetorno);
-                    }
-                }
-            }
-        }
-
-        return Promise.resolve();
+        return this.compilarDeclaracaoClasse(declaracao);
     }
 
     async visitarDeclaracaoComentario(_: Comentario): Promise<any> {
@@ -1468,165 +1228,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoAcessoMetodo(expressao: AcessoMetodo): Promise<any> {
-        return Promise.resolve({
-            objeto: expressao.objeto,
-            nomeMetodo: expressao.nomeMetodo,
-        });
+        return this.compilarExpressaoAcessoMetodo(expressao);
     }
 
     async visitarExpressaoAcessoMetodoOuPropriedade(expressao: AcessoMetodoOuPropriedade): Promise<any> {
-        const objetoResolvido = await expressao.objeto.aceitar(this);
-        let objetoPtr: llvm.Value;
-        let nomeClasse: string;
-
-        if (objetoResolvido instanceof VariavelEscopo) {
-            objetoPtr = this.carregarPtrClasseSePreciso(objetoResolvido);
-            nomeClasse = objetoResolvido.tipo;
-        } else {
-            objetoPtr = objetoResolvido as llvm.Value;
-        }
-
-        if (!nomeClasse && expressao.objeto.constructor === Variavel) {
-            nomeClasse = this.pilhaVariaveisEscopo.obterValor((expressao.objeto as Variavel).simbolo.lexema)?.tipo;
-        }
-
-        // Acesso encadeado (ex.: isto.tipos.E): o sub-objeto resolveu para llvm.Value sem tipo.
-        // Infere nomeClasse a partir do AST do sub-objeto.
-        if (!nomeClasse) {
-            const tipoInferido = this.resolverTipoConstruto(expressao.objeto as ConstrutoInterface);
-            if (tipoInferido) nomeClasse = tipoInferido;
-        }
-
-        // Valor de módulo embutido (`argumentos.quantidade`): lido por uma função C sem parâmetros.
-        if (nomeClasse?.startsWith('modulo:')) {
-            const componente = this.mapaModulos.get(nomeClasse.slice('modulo:'.length))?.get(expressao.simbolo.lexema);
-            if (componente?.ehValor) return this.montador.CreateCall(componente.callee, [], expressao.simbolo.lexema);
-        }
-
-        // Açúcar sintático: `obj.propriedade` em um dicionário (literal {} ou campo
-        // `qualquer` populado com {}) equivale a `obj["propriedade"]`.
-        if (tipoEhDicionario(nomeClasse)) {
-            const dictPtr = this.resolverPonteiroDireto(objetoResolvido);
-            const chavePtr = this.montador.CreateGlobalStringPtr(expressao.simbolo.lexema, 'dict_chave', 0, this.modulo);
-            return this.montador.CreateCall(this.funcaoDicionarioObter, [dictPtr, chavePtr], 'dict_obtido');
-        }
-
-        const nomeMembro = expressao.simbolo.lexema;
-        const mapaIndices = this.indicesPropriedades.get(nomeClasse);
-        const mapaTipos = this.tiposPropriedades.get(nomeClasse);
-        const indice = mapaIndices?.get(nomeMembro);
-        const tipoProp = mapaTipos?.get(nomeMembro);
-
-        // Objeto em `qualquer`: campo escolhido pela classe real em tempo de execução.
-        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
-            return this.obterPropriedadeQualquer(
-                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
-                nomeMembro
-            );
-        }
-
-        // Variável de `pegue` sem tipo: pode guardar qualquer objeto lançado por `falhar` (ex.:
-        // `falhar Erro(3)` com uma classe que não herda de Excecao). Membro que Excecao não tem:
-        // escolhido pela classe real, em tempo de execução.
-        if ((indice === undefined || !tipoProp) && nomeClasse === NOME_CLASSE_EXCECAO) {
-            return this.obterPropriedadeQualquer(objetoPtr, nomeMembro);
-        }
-
-        // Propriedade de um escalar (`vetor[5].algo`): não existe; como no interpretador, é uma
-        // exceção em tempo de execução, que `tente` pode pegar.
-        if (['inteiro', 'longo', 'número', 'numero', 'lógico', 'logico'].includes(nomeClasse)) {
-            return this.obterPropriedadeQualquer(
-                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, nomeClasse),
-                nomeMembro
-            );
-        }
-
-        if (indice === undefined || !tipoProp) {
-            const mensagem = nomeClasse === 'qualquer'
-                ? `Propriedade '${nomeMembro}' não pode ser acessada em valor de tipo 'qualquer': o compilador não conhece a estrutura em tempo de compilação.`
-                : `Propriedade '${nomeMembro}' não encontrada na classe '${nomeClasse ?? 'desconhecida'}'.`;
-            const erroMembro = new ErroCompilador(mensagem);
-            erroMembro.linha = expressao.linha;
-            erroMembro.tamanhoToken = nomeMembro.length;
-            erroMembro.arquivo = this.arquivoDeSimbolo(expressao.simbolo);
-            throw erroMembro;
-        }
-
-        const tipoStruct = this.registroClasses.get(nomeClasse);
-        const tipoLlvm = this.obterTipoLlvm(tipoProp);
-        const gepPtr = this.montador.CreateInBoundsGEP(
-            tipoStruct,
-            objetoPtr,
-            [ConstantInt.get(this.contexto, new APInt(32, 0)), ConstantInt.get(this.contexto, new APInt(32, indice))],
-            `${nomeMembro}_ptr`
-        );
-
-        // Campos de estrutura estrangeira: vetores fixos e estruturas aninhadas devolvem o
-        // endereço; campos byte são estendidos para inteiro.
-        const campoEstrangeiro = this.lerCampoEstruturaEstrangeira(nomeClasse, nomeMembro, gepPtr);
-        if (campoEstrangeiro) return campoEstrangeiro;
-
-        return this.montador.CreateLoad(tipoLlvm, gepPtr, nomeMembro);
+        return this.compilarExpressaoAcessoMetodoOuPropriedade(expressao);
     }
 
     async visitarExpressaoAcessoPropriedade(expressao: AcessoPropriedade): Promise<any> {
-        const objetoResolvido = await expressao.objeto.aceitar(this);
-        let objetoPtr: llvm.Value;
-        let nomeClasse: string;
-
-        if (objetoResolvido instanceof VariavelEscopo) {
-            objetoPtr = this.carregarPtrClasseSePreciso(objetoResolvido);
-            nomeClasse = objetoResolvido.tipo;
-        } else {
-            objetoPtr = objetoResolvido as llvm.Value;
-        }
-
-        if (!nomeClasse && expressao.objeto.constructor === Variavel) {
-            nomeClasse = this.pilhaVariaveisEscopo.obterValor((expressao.objeto as Variavel).simbolo.lexema)?.tipo;
-        }
-
-        // Acesso encadeado: infere nomeClasse a partir do AST quando não resolvida pelo escopo.
-        if (!nomeClasse) {
-            const tipoInferido = this.resolverTipoConstruto(expressao.objeto as ConstrutoInterface);
-            if (tipoInferido) nomeClasse = tipoInferido;
-        }
-
-        const mapaIndices = this.indicesPropriedades.get(nomeClasse);
-        const mapaTipos = this.tiposPropriedades.get(nomeClasse);
-        const indice = mapaIndices?.get(expressao.nomePropriedade);
-        const tipoProp = mapaTipos?.get(expressao.nomePropriedade);
-
-        // Objeto em `qualquer`: campo escolhido pela classe real em tempo de execução.
-        if ((indice === undefined || !tipoProp) && (!nomeClasse || nomeClasse === 'qualquer')) {
-            return this.obterPropriedadeQualquer(
-                this.operandoComoQualquer(objetoResolvido as llvm.Value | VariavelEscopo, 'qualquer'),
-                expressao.nomePropriedade
-            );
-        }
-
-        if (indice === undefined || !tipoProp) {
-            const mensagem = nomeClasse === 'qualquer'
-                ? `Propriedade '${expressao.nomePropriedade}' não pode ser acessada em valor de tipo 'qualquer': o compilador não conhece a estrutura em tempo de compilação.`
-                : `Propriedade '${expressao.nomePropriedade}' não encontrada na classe '${nomeClasse ?? 'desconhecida'}'.`;
-            const erroPropriedade = new ErroCompilador(mensagem);
-            erroPropriedade.linha = expressao.linha;
-            erroPropriedade.tamanhoToken = expressao.nomePropriedade.length;
-            throw erroPropriedade;
-        }
-
-        const tipoStruct = this.registroClasses.get(nomeClasse);
-        const tipoLlvm = this.obterTipoLlvm(tipoProp);
-        const gepPtr = this.montador.CreateInBoundsGEP(
-            tipoStruct,
-            objetoPtr,
-            [ConstantInt.get(this.contexto, new APInt(32, 0)), ConstantInt.get(this.contexto, new APInt(32, indice))],
-            `${expressao.nomePropriedade}_ptr`
-        );
-
-        const campoEstrangeiro = this.lerCampoEstruturaEstrangeira(nomeClasse, expressao.nomePropriedade, gepPtr);
-        if (campoEstrangeiro) return campoEstrangeiro;
-
-        return this.montador.CreateLoad(tipoLlvm, gepPtr, expressao.nomePropriedade);
+        return this.compilarExpressaoAcessoPropriedade(expressao);
     }
 
     async visitarExpressaoArgumentoReferenciaFuncao(expressao: ArgumentoReferenciaFuncao): Promise<any> {
@@ -1660,36 +1270,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoDicionario(expressao: Dicionario): Promise<any> {
-        const expressaoTipada = expressao as unknown as DicionarioDialeto;
-
-        // Normaliza os dois formatos possíveis do AST em pares (chave, valor).
-        const pares: Array<{ chaveBruta: ConstrutoInterface; valorBruto: ConstrutoInterface }> = [];
-        if (Array.isArray(expressaoTipada.entradas)) {
-            for (const entrada of expressaoTipada.entradas) {
-                pares.push({ chaveBruta: entrada?.chave, valorBruto: entrada?.valor });
-            }
-        } else {
-            const chaves = expressaoTipada.chaves || [];
-            const valores = expressaoTipada.valores || [];
-            const total = Math.min(chaves.length, valores.length);
-            for (let indice = 0; indice < total; indice++) {
-                pares.push({ chaveBruta: chaves[indice], valorBruto: valores[indice] });
-            }
-        }
-
-        const dictPtr = this.montador.CreateCall(this.funcaoDicionarioCriar, [], 'dict_novo');
-
-        for (const { chaveBruta, valorBruto } of pares) {
-            const chaveResolvida = chaveBruta?.aceitar ? await chaveBruta.aceitar(this) : chaveBruta;
-            const valorResolvido = valorBruto?.aceitar ? await valorBruto.aceitar(this) : valorBruto;
-
-            const chavePtr = this.resolverPonteiroDireto(chaveResolvida);
-            const valorPtr = this.embalarValorParaDicionario(valorResolvido);
-
-            this.montador.CreateCall(this.funcaoDicionarioDefinir, [dictPtr, chavePtr, valorPtr]);
-        }
-
-        return Promise.resolve(dictPtr);
+        return this.compilarExpressaoDicionario(expressao);
     }
 
     async visitarExpressaoAcessoIntervaloVariavel(expressao: AcessoIntervaloVariavel): Promise<any> {
@@ -1749,10 +1330,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoFuncaoConstruto(expressao: FuncaoConstruto): Promise<any> {
-        // Função anônima usada como valor: objeto de função com as capturas (funcoes-valor.ts).
-        // Quem precisa do construto (mapear, ordenar...) o verifica antes de visitar.
-        if (!this.montador || !this.modulo) return Promise.resolve(expressao);
-        return this.criarValorFuncaoAnonima(expressao);
+        return this.compilarExpressaoFuncaoConstruto(expressao);
     }
 
     async visitarExpressaoImportar(expressao: ImportarComoConstruto): Promise<any> {
@@ -1786,67 +1364,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoListaCompreensao(listaCompreensao: ListaCompreensao): Promise<any> {
-        const listaDialeto = listaCompreensao as unknown as ListaCompreensaoDialeto;
-        const origem: ConstrutoInterface | unknown[] =
-            listaCompreensao.paraCada?.vetorOuDicionario ??
-            listaDialeto.lista ??
-            listaDialeto.iteravel ??
-            [];
-        const origemResolvida = 'aceitar' in origem && typeof origem.aceitar === 'function' ? await origem.aceitar(this) : origem;
-
-        const resultado: any[] = [];
-        if (Array.isArray(origemResolvida)) {
-            for (const item of origemResolvida) {
-                const expressaoRetorno = listaCompreensao.expressaoRetorno ?? listaDialeto.expressao;
-                if (expressaoRetorno?.aceitar) {
-                    resultado.push(await expressaoRetorno.aceitar(this));
-                } else {
-                    resultado.push(item);
-                }
-            }
-        }
-
-        return Promise.resolve(resultado);
+        return this.compilarExpressaoListaCompreensao(listaCompreensao);
     }
 
     async visitarExpressaoLogica(expressao: Logico): Promise<any> {
-        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
-        const esquerda = await expressao.esquerda.aceitar(this);
-        const tipoEsquerda = this.resolverTipoConstruto(expressao.esquerda);
-        const esquerdaRes = this.resolverOperando(esquerda, tipoEsquerda);
-        const esquerdaI1 = this.garantirCondicaoI1(esquerdaRes.valor);
-
-        if (expressao.operador.tipo !== 'OU' && expressao.operador.tipo !== 'E') {
-            return Promise.resolve(esquerda);
-        }
-
-        // Curto-circuito real via branch: o operando direito só é avaliado quando
-        // necessário. Essencial para padrões como `indice < tamanho e vetor[indice] == x`,
-        // onde avaliar o lado direito incondicionalmente causaria acesso fora dos limites.
-        const funcaoAtual = this.montador.GetInsertBlock().getParent();
-        const blocoAvaliaDireita = llvm.BasicBlock.Create(this.contexto, 'logico_avalia_direita', funcaoAtual);
-        const blocoApos = llvm.BasicBlock.Create(this.contexto, 'logico_apos', funcaoAtual);
-        const resultadoAlloca = this.criarAllocaNoBlocoEntrada(llvm.Type.getInt1Ty(this.contexto), 'logico_resultado');
-
-        this.montador.CreateStore(esquerdaI1, resultadoAlloca);
-        if (expressao.operador.tipo === 'OU') {
-            this.montador.CreateCondBr(esquerdaI1, blocoApos, blocoAvaliaDireita);
-        } else {
-            this.montador.CreateCondBr(esquerdaI1, blocoAvaliaDireita, blocoApos);
-        }
-
-        this.montador.SetInsertPoint(blocoAvaliaDireita);
-        const direita = await expressao.direita.aceitar(this);
-        const tipoDireita = this.resolverTipoConstruto(expressao.direita);
-        const direitaRes = this.resolverOperando(direita, tipoDireita);
-        const direitaI1 = this.garantirCondicaoI1(direitaRes.valor);
-        this.montador.CreateStore(direitaI1, resultadoAlloca);
-        if (!this.montador.GetInsertBlock().getTerminator()) {
-            this.montador.CreateBr(blocoApos);
-        }
-
-        this.montador.SetInsertPoint(blocoApos);
-        return Promise.resolve(this.montador.CreateLoad(llvm.Type.getInt1Ty(this.contexto), resultadoAlloca, 'logico_tmp'));
+        return this.compilarExpressaoLogica(expressao);
     }
 
     async visitarExpressaoPara(expressao: ParaComoConstruto): Promise<any> {
@@ -1880,110 +1402,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoRetornar(declaracao: Retorna): Promise<any> {
-        const linhaRetorna = declaracao.linha ?? 0;
-        this.definirLocalizacaoDebug(linhaRetorna, 0);
-        if (!declaracao.valor) {
-            // `retorna` sem valor devolve o valor nulo do tipo de retorno da função LLVM: uma
-            // função sem tipo declarado (ou 'nulo'/'qualquer') é compilada com retorno ptr.
-            const tipoRetornoLlvm = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
-            if (!tipoRetornoLlvm || tipoRetornoLlvm.isVoidTy()) {
-                await this.emitirRetorno(undefined, false);
-            } else {
-                await this.emitirRetorno(llvm.Constant.getNullValue(tipoRetornoLlvm) as unknown as llvm.Value, false);
-            }
-            return Promise.resolve();
-        }
-
-        // `retorna [1, 2]` numa função `: inteiro[]`: o literal assume o tipo de elemento
-        // declarado (mesma regra de `var v: inteiro[] = [...]`), senão os elementos seriam
-        // gravados como double e lidos como i32.
-        this.tiparLiteralVetor(declaracao.valor, this.tipoRetornoFuncaoAtual ?? undefined);
-
-        let valorResolvido = await declaracao.valor.aceitar(this);
-        valorResolvido =
-            this.vetorParaTipo(
-                valorResolvido,
-                this.resolverTipoConstruto(declaracao.valor),
-                this.tipoRetornoFuncaoAtual ?? undefined
-            ) ?? valorResolvido;
-
-        if (valorResolvido instanceof VariavelEscopo) {
-            const tipoRetorno = declaracao.valor.tipo || valorResolvido.tipo || 'número';
-            // Instâncias de classe e vetores: o ptr já é o valor final (ponteiro direto no heap).
-            if (this.ehTipoObjeto(valorResolvido.tipo) || tipoEhVetor(valorResolvido.tipo)) {
-                const ptrRetorno = this.ehTipoObjeto(valorResolvido.tipo)
-                    ? this.carregarPtrClasseSePreciso(valorResolvido)
-                    : this.ponteiroParaVetor(valorResolvido);
-                await this.emitirRetorno(ptrRetorno, true);
-                return Promise.resolve();
-            }
-            if (tipoEhPonteiro(valorResolvido.variavelLlvm.getType())) {
-                // Carrega com o tipo real do slot (o do AST pode ser só o palpite do avaliador,
-                // ex.: `inteiro` para uma variável criada como `qualquer`).
-                const slotRetorno = valorResolvido.variavelLlvm;
-                const tipoLlvmRetorno =
-                    slotRetorno.constructor === llvm.AllocaInst
-                        ? (slotRetorno as llvm.AllocaInst).getAllocatedType()
-                        : slotRetorno.constructor === llvm.GlobalVariable
-                          ? (slotRetorno as llvm.GlobalVariable).getValueType()
-                          : this.obterTipoLlvm(valorResolvido.tipo || tipoRetorno);
-                const valorCarregado = this.montador.CreateLoad(
-                    tipoLlvmRetorno,
-                    valorResolvido.variavelLlvm,
-                    'load_retorno'
-                );
-                // Variável `qualquer` numa função tipada (ou o inverso): converte (qualquer.ts).
-                const tipoRetornoFuncaoVariavel = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
-                const valorRetorno =
-                    tipoRetornoFuncaoVariavel && !tipoRetornoFuncaoVariavel.isVoidTy()
-                        ? this.ajustarQualquerAoTipoLlvm(valorCarregado, tipoRetornoFuncaoVariavel)
-                        : valorCarregado;
-                await this.emitirRetorno(valorRetorno, true);
-            } else {
-                const tipoRetornoFuncaoVariavel = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
-                const valorRetorno =
-                    tipoRetornoFuncaoVariavel && !tipoRetornoFuncaoVariavel.isVoidTy()
-                        ? this.ajustarQualquerAoTipoLlvm(valorResolvido.variavelLlvm, tipoRetornoFuncaoVariavel)
-                        : valorResolvido.variavelLlvm;
-                await this.emitirRetorno(valorRetorno, true);
-            }
-            return Promise.resolve();
-        }
-
-        let valorFinal = valorResolvido as llvm.Value;
-
-        // Conversões de tipo quando a função foi compilada via compilarLambda e tem tipo de retorno esperado.
-        if (this.tipoRetornoFuncaoAtual === 'inteiro') {
-            const operadorLexema = declaracao.valor instanceof Binario ? declaracao.valor.operador?.lexema : undefined;
-            const opComparacao = ['==', '!=', '<', '<=', '>', '>='].includes(operadorLexema ?? '');
-
-            if (opComparacao) {
-                // Comparação produz i1 → ZExt para i32
-                valorFinal = this.montador.CreateZExt(valorFinal, this.montador.getInt32Ty(), 'bool_para_int_ret');
-            } else if ((declaracao.valor?.tipo ?? '') === 'número') {
-                // Literal/expressão número (double) → FPToSI para i32
-                valorFinal = this.montador.CreateFPToSI(valorFinal, this.montador.getInt32Ty(), 'double_para_int_ret');
-            }
-        }
-
-        if (typeof (valorFinal as any)?.getType !== 'function') {
-            const erroRetorno = new ErroCompilador(
-                `Expressão de retorno não suportada pelo compilador (${(declaracao.valor as any)?.constructor?.name ?? 'desconhecida'}).`
-            );
-            erroRetorno.linha = declaracao.linha;
-            throw erroRetorno;
-        }
-
-        // `qualquer` × escalar entre o valor e o tipo de retorno da função (ex.: `retorna (a + b) / 2`
-        // com parâmetros sem tipo numa função que o avaliador tipou como `número`).
-        const tipoRetornoLlvmFuncao = this.montador.GetInsertBlock()?.getParent()?.getReturnType();
-        if (tipoRetornoLlvmFuncao && !tipoRetornoLlvmFuncao.isVoidTy()) {
-            valorFinal = this.ajustarQualquerAoTipoLlvm(valorFinal, tipoRetornoLlvmFuncao);
-        }
-
-        // Retorno entregue com +1: retém (o slot local de origem, se houver, é liberado antes do `ret`).
-        await this.emitirRetorno(valorFinal, true);
-        return Promise.resolve();
+        return this.compilarExpressaoRetornar(declaracao);
     }
 
     async visitarExpressaoSeparador(_: Separador): Promise<any> {
@@ -1995,22 +1414,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoSuper(expressao: Super): Promise<any> {
-        // `super` retorna o ponteiro `isto` atual, mas tipado como a superclasse.
-        // Isso permite que `super.metodo()` despache para `SuperClasse_metodo`.
-        let istoEscopo: VariavelEscopo;
-        try {
-            istoEscopo = this.pilhaVariaveisEscopo.obterValor('isto');
-        } catch {
-            return Promise.resolve(null);
-        }
-        if (!istoEscopo) return Promise.resolve(null);
-
-        // O nome da superclasse pode vir do nó AST (superclasse) ou do mapa de herança.
-        const nomeSuperClasse: string = expressao.superclasse ?? this.superClasses.get(istoEscopo.tipo) ?? null;
-
-        if (!nomeSuperClasse) return Promise.resolve(istoEscopo);
-
-        return Promise.resolve(new VariavelEscopo(istoEscopo.variavelLlvm, undefined, nomeSuperClasse));
+        return this.compilarExpressaoSuper(expressao);
     }
 
     async visitarExpressaoSustar(declaracao?: Sustar): Promise<any> {
@@ -2057,206 +1461,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoUnaria(expressao: Unario): Promise<llvm.Value> {
-        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
-        const ehIncrementoOuDecremento = ['INCREMENTAR', 'DECREMENTAR'].includes(expressao.operador.tipo);
-        if (
-            ehIncrementoOuDecremento &&
-            (expressao.operando instanceof AcessoIndiceVariavel ||
-                expressao.operando instanceof AcessoMetodoOuPropriedade ||
-                (expressao.operando instanceof Variavel &&
-                    !['inteiro', 'número', 'numero'].includes(this.resolverTipoConstruto(expressao.operando))))
-        ) {
-            return await this.incrementarOuDecrementarMembro(expressao);
-        }
-        const operandoResolvido = await expressao.operando.aceitar(this);
-
-        const tipoDoOperando = this.tipoValorCarregado(operandoResolvido, expressao.operando.tipo);
-        let valor: llvm.Value;
-        if (operandoResolvido instanceof VariavelEscopo) {
-            if (tipoEhPonteiro(operandoResolvido.variavelLlvm.getType())) {
-                const tipoOperando = this.obterTipoLlvm(tipoDoOperando);
-                valor = this.montador.CreateLoad(tipoOperando, operandoResolvido.variavelLlvm, 'load_unary');
-            } else {
-                valor = operandoResolvido.variavelLlvm;
-            }
-        } else {
-            valor = operandoResolvido;
-        }
-
-        switch (expressao.operador.tipo) {
-            case 'SUBTRACAO':
-                // `-x` com `x: qualquer`: o tipo numérico só se sabe em tempo de execução.
-                if (tipoEhPonteiro(valor.getType())) {
-                    const ptr = this.montador.getPtrTy();
-                    return Promise.resolve(
-                        this.montador.CreateCall(this.obterFuncaoRuntime('delegua_qualquer_negar', ptr, [ptr]), [valor], 'qualquer_negado')
-                    );
-                }
-                if (tipoDoOperando === 'inteiro') {
-                    return Promise.resolve(this.montador.CreateNeg(valor));
-                } else {
-                    return Promise.resolve(this.montador.CreateFNeg(valor));
-                }
-
-            case 'INCREMENTAR':
-                let novoValor: llvm.Value;
-                if (tipoDoOperando === 'inteiro') {
-                    const um = ConstantInt.get(this.contexto, new APInt(32, 1));
-                    novoValor = this.montador.CreateNSWAdd(valor, um, 'inc');
-                } else {
-                    const um = ConstantFP.get(this.montador.getDoubleTy(), new APFloat(1.0));
-                    novoValor = this.montador.CreateFAdd(valor, um, 'inc');
-                }
-
-                if (operandoResolvido instanceof VariavelEscopo) {
-                    this.montador.CreateStore(novoValor, operandoResolvido.variavelLlvm);
-                }
-
-                return Promise.resolve(novoValor);
-
-            case 'DECREMENTAR':
-                let valorDecrementado: llvm.Value;
-                if (tipoDoOperando === 'inteiro') {
-                    const um = ConstantInt.get(this.contexto, new APInt(32, 1));
-                    valorDecrementado = this.montador.CreateNSWSub(valor, um, 'dec');
-                } else {
-                    const um = ConstantFP.get(this.montador.getDoubleTy(), new APFloat(1.0));
-                    valorDecrementado = this.montador.CreateFSub(valor, um, 'dec');
-                }
-
-                if (operandoResolvido instanceof VariavelEscopo) {
-                    this.montador.CreateStore(valorDecrementado, operandoResolvido.variavelLlvm);
-                }
-
-                return Promise.resolve(valorDecrementado);
-
-            case 'BIT_NOT':
-                return Promise.resolve(this.montador.CreateNot(valor));
-
-            case 'NAO':
-            case 'NEGACAO':
-                return Promise.resolve(this.montador.CreateNot(this.garantirCondicaoI1(valor), 'nao_tmp'));
-
-            default: {
-                const erroUnario = new ErroCompilador(`Operador unário ${expressao.operador.tipo} não implementado.`);
-                erroUnario.linha = expressao.linha;
-                throw erroUnario;
-            }
-        }
+        return this.compilarExpressaoUnaria(expressao);
     }
 
     async visitarExpressaoVetor(expressao: Vetor): Promise<any> {
-        // Filtra Separadores (vírgulas) que o parser inclui entre os elementos.
-        const valores = (expressao.valores || []).filter((v) => v.constructor !== Separador);
-
-        // Sem contexto LLVM: retorna array JS (caminho do interpretador).
-        if (!this.tipoEstruturaVetor) {
-            const valoresResolvidos: any[] = [];
-            for (const valor of valores) {
-                valoresResolvidos.push(valor?.aceitar ? await valor.aceitar(this) : valor);
-            }
-            return Promise.resolve(valoresResolvidos);
-        }
-
-        const tamanho = valores.length;
-
-        // Pré-resolve o primeiro elemento para detectar o tipo real dos elementos.
-        // O parser usa 'inteiro[]' como padrão para vetores sem tipo explícito, mas os
-        // valores reais podem ser ptrs (texto, objetos), exigindo stride de 8 bytes.
-        let primeiroPreResolvido: any = tamanho > 0 ? await valores[0].aceitar(this) : null;
-        let tipoElementoStr = tipoElementoVetor(
-            expressao.tipo ?? (tamanho > 0 ? this.resolverTipoConstruto(valores[0]) : 'inteiro')
-        );
-        if (tipoElementoStr === 'inteiro' && primeiroPreResolvido !== null) {
-            if (primeiroPreResolvido instanceof VariavelEscopo) {
-                const tp = primeiroPreResolvido.tipo;
-                if (tp && tp !== 'inteiro' && tp !== 'qualquer' && !tipoEhVetor(tp)) {
-                    tipoElementoStr = tp;
-                }
-            } else if (ehValorLlvm(primeiroPreResolvido) &&
-                       tipoEhPonteiro((primeiroPreResolvido as llvm.Value).getType())) {
-                tipoElementoStr = 'texto';
-            }
-        }
-        // Algum elemento `qualquer`, ou elementos de tipos diferentes (ex.: `["seno", [0.5], 0.4]`):
-        // o vetor guarda valores etiquetados (qualquer.ts).
-        let elementosQualquer = this.elementosVetorSaoQualquer(valores);
-        if (elementosQualquer) tipoElementoStr = 'qualquer';
-        // Tipo de elemento `qualquer` por outra via (ex.: tipo do literal no AST): elementos
-        // sempre etiquetados, nunca escalares crus num vetor gerenciado.
-        if (tipoElementoStr === 'qualquer') elementosQualquer = true;
-        const tipoElemento = this.obterTipoLlvm(tipoElementoStr);
-
-        // Aloca Vetor no heap via delegua_vetor_criar (com capacidade e crescimento geométrico).
-        const vetorHeap = this.montador.CreateCall(
-            this.funcaoVetorCriar,
-            this.argumentosVetorCriar(tamanho, tipoElementoStr),
-            'vetor'
-        );
-
-        // Inicializa cada posição com seu valor.
-        if (tamanho > 0) {
-            const idx0 = ConstantInt.get(this.contexto, new APInt(32, 0));
-            const gepCampoPtr = this.montador.CreateInBoundsGEP(
-                this.tipoEstruturaVetor,
-                vetorHeap,
-                [idx0, idx0],
-                'ptr_campo_ptr'
-            );
-            const ptrHeap = this.montador.CreateLoad(this.montador.getPtrTy(), gepCampoPtr, 'arr_heap');
-
-            for (let i = 0; i < tamanho; i++) {
-                const bruto: any = i === 0 ? primeiroPreResolvido : await valores[i].aceitar(this);
-                let valorElem: llvm.Value;
-
-                if (elementosQualquer && (bruto instanceof VariavelEscopo || ehValorLlvm(bruto))) {
-                    valorElem = this.operandoComoQualquer(bruto, this.resolverTipoConstruto(valores[i]));
-                } else if (bruto instanceof VariavelEscopo) {
-                    valorElem = this.carregarValorSeNecessario(bruto, tipoElementoStr, 'load_elem');
-                } else if (ehValorLlvm(bruto)) {
-                    valorElem = bruto as llvm.Value;
-                    // Converte double → i32 quando o tipo do vetor é inteiro.
-                    const construtorTipoBruto = valorElem.getType()?.constructor;
-                    if (tipoEhInteiroDelegua(tipoElementoStr) && construtorTipoBruto === llvm.Type) {
-                        valorElem = this.montador.CreateFPToSI(valorElem, tipoElemento, 'elem_to_int');
-                    } else if (tipoElementoStr === 'número' && construtorTipoBruto === llvm.IntegerType) {
-                        valorElem = this.montador.CreateSIToFP(valorElem, tipoElemento, 'elem_to_double');
-                    } else {
-                        // Inteiros de larguras diferentes (`inteiro` num vetor de `longo`).
-                        valorElem = this.coagirEscalar(valorElem, tipoElemento, 'elem');
-                    }
-                } else {
-                    // Primitivo JS (número sem tipo): cria constante LLVM diretamente.
-                    const n = Number(bruto) || 0;
-                    if (tipoElementoStr === 'inteiro') {
-                        valorElem = ConstantInt.get(this.contexto, new APInt(32, n));
-                    } else if (tipoElementoStr === 'longo') {
-                        valorElem = ConstantInt.get(this.contexto, new APInt(64, n));
-                    } else {
-                        valorElem = ConstantFP.get(tipoElemento, new APFloat(n));
-                    }
-                }
-
-                const gepElem = this.montador.CreateInBoundsGEP(
-                    tipoElemento,
-                    ptrHeap,
-                    [ConstantInt.get(this.contexto, new APInt(32, i))],
-                    `ptr_arr_${i}`
-                );
-                if (this.elementoVetorGerenciado(tipoElementoStr)) {
-                    // Vetor gerenciado guarda ponteiros: um escalar vai numa caixa etiquetada.
-                    if (!tipoEhPonteiro(valorElem.getType()) && valorElem.getType()?.constructor !== llvm.StructType) {
-                        valorElem = this.embalarComoQualquer(valorElem);
-                    }
-                    // O vetor é dono de cada elemento (o buffer vem zerado de delegua_vetor_criar).
-                    this.emitirArcAtribuir(gepElem, valorElem);
-                } else {
-                    this.montador.CreateStore(valorElem, gepElem);
-                }
-            }
-        }
-
-        return Promise.resolve(vetorHeap);
+        return this.compilarExpressaoVetor(expressao);
     }
 
     protected async visitarCorpoFuncao(
@@ -2264,46 +1473,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         objetoLlvmFuncao: llvm.Function,
         parametrosDebug?: Array<{ arg: llvm.Value; nome: string; tipo: string; argNo: number; linha: number }>
     ) {
-        const blocoEscopo = llvm.BasicBlock.Create(this.contexto, 'entry', objetoLlvmFuncao);
-        this.montador.SetInsertPoint(blocoEscopo);
-        this.iniciarQuadroArc();
-        // Emite alloca + store + llvm.dbg.declare para cada parâmetro formal.
-        // A alloca substitui a referência direta ao argumento LLVM no escopo de variáveis,
-        // permitindo ao LLDB/CodeLLDB inspecionar parâmetros nas janelas de variáveis e watch.
-        if (parametrosDebug && this.construtorDebug) {
-            const escopo = this.pilhaVariaveisEscopo.topoDaPilha();
-            for (const param of parametrosDebug) {
-                // Tipos ptr (texto, vetor, classe, qualquer) usam a convenção "caller passa
-                // a própria alloca como ptr*". O parâmetro já RECEBE essa alloca (um ptr).
-                // Criar outra alloca e armazenar o ptr nela introduziria dupla indireção:
-                //   alloca_param → alloca_caller → char* (ou struct)
-                // mas carregarValorSeNecessario / carregarArgumentoTexto só fazem UM load,
-                // retornando alloca_caller como se fosse o valor final → lixo ou segfault.
-                // Para escalares (i32, i64, double, i1) o arg já é o valor direto; a alloca
-                // é correta pois adiciona exatamente um nível de indireção.
-                if (tipoEhPonteiro(param.arg.getType())) continue;
-                const tipoLlvm = this.obterTipoLlvm(param.tipo);
-                const aloc = this.montador.CreateAlloca(tipoLlvm, null, `${param.nome}_param`);
-                this.montador.CreateStore(param.arg, aloc);
-                this.emitirDeclaracaoParametroDebug(aloc, param.nome, param.tipo, param.linha, param.argNo);
-                const varEscopo = escopo.get(param.nome);
-                if (varEscopo) {
-                    varEscopo.variavelLlvm = aloc;
-                }
-            }
-        }
-        // Variáveis capturadas por funções anônimas do corpo (funcoes-valor.ts).
-        this.iniciarCapturasCorpo(funcaoConstruto.corpo);
-        const pilhaTentesAnterior = this.pilhaTentes;
-        this.pilhaTentes = [];
-        try {
-            for (const construtoInstrucao of funcaoConstruto.corpo) {
-                await construtoInstrucao.aceitar(this);
-            }
-        } finally {
-            this.pilhaTentes = pilhaTentesAnterior;
-            this.encerrarCapturasCorpo();
-        }
+        return this.compilarCorpoFuncao(funcaoConstruto, objetoLlvmFuncao, parametrosDebug);
     }
 
     protected obterTipoLlvm(tipoDelegua: string): llvm.Type {
@@ -2459,113 +1629,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
     }
 
-    /**
-     * Cria a função LLVM (só a assinatura) e a registra no escopo atual. O compilador declara
-     * assim todas as funções do nível superior antes de compilar classes e corpos, para que
-     * métodos e funções chamem funções declaradas mais adiante no código (ou em outro arquivo).
-     */
-    protected declararPrototipoFuncao(declaracao: FuncaoDeclaracao): llvm.Function {
-        const existente = this.prototiposFuncoes.get(declaracao);
-        if (existente) return existente;
-
-        const tipoRetorno = this.obterTipoLlvm(declaracao.funcao.tipo);
-        const tiposParametros: llvm.Type[] = [];
-        for (const parametro of declaracao.funcao.parametros) {
-            // Vetores são passados por ponteiro (ptr para o %Vetor), como nos métodos de classe;
-            // quem chama já passa o ponteiro.
-            const tipoParametroLlvm = tipoEhVetor(parametro.tipoDado)
-                ? this.montador.getPtrTy()
-                : this.obterTipoLlvm(parametro.tipoDado);
-            tiposParametros.push(tipoParametroLlvm);
-        }
-
-        const objetoLlvmFuncao = llvm.Function.Create(
-            llvm.FunctionType.get(tipoRetorno, tiposParametros, false),
-            llvm.Function.LinkageTypes.ExternalLinkage,
-            declaracao.simbolo.lexema,
-            this.modulo
-        );
-        this.registrarFuncaoDeleguaArc(objetoLlvmFuncao, declaracao.simbolo.lexema, declaracao.funcao.tipo);
-        // Atributos de otimização para funções do usuário.
-        objetoLlvmFuncao.addFnAttr(llvm.Attribute.get(this.contexto, llvm.Attribute.AttrKind.NoUnwind));
-
-        this.pilhaVariaveisEscopo
-            .topoDaPilha()
-            .set(declaracao.simbolo.lexema, new VariavelEscopo(objetoLlvmFuncao, declaracao));
-        this.prototiposFuncoes.set(declaracao, objetoLlvmFuncao);
-        return objetoLlvmFuncao;
-    }
-
     async visitarDeclaracaoDefinicaoFuncao(declaracao: FuncaoDeclaracao): Promise<void> {
-        // Função nomeada dentro de outra função (ou de um bloco): é um valor de função guardado
-        // numa variável local, que pode capturar as variáveis de fora e chamar a si mesma.
-        if (this.quadroArcAtual()) {
-            const nome = declaracao.simbolo.lexema;
-            const slot = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), nome, true);
-            // No escopo antes do corpo: a função pode chamar a si mesma (pela célula capturada).
-            this.pilhaVariaveisEscopo.topoDaPilha().set(nome, new VariavelEscopo(slot, undefined, 'qualquer'));
-            this.armazenarVariavelArc(slot, await this.criarValorFuncaoAnonima(declaracao.funcao), 'qualquer');
-            return;
-        }
-
-        const tipoRetorno = this.obterTipoLlvm(declaracao.funcao.tipo);
-        // Cria a função e a registra no escopo (também permite recursão), a menos que o
-        // protótipo já tenha sido declarado.
-        const objetoLlvmFuncao = this.declararPrototipoFuncao(declaracao);
-
-        // Metadados de depuração: cria DISubprogram para esta função.
-        const linhaFuncao = (declaracao.simbolo as any).linha ?? 0;
-        const hashFuncao = (declaracao.simbolo as any).hashArquivo as number | undefined;
-        this.criarSubprogramaDebug(objetoLlvmFuncao, declaracao.simbolo.lexema, linhaFuncao, this.obterArquivoDebugParaHash(hashFuncao));
-
-        const mapaVariaveis: Map<string, VariavelEscopo> = new Map<string, VariavelEscopo>();
-        // Aqui temos que iterar de novo os parâmetros da função, dado que a
-        // referência aos argumentos da função só estão disponíveis depois que o
-        // objeto LLVM da função é criado.
-        for (const [indice, parametro] of declaracao.funcao.parametros.entries()) {
-            // Parâmetro sem tipo é `qualquer` (ptr*, valor etiquetado): todo uso deve concordar.
-            const variavelEscopo = new VariavelEscopo(
-                objetoLlvmFuncao.getArg(indice),
-                undefined,
-                parametro.tipoDado ?? 'qualquer'
-            );
-            mapaVariaveis.set(parametro.nome.lexema, variavelEscopo);
-        }
-
-        const tipoRetornoAnterior = this.tipoRetornoFuncaoAtual;
-        this.tipoRetornoFuncaoAtual = declaracao.funcao.tipo ?? null;
-
-        // Prepara parâmetros para emissão de debug info dentro do corpo da função.
-        const parametrosDebugFuncao = this.construtorDebug
-            ? declaracao.funcao.parametros.map((parametro, indice) => ({
-                  arg: objetoLlvmFuncao.getArg(indice),
-                  nome: parametro.nome.lexema,
-                  tipo: parametro.tipoDado ?? 'qualquer',
-                  argNo: indice + 1,
-                  linha: linhaFuncao,
-              }))
-            : undefined;
-        this.pilhaVariaveisEscopo.empilhar(mapaVariaveis);
-        await this.visitarCorpoFuncao(declaracao.funcao, objetoLlvmFuncao, parametrosDebugFuncao);
-        this.pilhaVariaveisEscopo.removerUltimo();
-
-        // Função que termina sem `retorna` (ex.: procedimento sem tipo de retorno): o último
-        // bloco precisa de um terminador. Devolve o valor nulo do tipo de retorno (0, 0.0,
-        // nulo, vetor vazio), como uma função Delégua sem retorno explícito.
-        const blocoFinal = this.montador.GetInsertBlock();
-        if (blocoFinal && !blocoFinal.getTerminator()) {
-            if (tipoRetorno.isVoidTy()) {
-                this.registrarRetornoArc(this.montador.CreateRetVoid());
-            } else {
-                this.registrarRetornoArc(
-                    this.montador.CreateRet(llvm.Constant.getNullValue(tipoRetorno) as unknown as llvm.Value)
-                );
-            }
-        }
-        this.encerrarQuadroArc();
-
-        this.finalizarSubprogramaDebug();
-        this.tipoRetornoFuncaoAtual = tipoRetornoAnterior;
+        return this.compilarDeclaracaoDefinicaoFuncao(declaracao);
     }
 
     async visitarDeclaracaoEscolha(declaracao: Escolha): Promise<any> {
@@ -2589,7 +1654,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoAgrupamento(expressao: Agrupamento): Promise<any> {
-        return await expressao.expressao.aceitar(this);
+        return this.compilarExpressaoAgrupamento(expressao);
     }
 
     static readonly BIBLIOTECA_NATIVA_PACOTE = 'nativo';
@@ -2722,261 +1787,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoBinaria(expressao: Binario): Promise<any> {
-        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
-        // Atribuição composta dentro de outra expressão: o avaliador sintático entrega, por
-        // exemplo, `n *= 2 + 3` como `(n *= 2) + 3`, em que nada é atribuído a `n`.
-        if (OPERADORES_COMPOSTOS.has(expressao.operador.tipo)) {
-            const lexema = expressao.operador.lexema;
-            const erroComposto = new ErroCompilador(
-                `Operador '${lexema}' não pode ser usado dentro de outra expressão. ` +
-                    `Coloque o lado direito entre parênteses (ex.: n ${lexema} (a + b)).`
-            );
-            erroComposto.linha = expressao.operador.linha;
-            throw erroComposto;
-        }
-        const promises = await Promise.all([expressao.esquerda.aceitar(this), expressao.direita.aceitar(this)]);
-
-        let operandoEsquerdo: llvm.Value | VariavelEscopo | ConstantFP = promises[0],
-            operandoDireito: llvm.Value | VariavelEscopo | ConstantFP = promises[1];
-
-        let tipoEsquerdo = this.resolverTipoConstruto(expressao.esquerda);
-        let tipoDireito = this.resolverTipoConstruto(expressao.direita);
-
-        // Um lado `qualquer`: o tipo real só se sabe em tempo de execução (qualquer.ts).
-        if (tipoOperacaoComQualquer(expressao.operador.tipo, tipoEsquerdo, tipoDireito)) {
-            let esquerdo = this.operandoComoQualquer(operandoEsquerdo as llvm.Value | VariavelEscopo, tipoEsquerdo);
-            let direito = this.operandoComoQualquer(operandoDireito as llvm.Value | VariavelEscopo, tipoDireito);
-            // Vetores de elementos diferentes: o resultado é um vetor de `qualquer`.
-            if (
-                tipoEhVetor(tipoEsquerdo) &&
-                tipoEhVetor(tipoDireito) &&
-                tipoElementoVetor(tipoEsquerdo) !== tipoElementoVetor(tipoDireito)
-            ) {
-                esquerdo = this.vetorComoQualquer(esquerdo);
-                direito = this.vetorComoQualquer(direito);
-            }
-            return this.operarQualquer(expressao.operador.tipo, esquerdo, direito);
-        }
-
-        // Quando um operando é inteiro (por tipo AST ou por tipo LLVM real) e o outro
-        // é um literal numérico inteiro, trata o literal como inteiro para evitar
-        // promoção indevida a double.
-        const esquerdoEhInteiro = operandoEhInteiro(tipoEsquerdo, operandoEsquerdo);
-        const direitoEhInteiro = operandoEhInteiro(tipoDireito, operandoDireito);
-
-        const direitaEhLiteralInteiro = expressaoEhLiteralInteiro(expressao.direita);
-        const esquerdaEhLiteralInteiro = expressaoEhLiteralInteiro(expressao.esquerda);
-
-        if (esquerdoEhInteiro && tipoDireito === 'número' && direitaEhLiteralInteiro) {
-            const { tipoInteiro, bits } = normalizarParaTipoInteiro(tipoEsquerdo);
-            tipoEsquerdo = tipoInteiro;
-            tipoDireito = tipoInteiro;
-            operandoDireito = criarConstanteInteira(this.contexto, bits, (expressao.direita as Literal).valor as number);
-        } else if (direitoEhInteiro && tipoEsquerdo === 'número' && esquerdaEhLiteralInteiro) {
-            const { tipoInteiro, bits } = normalizarParaTipoInteiro(tipoDireito);
-            tipoDireito = tipoInteiro;
-            tipoEsquerdo = tipoInteiro;
-            operandoEsquerdo = criarConstanteInteira(this.contexto, bits, (expressao.esquerda as Literal).valor as number);
-        }
-
-        const operandoEsquerdoResolvido: OperandoInterface = this.resolverOperando(operandoEsquerdo, tipoEsquerdo);
-        const operandoDireitoResolvido: OperandoInterface = this.resolverOperando(operandoDireito, tipoDireito);
-
-        const tipoPrevalente = definirTipoPrevalente(
-            operandoEsquerdoResolvido.tipo,
-            operandoDireitoResolvido.tipo
-        );
-
-        if (tipoPrevalente === 'número' && operandoEsquerdoResolvido.tipo !== tipoPrevalente) {
-            operandoEsquerdoResolvido.valor = this.montador.CreateSIToFP(
-                operandoEsquerdoResolvido.valor,
-                llvm.Type.getDoubleTy(this.contexto)
-            );
-            operandoEsquerdoResolvido.tipo = 'número';
-        }
-
-        if (tipoPrevalente === 'número' && operandoDireitoResolvido.tipo !== tipoPrevalente) {
-            operandoDireitoResolvido.valor = this.montador.CreateSIToFP(
-                operandoDireitoResolvido.valor,
-                llvm.Type.getDoubleTy(this.contexto)
-            );
-            operandoDireitoResolvido.tipo = 'número';
-        }
-
-        // `longo` com `inteiro` (ex.: tempo.monotonicoMilissegundos() + limite): estende o
-        // operando mais estreito, com sinal, para a largura do outro.
-        this.igualarLargurasInteiras(operandoEsquerdoResolvido, operandoDireitoResolvido);
-
-        switch (expressao.operador.tipo) {
-            case 'MULTIPLICACAO':
-                return this.resolverMultiplicacao(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'ADICAO':
-                return this.resolverAdicao(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'SUBTRACAO':
-                return this.resolverSubtracao(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'DIVISAO':
-                return this.resolverDivisao(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'DIVISAO_INTEIRA':
-                return this.resolverDivisaoInteira(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'MODULO':
-                return this.resolverModulo(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'EXPONENCIACAO':
-                return this.resolverExponenciacao(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'MENOR_MENOR':
-                return Promise.resolve(
-                    this.montador.CreateShl(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                );
-            case 'MAIOR_MAIOR':
-                return Promise.resolve(
-                    this.montador.CreateAShr(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                );
-            case 'BIT_AND':
-                return Promise.resolve(
-                    this.montador.CreateAnd(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                );
-            case 'BIT_OR':
-                return Promise.resolve(
-                    this.montador.CreateOr(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                );
-            case 'BIT_XOR':
-                return Promise.resolve(
-                    this.montador.CreateXor(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                );
-            case 'MENOR':
-                if (
-                    operandoEhPonteiroOuTexto(operandoEsquerdoResolvido) ||
-                    operandoEhPonteiroOuTexto(operandoDireitoResolvido)
-                ) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSLT(
-                            this.compararTextos(
-                                operandoEsquerdoResolvido.valor,
-                                operandoDireitoResolvido.valor,
-                                operandoEsquerdoResolvido.tipo,
-                                operandoDireitoResolvido.tipo
-                            ),
-                            llvm.ConstantInt.get(this.montador.getInt32Ty(), 0)
-                        )
-                    );
-                } else if (tipoEhInteiroDelegua(tipoPrevalente)) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSLT(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                } else {
-                    return Promise.resolve(
-                        this.montador.CreateFCmpOLT(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-            case 'MENOR_IGUAL':
-                if (
-                    operandoEhPonteiroOuTexto(operandoEsquerdoResolvido) ||
-                    operandoEhPonteiroOuTexto(operandoDireitoResolvido)
-                ) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSLE(
-                            this.compararTextos(
-                                operandoEsquerdoResolvido.valor,
-                                operandoDireitoResolvido.valor,
-                                operandoEsquerdoResolvido.tipo,
-                                operandoDireitoResolvido.tipo
-                            ),
-                            llvm.ConstantInt.get(this.montador.getInt32Ty(), 0)
-                        )
-                    );
-                } else if (tipoEhInteiroDelegua(tipoPrevalente)) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSLE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                } else {
-                    return Promise.resolve(
-                        this.montador.CreateFCmpOLE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-            case 'MAIOR':
-                if (
-                    operandoEhPonteiroOuTexto(operandoEsquerdoResolvido) ||
-                    operandoEhPonteiroOuTexto(operandoDireitoResolvido)
-                ) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSGT(
-                            this.compararTextos(
-                                operandoEsquerdoResolvido.valor,
-                                operandoDireitoResolvido.valor,
-                                operandoEsquerdoResolvido.tipo,
-                                operandoDireitoResolvido.tipo
-                            ),
-                            llvm.ConstantInt.get(this.montador.getInt32Ty(), 0)
-                        )
-                    );
-                } else if (tipoEhInteiroDelegua(tipoPrevalente)) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSGT(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                } else {
-                    return Promise.resolve(
-                        this.montador.CreateFCmpOGT(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-            case 'MAIOR_IGUAL':
-                if (
-                    operandoEhPonteiroOuTexto(operandoEsquerdoResolvido) ||
-                    operandoEhPonteiroOuTexto(operandoDireitoResolvido)
-                ) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSGE(
-                            this.compararTextos(
-                                operandoEsquerdoResolvido.valor,
-                                operandoDireitoResolvido.valor,
-                                operandoEsquerdoResolvido.tipo,
-                                operandoDireitoResolvido.tipo
-                            ),
-                            llvm.ConstantInt.get(this.montador.getInt32Ty(), 0)
-                        )
-                    );
-                } else if (tipoEhInteiroDelegua(tipoPrevalente)) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpSGE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                } else {
-                    return Promise.resolve(
-                        this.montador.CreateFCmpOGE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-            case 'IGUAL_IGUAL':
-                return this.resolverIgualdade(operandoEsquerdoResolvido, operandoDireitoResolvido);
-            case 'DIFERENTE':
-                // Comparação com nulo: ICmpNE(ptr, null) em vez de strcmp(ptr, null) que crasharia.
-                if (operandoEsquerdoResolvido.tipo === 'nulo' || operandoDireitoResolvido.tipo === 'nulo') {
-                    return Promise.resolve(
-                        this.montador.CreateICmpNE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-                if (
-                    operandoEhPonteiroOuTexto(operandoEsquerdoResolvido) ||
-                    operandoEhPonteiroOuTexto(operandoDireitoResolvido)
-                ) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpNE(
-                            this.compararTextos(
-                                operandoEsquerdoResolvido.valor,
-                                operandoDireitoResolvido.valor,
-                                operandoEsquerdoResolvido.tipo,
-                                operandoDireitoResolvido.tipo
-                            ),
-                            llvm.ConstantInt.get(this.montador.getInt32Ty(), 0)
-                        )
-                    );
-                } else if (tipoEhInteiroDelegua(tipoPrevalente)) {
-                    return Promise.resolve(
-                        this.montador.CreateICmpNE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                } else {
-                    // Não ordenada: NaN é diferente de tudo, inclusive de si mesmo (IEEE 754).
-                    return Promise.resolve(
-                        this.montador.CreateFCmpUNE(operandoEsquerdoResolvido.valor, operandoDireitoResolvido.valor)
-                    );
-                }
-        }
+        return this.compilarExpressaoBinaria(expressao);
     }
 
     async visitarExpressaoBloco(declaracao: Bloco): Promise<any> {
@@ -3034,31 +1845,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const funcao = this.modulo.getOrInsertFunction(nomeC, tipoFuncao);
         this.funcoesRuntime.set(nomeC, funcao);
         return funcao;
-    }
-
-    // Carrega um argumento lógico como int C de 32 bits (0/1).
-    protected async carregarArgumentoLogicoComoInteiro(argumento: ConstrutoInterface): Promise<llvm.Value> {
-        const resolvido = await argumento.aceitar(this);
-        let valor: llvm.Value;
-        if (resolvido instanceof VariavelEscopo) {
-            const tipoLlvm = this.obterTipoLlvm(resolvido.tipo || 'lógico');
-            valor = tipoEhPonteiro(resolvido.variavelLlvm.getType())
-                ? this.montador.CreateLoad(tipoLlvm, resolvido.variavelLlvm, 'load_arg_logico')
-                : resolvido.variavelLlvm;
-        } else {
-            valor = resolvido as llvm.Value;
-        }
-        const tipo = valor.getType();
-        if (tipo.isIntegerTy(32)) return valor;
-        if (tipo.isIntegerTy(1) || tipo.isIntegerTy(8)) {
-            return this.montador.CreateZExt(valor, this.montador.getInt32Ty(), 'logico_para_int');
-        }
-        if (tipo.isIntegerTy(64)) return this.montador.CreateTrunc(valor, this.montador.getInt32Ty(), 'longo_para_int');
-        // double: compara o construtor em vez de isDoubleTy() (ver carregarArgumentoInteiro).
-        if (tipo?.constructor === llvm.Type) {
-            return this.montador.CreateFPToSI(valor, this.montador.getInt32Ty(), 'numero_para_int');
-        }
-        return valor;
     }
 
     // Converte um inteiro C (0/1) em lógico (i1).
@@ -3209,477 +1995,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return resolvido as llvm.Value;
     }
 
-    // Resolve o ponteiro LLVM de uma função passada como argumento.
-    // Se for FuncaoConstruto (lambda), compila-a primeiro.
-    // Se for referência a função nomeada, carrega da pilha de escopo.
-    protected async resolverPonteiroDeFuncao(
-        argumento: ConstrutoInterface,
-        tiposParametrosEsperados: string[],
-        tipoRetornoEsperado: string
-    ): Promise<llvm.Value> {
-        const nomeConstruct = argumento.constructor;
-        if (nomeConstruct === FuncaoConstruto) {
-            return await this.compilarLambda(
-                argumento as FuncaoConstruto,
-                tiposParametrosEsperados,
-                tipoRetornoEsperado
-            );
-        }
-        // Referência a função nomeada ou variável
-        const resolvido = await argumento.aceitar(this);
-        if (resolvido instanceof VariavelEscopo) {
-            return resolvido.variavelLlvm;
-        }
-        return resolvido as llvm.Value;
-    }
-
-    // Compila uma função anônima (FuncaoConstruto) como função LLVM com nome único.
-    // Parâmetros sem tipo recebem o tipo esperado de tiposParametrosEsperados.
-    // O tipo de retorno esperado é usado para selecionar o tipo LLVM correto.
-    protected async compilarLambda(
-        construto: FuncaoConstruto,
-        tiposParametrosEsperados: string[],
-        tipoRetornoEsperado: string
-    ): Promise<llvm.Function> {
-        const nomeLambda = `__lambda_${this.contadorLambda++}`;
-
-        // Monta tipos dos parâmetros: usa a anotação do parâmetro ou o tipo esperado.
-        const tiposParamStr: string[] = construto.parametros.map((p, i) => {
-            const tipo =
-                p.tipoDado && p.tipoDado !== 'qualquer' ? p.tipoDado : (tiposParametrosEsperados[i] ?? 'número');
-            return tipo;
-        });
-        const tiposParamLlvm = tiposParamStr.map((t) => this.obterTipoLlvm(t));
-
-        // Tipo de retorno: usa o declarado ou o esperado.
-        // Sem tipo declarado, o avaliador marca a função anônima como 'qualquer' ou 'vazio':
-        // nesses casos vale o tipo esperado por quem recebe a função.
-        const tipoRetornoStr =
-            construto.tipo && construto.tipo !== 'qualquer' && construto.tipo !== 'vazio'
-                ? construto.tipo
-                : tipoRetornoEsperado;
-        const tipoRetornoLlvm = this.obterTipoLlvm(tipoRetornoStr);
-
-        const tipoFuncao = llvm.FunctionType.get(tipoRetornoLlvm, tiposParamLlvm, false);
-        const funcaoLlvm = llvm.Function.Create(
-            tipoFuncao,
-            llvm.Function.LinkageTypes.ExternalLinkage,
-            nomeLambda,
-            this.modulo
-        );
-        this.registrarFuncaoDeleguaArc(funcaoLlvm, nomeLambda, tipoRetornoStr);
-
-        // Metadados de depuração: cria DISubprogram para este lambda.
-        const linhaLambda = construto.linha ?? 0;
-        this.criarSubprogramaDebug(funcaoLlvm, nomeLambda, linhaLambda);
-
-        // Escopo: mapeia parâmetros para os argumentos LLVM da função.
-        const mapaVariaveis: Map<string, VariavelEscopo> = new Map();
-        for (const [i, param] of construto.parametros.entries()) {
-            const argLlvm = funcaoLlvm.getArg(i);
-            mapaVariaveis.set(param.nome.lexema, new VariavelEscopo(argLlvm, undefined, tiposParamStr[i]));
-        }
-
-        // Salva e restaura ponto de inserção e tipo de retorno corrente.
-        const blocoAnterior = this.montador.GetInsertBlock();
-        const tipoRetornoAnterior = this.tipoRetornoFuncaoAtual;
-        this.tipoRetornoFuncaoAtual = tipoRetornoStr;
-
-        this.pilhaVariaveisEscopo.empilhar(mapaVariaveis);
-        await this.visitarCorpoFuncao(construto, funcaoLlvm);
-        this.encerrarQuadroArc();
-        this.pilhaVariaveisEscopo.removerUltimo();
-
-        this.finalizarSubprogramaDebug();
-        this.tipoRetornoFuncaoAtual = tipoRetornoAnterior;
-        this.montador.SetInsertPoint(blocoAnterior);
-
-        return funcaoLlvm;
-    }
-
-    protected async carregarArgumentoTexto(argumento: ConstrutoInterface): Promise<llvm.Value> {
-        const resolvido = await argumento.aceitar(this);
-        if (resolvido instanceof VariavelEscopo) {
-            return this.montador.CreateLoad(this.montador.getPtrTy(), resolvido.variavelLlvm, 'load_arg_texto');
-        }
-        return resolvido as llvm.Value;
-    }
-
-    protected async carregarArgumentoInteiro(argumento: ConstrutoInterface): Promise<llvm.Value> {
-        const resolvido = await argumento.aceitar(this);
-        let valor: llvm.Value;
-        if (resolvido instanceof VariavelEscopo) {
-            const tipoLlvm = this.obterTipoLlvm(resolvido.tipo ?? argumento.tipo ?? 'inteiro');
-            // Parâmetros escalares chegam por valor (Argument não é ponteiro) — só carrega se
-            // variavelLlvm realmente for ponteiro (alloca local).
-            valor = tipoEhPonteiro(resolvido.variavelLlvm.getType())
-                ? this.montador.CreateLoad(tipoLlvm, resolvido.variavelLlvm, 'load_arg_int')
-                : resolvido.variavelLlvm;
-        } else {
-            valor = resolvido as llvm.Value;
-        }
-        // Converte double → i32 se necessário (literais inteiros chegam como double no Delégua).
-        // Compara o construtor em vez de usar isDoubleTy() para evitar "Illegal invocation"
-        // em subclasses Napi.
-        if (valor.getType()?.constructor === llvm.Type) {
-            return this.montador.CreateFPToSI(valor, this.montador.getInt32Ty(), 'double_para_int');
-        }
-        // `qualquer` (ponteiro): convertido pela etiqueta em tempo de execução.
-        if (valor.getType()?.constructor === llvm.PointerType) {
-            return this.converterQualquerPara(valor, 'inteiro');
-        }
-        return valor;
-    }
-
-    protected async chamarAleatorioEntre(argumentos: ConstrutoInterface[]): Promise<llvm.Value> {
-        const a = await this.carregarArgumentoNumero(argumentos[0]);
-        const b = await this.carregarArgumentoNumero(argumentos[1]);
-        return this.montador.CreateCall(this.funcaoAleatorioEntre, [a, b]);
-    }
-
-    protected async carregarArgumentoNumero(argumento: ConstrutoInterface): Promise<llvm.Value> {
-        const resolvido = await argumento.aceitar(this);
-        let valor: llvm.Value;
-        if (resolvido instanceof VariavelEscopo) {
-            const tipoLlvm = this.obterTipoLlvm(resolvido.tipo ?? argumento.tipo ?? 'número');
-            // Parâmetros escalares chegam por valor (Argument não é ponteiro) — só carrega se
-            // variavelLlvm realmente for ponteiro (alloca local).
-            valor = tipoEhPonteiro(resolvido.variavelLlvm.getType())
-                ? this.montador.CreateLoad(tipoLlvm, resolvido.variavelLlvm, 'load_arg_num')
-                : resolvido.variavelLlvm;
-        } else {
-            valor = resolvido as llvm.Value;
-        }
-        // `qualquer` (ponteiro): convertido pela etiqueta em tempo de execução.
-        if (valor.getType()?.constructor === llvm.PointerType) {
-            return this.converterQualquerPara(valor, 'número');
-        }
-        // Converte i32 → double se necessário
-        if ((resolvido instanceof VariavelEscopo ? resolvido.tipo : argumento.tipo) === 'inteiro') {
-            return this.montador.CreateSIToFP(valor, this.montador.getDoubleTy(), 'int_para_double');
-        }
-        return valor;
-    }
-
     async visitarExpressaoDeChamada(expressao: Chamada): Promise<any> {
-        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
-        // `super(...)` é `super.construtor(...)`.
-        if (expressao.entidadeChamada.constructor === Super) {
-            const simboloSuper = (expressao.entidadeChamada as Super).simboloChave;
-            const construtor = new AcessoMetodoOuPropriedade(expressao.hashArquivo, expressao.entidadeChamada, {
-                ...simboloSuper,
-                lexema: 'construtor',
-            } as any);
-            return await this.visitarExpressaoDeChamada(
-                new Chamada(expressao.hashArquivo, construtor, expressao.argumentos)
-            );
-        }
-        // Instanciação de classe: Ponto(...)
-        if (expressao.entidadeChamada.constructor === Variavel) {
-            const nomeEntidadeChamada = (expressao.entidadeChamada as Variavel).simbolo.lexema;
-            if (this.registroClasses.has(nomeEntidadeChamada)) {
-                return await this.instanciarClasse(nomeEntidadeChamada, expressao.argumentos);
-            }
-            // inteiro(x), longo(x), numero(x), real(x) com x `qualquer`: conversão pela etiqueta
-            // (número é truncado; texto é interpretado), em tempo de execução (qualquer.ts).
-            const conversoesQualquer: { [nome: string]: string } = {
-                inteiro: 'inteiro',
-                longo: 'longo',
-                numero: 'número',
-                número: 'número',
-                real: 'número',
-                decimal: 'número',
-            };
-            if (
-                conversoesQualquer[nomeEntidadeChamada] &&
-                expressao.argumentos.length === 1 &&
-                this.resolverTipoConstruto(expressao.argumentos[0]) === 'qualquer'
-            ) {
-                const valor = this.operandoComoQualquer(await expressao.argumentos[0].aceitar(this), 'qualquer');
-                if (nomeEntidadeChamada === 'inteiro') {
-                    // Parte inteira etiquetada: um `número` quando não cabe em 32 bits.
-                    const ptr = this.montador.getPtrTy();
-                    return this.montador.CreateCall(
-                        this.obterFuncaoRuntime('delegua_qualquer_truncar', ptr, [ptr]),
-                        [valor],
-                        'qualquer_truncado'
-                    );
-                }
-                return this.converterQualquerPara(valor, conversoesQualquer[nomeEntidadeChamada]);
-            }
-            // inteiro(x) com x numérico converte o valor; com texto, chama a função C (atoi).
-            if (nomeEntidadeChamada === 'inteiro' && expressao.argumentos.length === 1) {
-                const tipoArgumento = this.resolverTipoConstruto(expressao.argumentos[0]);
-                if (tipoArgumento === 'número' || tipoArgumento === 'numero' || tipoArgumento === 'inteiro' || tipoArgumento === 'longo') {
-                    return await this.carregarArgumentoInteiro(expressao.argumentos[0]);
-                }
-            }
-            // longo(x): com x numérico converte para i64; com texto, chama a função C (strtoll).
-            if (nomeEntidadeChamada === 'longo' && expressao.argumentos.length === 1) {
-                const tipoI64 = llvm.Type.getInt64Ty(this.contexto);
-                const tipoArgumento = this.resolverTipoConstruto(expressao.argumentos[0]);
-                if (tipoArgumento === 'número' || tipoArgumento === 'numero') {
-                    const valor = await this.carregarArgumentoNumero(expressao.argumentos[0]);
-                    return this.coagirEscalar(valor, tipoI64, 'para_longo');
-                }
-                if (tipoEhInteiroDelegua(tipoArgumento)) {
-                    const valor = await this.carregarArgumentoInteiro(expressao.argumentos[0]);
-                    return this.coagirEscalar(valor, tipoI64, 'para_longo');
-                }
-                const textoPtr = await this.carregarArgumentoTexto(expressao.argumentos[0]);
-                return this.montador.CreateCall(this.funcaoLongo, [textoPtr], 'texto_para_longo');
-            }
-            // real(x) / decimal(x): conversão para double. O núcleo envolve em real(...) os
-            // retornos e inicializadores de contexto `real` (garantirTipoReal).
-            if ((nomeEntidadeChamada === 'real' || nomeEntidadeChamada === 'decimal') && expressao.argumentos.length === 1) {
-                const valor = await this.carregarArgumentoNumero(expressao.argumentos[0]);
-                const idTipo = valor.getType().getTypeID();
-                if (idTipo === llvm.Type.TypeID.IntegerTyID) {
-                    return this.montador.CreateSIToFP(valor, this.montador.getDoubleTy(), 'para_real');
-                }
-                return valor;
-            }
-            // texto() escolhe a função C com base no tipo do argumento
-            if (nomeEntidadeChamada === 'texto') {
-                return await this.chamarFuncaoTexto(expressao.argumentos);
-            }
-            // caractere(x) (Delégua 1.30): o texto de x, que precisa ter exatamente um caractere.
-            // O compilador representa caracteres como textos.
-            if (nomeEntidadeChamada === 'caractere' && expressao.argumentos.length === 1) {
-                const comoTexto = await this.chamarFuncaoTexto(expressao.argumentos);
-                const ptr = this.montador.getPtrTy();
-                const funcao = this.obterFuncaoRuntime('delegua_texto_para_caractere', ptr, [ptr]);
-                return this.montador.CreateCall(funcao, [comoTexto], 'para_caractere');
-            }
-            // tamanho(x): o mesmo que `x.tamanho()` (texto, vetor, dicionário ou valor sem tipo),
-            // salvo quando o programa declara a sua própria `tamanho`.
-            if (
-                nomeEntidadeChamada === 'tamanho' &&
-                expressao.argumentos.length === 1 &&
-                !this.variavelDeclarada('tamanho')
-            ) {
-                const argumento = expressao.argumentos[0];
-                const simboloTamanho = { ...(expressao.entidadeChamada as Variavel).simbolo, lexema: 'tamanho' };
-                const acesso = new AcessoMetodoOuPropriedade(
-                    expressao.hashArquivo,
-                    argumento,
-                    simboloTamanho,
-                    this.resolverTipoConstruto(argumento)
-                );
-                return await new Chamada(expressao.hashArquivo, acesso, []).aceitar(this);
-            }
-            // aleatorioEntre precisa de despacho próprio para carregar variáveis como double
-            if (nomeEntidadeChamada === 'aleatorioEntre') {
-                return await this.chamarAleatorioEntre(expressao.argumentos);
-            }
-            // mapear(lista, fn) — função global que mapeia elementos de um vetor
-            if (nomeEntidadeChamada === 'mapear') {
-                return await this.chamarMapear(expressao.argumentos);
-            }
-            // encontrar(lista, fn) — retorna todos os elementos que satisfazem o predicado
-            if (nomeEntidadeChamada === 'encontrar') {
-                return await this.chamarEncontrar(expressao.argumentos);
-            }
-            if (nomeEntidadeChamada === 'maximo' || nomeEntidadeChamada === 'minimo') {
-                const a = await this.carregarArgumentoInteiro(expressao.argumentos[0]);
-                const b = await this.carregarArgumentoInteiro(expressao.argumentos[1]);
-                const cond =
-                    nomeEntidadeChamada === 'maximo'
-                        ? this.montador.CreateICmpSGT(a, b, 'cmp_max')
-                        : this.montador.CreateICmpSLT(a, b, 'cmp_min');
-                return this.montador.CreateSelect(cond, a, b, nomeEntidadeChamada + '_res');
-            }
-        }
-
-        // Chamada de método: p.distancia() — Delégua usa AcessoMetodoOuPropriedade na maioria dos casos
-        if (
-            expressao.entidadeChamada.constructor === AcessoMetodo ||
-            expressao.entidadeChamada.constructor === AcessoMetodoOuPropriedade
-        ) {
-            return await this.chamarMetodoInstancia(expressao.entidadeChamada as AcessoMetodo, expressao.argumentos);
-        }
-
-        // Chamada de um valor de função (variável, parâmetro ou expressão que não é uma função
-        // conhecida): pela convenção uniforme dos valores de função (funcoes-valor.ts).
-        const entidadeChamada: any = expressao.entidadeChamada;
-        const nomeEntidadeValor: string | undefined = entidadeChamada?.simbolo?.lexema ?? entidadeChamada?.simboloFuncao?.lexema;
-        let variavelEntidade: VariavelEscopo | undefined;
-        if (nomeEntidadeValor) {
-            try {
-                variavelEntidade = this.pilhaVariaveisEscopo.obterValor(nomeEntidadeValor);
-            } catch {
-                variavelEntidade = undefined;
-            }
-        }
-        const entidadeEhFuncaoConhecida = variavelEntidade?.variavelLlvm?.constructor === llvm.Function;
-        if (!entidadeEhFuncaoConhecida && (variavelEntidade?.variavelLlvm || !nomeEntidadeValor)) {
-            this.registrarUsoGlobal(variavelEntidade);
-            const valorFuncao = variavelEntidade
-                ? this.operandoComoQualquer(variavelEntidade, variavelEntidade.tipo ?? 'qualquer')
-                : this.operandoComoQualquer(await entidadeChamada.aceitar(this), this.resolverTipoConstruto(entidadeChamada));
-            return this.chamarValorFuncao(valorFuncao, expressao.argumentos);
-        }
-
-        const entidadeChamadaResolvida = await expressao.entidadeChamada.aceitar(this);
-        const variavelEscopoCorrespondente = this.pilhaVariaveisEscopo.obterValor(
-            (expressao.entidadeChamada as Variavel).simbolo.lexema
-        );
-        const argumentos: llvm.Value[] = [];
-
-        if (variavelEscopoCorrespondente.construtoVariavel) {
-            const construtoCorrespondente = (
-                variavelEscopoCorrespondente.construtoVariavel as unknown as FuncaoDeclaracao
-            ).funcao;
-
-            const tiposParametros = [];
-            for (const parametro of construtoCorrespondente.parametros) {
-                tiposParametros.push(parametro.tipoDado);
-            }
-
-            // Parâmetro variádico (`funcao f(a, ...resto)`): os argumentos excedentes num vetor.
-            // Argumentos omitidos: valor padrão do parâmetro (`funcao f(a, b = 2)`), ou nulo.
-            const argumentosChamada: ConstrutoInterface[] = this.agruparArgumentosVariadicos(
-                expressao.argumentos,
-                construtoCorrespondente.parametros,
-                expressao.hashArquivo,
-                expressao.linha
-            );
-            for (let indice = argumentosChamada.length; indice < construtoCorrespondente.parametros.length; indice++) {
-                const padrao = construtoCorrespondente.parametros[indice].valorPadrao;
-                argumentosChamada.push(
-                    padrao?.aceitar
-                        ? substituirParametrosAnteriores(padrao, construtoCorrespondente.parametros, argumentosChamada)
-                        : new Literal(expressao.hashArquivo, expressao.linha, padrao ?? null)
-                );
-            }
-
-            for (const [indice, argumento] of argumentosChamada.entries()) {
-                // Parâmetros texto/dicionário seguem a convenção ptr* (dupla indireção): o corpo
-                // da função faz `load ptr, ptr %arg` antes de usar o valor — a mesma convenção
-                // das chamadas de método. O valor vai numa caixa temporária própria, para que
-                // uma reatribuição do parâmetro dentro da função não altere a variável de quem chamou.
-                const tipoParamDeclarado = tiposParametros[indice];
-                // Parâmetro de tipo composto (`v: inteiro[]`): argumento com elemento incompatível
-                // lança a exceção do núcleo, com o nome do parâmetro.
-                const nomeParametro = tipoEhVetor(tipoParamDeclarado)
-                    ? construtoCorrespondente.parametros[indice]?.nome?.lexema
-                    : undefined;
-                if (nomeParametro) {
-                    const incompatibilidade = this.descreverIncompatibilidadeLiteral(
-                        nomeParametro,
-                        tipoParamDeclarado,
-                        argumento
-                    );
-                    if (incompatibilidade) this.lancarMensagemFixa(incompatibilidade);
-                }
-                // Literal de vetor passado a parâmetro tipado (ex.: f([3, 8]) com
-                // `numeros: inteiro[]`): usa o tipo do elemento do parâmetro, como na
-                // declaração de variável — sem isso o literal vira número[] (double).
-                if (tipoEhVetor(tipoParamDeclarado) && argumento instanceof Vetor) {
-                    (argumento as Vetor).tipo = `${tipoElementoVetor(tipoParamDeclarado)}[]`;
-                    this.tiparLiteralVetor(argumento, tipoParamDeclarado);
-                }
-                if (tipoParamDeclarado === 'texto' || tipoEhDicionario(tipoParamDeclarado)) {
-                    const valorPonteiro =
-                        tipoParamDeclarado === 'texto'
-                            ? await this.carregarArgumentoTexto(argumento)
-                            : this.resolverPonteiroDireto(await argumento.aceitar(this));
-                    const caixa = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_ptr_caixa');
-                    this.montador.CreateStore(valorPonteiro, caixa);
-                    argumentos.push(caixa);
-                    continue;
-                }
-
-                if (!tipoParamDeclarado || tipoParamDeclarado === 'qualquer') {
-                    // Parâmetro `qualquer`: mesma convenção ptr*, com escalares em caixas
-                    // etiquetadas (qualquer.ts) para o corpo saber o tipo em tempo de execução.
-                    const valorQualquer = this.operandoComoQualquer(
-                        await argumento.aceitar(this),
-                        this.resolverTipoConstruto(argumento)
-                    );
-                    const caixa = this.criarAllocaNoBlocoEntrada(this.montador.getPtrTy(), 'arg_qualquer_caixa');
-                    this.montador.CreateStore(valorQualquer, caixa);
-                    argumentos.push(caixa);
-                    continue;
-                }
-
-                const argumentoAjustado = this.resolverArgumentoChamada(argumento, tiposParametros[indice]);
-                let argumentoResolvido = await argumentoAjustado.aceitar(this);
-                const funcaoChamada = entidadeChamadaResolvida.variavelLlvm;
-                const escalar = this.converterArgumentoParaEscalar(
-                    argumentoResolvido,
-                    tipoParamDeclarado,
-                    funcaoChamada?.constructor === llvm.Function && indice < funcaoChamada.arg_size()
-                        ? funcaoChamada.getArg(indice).getType()
-                        : undefined
-                );
-                if (escalar) {
-                    argumentos.push(escalar);
-                    continue;
-                }
-                if (tipoEhVetor(tipoParamDeclarado)) {
-                    // Parâmetro vetor recebe ptr para o %Vetor (ver declararPrototipoFuncao).
-                    argumentos.push(
-                        this.vetorParaTipo(
-                            argumentoResolvido,
-                            this.resolverTipoConstruto(argumentoAjustado),
-                            tipoParamDeclarado,
-                            nomeParametro
-                        ) ?? this.ponteiroParaVetor(argumentoResolvido)
-                    );
-                    continue;
-                }
-                if (argumentoResolvido instanceof VariavelEscopo && this.ehInstanciaDeClasse(argumentoResolvido, tiposParametros[indice])) {
-                    // Instância de classe: o valor é o ponteiro do objeto. Só uma variável local
-                    // (alloca) precisa de load; um parâmetro de método já é o ponteiro.
-                    argumentoResolvido = this.carregarPtrClasseSePreciso(argumentoResolvido);
-                } else if (argumentoResolvido instanceof VariavelEscopo) {
-                    const tipoParam = tiposParametros[indice] || argumentoResolvido.tipo || 'número';
-                    const tipoLlvm = this.obterTipoLlvm(tipoParam);
-                    if (tipoEhPonteiro(argumentoResolvido.variavelLlvm.getType())) {
-                        // Variável escalar de outro tipo (ex.: `var i = 3`, que é número, passada a
-                        // um parâmetro inteiro): carrega com o tipo da variável e converte. Carregar
-                        // um i32 do slot de um double lia os bits baixos do número.
-                        const tipoVariavel = argumentoResolvido.tipo;
-                        const escalares = ['inteiro', 'longo', 'número', 'numero', 'lógico', 'logico'];
-                        const converter =
-                            escalares.includes(tipoVariavel) && escalares.includes(tipoParam) && tipoVariavel !== tipoParam;
-                        argumentoResolvido = this.montador.CreateLoad(
-                            converter ? this.obterTipoLlvm(tipoVariavel) : tipoLlvm,
-                            argumentoResolvido.variavelLlvm,
-                            'load_arg'
-                        );
-                        if (converter) argumentoResolvido = this.coagirEscalar(argumentoResolvido, tipoLlvm, 'conv_arg');
-                    } else {
-                        argumentoResolvido = argumentoResolvido.variavelLlvm;
-                    }
-                }
-                argumentos.push(argumentoResolvido);
-            }
-        } else {
-            for (const argumento of expressao.argumentos) {
-                const argumentoAjustado = this.resolverArgumentoChamada(argumento, argumento.tipo || 'texto');
-                let argumentoResolvido = await argumentoAjustado.aceitar(this);
-                if (argumentoResolvido instanceof VariavelEscopo && this.ehInstanciaDeClasse(argumentoResolvido)) {
-                    argumentoResolvido = this.carregarPtrClasseSePreciso(argumentoResolvido);
-                } else if (argumentoResolvido instanceof VariavelEscopo) {
-                    const tipoParam = argumentoResolvido.tipo || argumento.tipo || 'número';
-                    const tipoLlvm = this.obterTipoLlvm(tipoParam);
-                    if (tipoEhPonteiro(argumentoResolvido.variavelLlvm.getType())) {
-                        argumentoResolvido = this.montador.CreateLoad(
-                            tipoLlvm,
-                            argumentoResolvido.variavelLlvm,
-                            'load_arg'
-                        );
-                    } else {
-                        argumentoResolvido = argumentoResolvido.variavelLlvm;
-                    }
-                }
-                argumentos.push(argumentoResolvido);
-            }
-        }
-
-        return this.montador.CreateCall(entidadeChamadaResolvida.variavelLlvm, argumentos);
+        return this.compilarExpressaoDeChamada(expressao);
     }
 
     async visitarExpressaoDeVariavel(expressao: Variavel | Constante): Promise<VariavelEscopo> {
@@ -4524,3 +2841,34 @@ CompiladorLLVM.prototype.compilarDeclaracaoEscreva = compilarDeclaracaoEscreva;
 CompiladorLLVM.prototype.compilarDeclaracaoEscrevaMesmaLinha = compilarDeclaracaoEscrevaMesmaLinha;
 CompiladorLLVM.prototype.ehLeituraDeDicionario = ehLeituraDeDicionario;
 CompiladorLLVM.prototype.formatoNumericoPeloTipoLlvm = formatoNumericoPeloTipoLlvm;
+
+// Mixins: visitantes e auxiliares extraídos por assunto (chamadas, operadores, classes, literais de coleções, funções, membros).
+CompiladorLLVM.prototype.compilarExpressaoDeChamada = compilarExpressaoDeChamada;
+CompiladorLLVM.prototype.agruparArgumentosVariadicos = agruparArgumentosVariadicos;
+CompiladorLLVM.prototype.resolverPonteiroDeFuncao = resolverPonteiroDeFuncao;
+CompiladorLLVM.prototype.compilarLambda = compilarLambda;
+CompiladorLLVM.prototype.carregarArgumentoTexto = carregarArgumentoTexto;
+CompiladorLLVM.prototype.carregarArgumentoInteiro = carregarArgumentoInteiro;
+CompiladorLLVM.prototype.chamarAleatorioEntre = chamarAleatorioEntre;
+CompiladorLLVM.prototype.carregarArgumentoNumero = carregarArgumentoNumero;
+CompiladorLLVM.prototype.carregarArgumentoLogicoComoInteiro = carregarArgumentoLogicoComoInteiro;
+CompiladorLLVM.prototype.compilarExpressaoBinaria = compilarExpressaoBinaria;
+CompiladorLLVM.prototype.compilarExpressaoLogica = compilarExpressaoLogica;
+CompiladorLLVM.prototype.compilarExpressaoUnaria = compilarExpressaoUnaria;
+CompiladorLLVM.prototype.compilarExpressaoAgrupamento = compilarExpressaoAgrupamento;
+CompiladorLLVM.prototype.compilarDeclaracaoClasse = compilarDeclaracaoClasse;
+CompiladorLLVM.prototype.tipoRetornoMetodo = tipoRetornoMetodo;
+CompiladorLLVM.prototype.compilarExpressaoSuper = compilarExpressaoSuper;
+CompiladorLLVM.prototype.compilarExpressaoVetor = compilarExpressaoVetor;
+CompiladorLLVM.prototype.elementosVetorSaoQualquer = elementosVetorSaoQualquer;
+CompiladorLLVM.prototype.compilarExpressaoDicionario = compilarExpressaoDicionario;
+CompiladorLLVM.prototype.compilarExpressaoListaCompreensao = compilarExpressaoListaCompreensao;
+CompiladorLLVM.prototype.compilarDeclaracaoDefinicaoFuncao = compilarDeclaracaoDefinicaoFuncao;
+CompiladorLLVM.prototype.declararPrototipoFuncao = declararPrototipoFuncao;
+CompiladorLLVM.prototype.compilarCorpoFuncao = compilarCorpoFuncao;
+CompiladorLLVM.prototype.inferirTipoRetornoCorpo = inferirTipoRetornoCorpo;
+CompiladorLLVM.prototype.compilarExpressaoRetornar = compilarExpressaoRetornar;
+CompiladorLLVM.prototype.compilarExpressaoFuncaoConstruto = compilarExpressaoFuncaoConstruto;
+CompiladorLLVM.prototype.compilarExpressaoAcessoMetodo = compilarExpressaoAcessoMetodo;
+CompiladorLLVM.prototype.compilarExpressaoAcessoMetodoOuPropriedade = compilarExpressaoAcessoMetodoOuPropriedade;
+CompiladorLLVM.prototype.compilarExpressaoAcessoPropriedade = compilarExpressaoAcessoPropriedade;
