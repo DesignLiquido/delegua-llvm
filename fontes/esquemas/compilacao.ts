@@ -33,6 +33,12 @@ const esquemaCompilacao: DefinicaoPropriedadeInterface[] = [
         tipo: 'texto',
         detalhe: 'Diretório com as bibliotecas do alvo, para compilação cruzada com clang.',
     },
+    {
+        nome: 'tipo',
+        tipo: 'texto',
+        detalhe: 'Tipo de saída da compilação: "executavel" (padrão) ou "biblioteca" (biblioteca dinâmica .dll/.so/.dylib).',
+        padrao: 'executavel',
+    },
 ];
 
 export default esquemaCompilacao;

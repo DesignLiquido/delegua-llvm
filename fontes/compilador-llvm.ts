@@ -5477,24 +5477,27 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     /**
-     * Delégua por definição não possui um ponto de entrada, ou seja, uma função `main()`, mas
-     * LLVM, ao passar pelo CMake, requer este ponto de entrada, que é criado automaticamente.
-     * @returns Sempre retorna `void`.
+     * Compila declarações de nível superior em uma função de entrada (`main` para executável
+     * ou `delegua_iniciar_biblioteca` para biblioteca dinâmica).
      */
-    protected async criarPontoEntrada(declaracoes: Declaracao[]): Promise<void> {
-        const tipoRetorno = this.montador.getInt32Ty();
+    protected async compilarCorpoEntrada(
+        nomeFuncao: string,
+        declaracoes: Declaracao[],
+        comoExecutavel: boolean
+    ): Promise<void> {
+        const tipoRetorno = comoExecutavel ? this.montador.getInt32Ty() : llvm.Type.getVoidTy(this.contexto);
         const tipoFuncao = llvm.FunctionType.get(tipoRetorno, [], false);
         const funcaoInicio = llvm.Function.Create(
             tipoFuncao,
             llvm.Function.LinkageTypes.ExternalLinkage,
-            'main',
+            nomeFuncao,
             this.modulo
         );
 
         const blocoEscopo = llvm.BasicBlock.Create(this.contexto, 'entry', funcaoInicio);
         this.montador.SetInsertPoint(blocoEscopo);
 
-        this.criarSubprogramaDebug(funcaoInicio, 'main', 1);
+        this.criarSubprogramaDebug(funcaoInicio, nomeFuncao, 1);
         this.iniciarQuadroArc();
         this.iniciarCapturasCorpo(declaracoes);
 
@@ -5513,21 +5516,37 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
         this.finalizarSubprogramaDebug();
 
-
         // Globais de nível superior não pertencem ao quadro do ponto de entrada: solta-os aqui.
         this.liberarGlobaisNivelSuperior();
 
-        // Término normal: o modo estrito de DELEGUA_ARC_DEPURACAO só acusa vazamentos nesse caso.
-        this.montador.CreateCall(this.obterFuncaoRuntime('delegua_arc_fim_normal', llvm.Type.getVoidTy(this.contexto), []), []);
-        this.registrarRetornoArc(this.montador.CreateRet(ConstantInt.get(this.contexto, new APInt(32, 0))));
+        if (comoExecutavel) {
+            // Término normal: o modo estrito de DELEGUA_ARC_DEPURACAO só acusa vazamentos nesse caso.
+            this.montador.CreateCall(this.obterFuncaoRuntime('delegua_arc_fim_normal', llvm.Type.getVoidTy(this.contexto), []), []);
+            this.registrarRetornoArc(this.montador.CreateRet(ConstantInt.get(this.contexto, new APInt(32, 0))));
+        } else {
+            this.registrarRetornoArc(this.montador.CreateRetVoid());
+        }
         this.encerrarQuadroArc();
         // Todas as funções já foram compiladas: insere as liberações ARC antes de cada `ret`.
         this.finalizarQuadrosArc();
 
         if (llvm.verifyFunction(funcaoInicio)) {
-            console.error('Falha ao verificar função de início.');
+            console.error(
+                comoExecutavel
+                    ? 'Falha ao verificar função de início.'
+                    : `Falha ao verificar função de entrada '${nomeFuncao}'.`
+            );
             return;
         }
+    }
+
+    /**
+     * Delégua por definição não possui um ponto de entrada, ou seja, uma função `main()`, mas
+     * LLVM, ao passar pelo CMake, requer este ponto de entrada, que é criado automaticamente.
+     * @returns Sempre retorna `void`.
+     */
+    protected async criarPontoEntrada(declaracoes: Declaracao[]): Promise<void> {
+        await this.compilarCorpoEntrada('main', declaracoes, true);
     }
 
     /**
@@ -5595,7 +5614,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         diretorioBase?: string,
         nomeArquivoFonte?: string,
         diretorioArquivoFonte?: string,
-        emitirDebug: boolean = false
+        emitirDebug: boolean = false,
+        bibliotecaDinamica: boolean = false
     ): Promise<string> {
         this.prototiposFuncoes = new Map();
         this.pilhaVariaveisEscopo = new PilhaVariaveisEscopo();
@@ -5892,7 +5912,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         const outrasDeclaracoes = todasDeclaracoes.filter(
             (d) => !(d instanceof FuncaoDeclaracao) && !(d instanceof Classe)
         );
-        await this.criarPontoEntrada(outrasDeclaracoes);
+        if (bibliotecaDinamica) {
+            if (outrasDeclaracoes.length > 0) {
+                await this.compilarCorpoEntrada('delegua_iniciar_biblioteca', outrasDeclaracoes, false);
+            }
+        } else {
+            await this.criarPontoEntrada(outrasDeclaracoes);
+        }
 
         this.preencherDespachos();
         await this.preencherAcessosQualquer();

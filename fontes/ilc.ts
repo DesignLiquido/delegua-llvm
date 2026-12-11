@@ -176,22 +176,31 @@ function executarFerramenta(comando: [string, string[]], cadeia: CadeiaFerrament
 function determinarCaminhoBinario(
     diretorioSaida: string,
     nomeBinario: string,
-    extensaoExecutavel: string,
-    nomeExplicito: boolean
+    extensaoSaida: string,
+    nomeExplicito: boolean,
+    prefixoSaida: string = ''
 ): string {
     // Um nome dado com -o ou na configuração que já tem extensão é respeitado. O nome
     // derivado do arquivo fonte ("semver.teste" de "semver.teste.delegua") sempre recebe a
-    // extensão do executável, mesmo contendo um ponto.
-    const manterNome = !extensaoExecutavel || (nomeExplicito && path.extname(nomeBinario) !== '');
-    const nomeComExtensao = manterNome ? nomeBinario : `${nomeBinario}${extensaoExecutavel}`;
+    // extensão do binário, mesmo contendo um ponto.
+    const baseComPrefixo =
+        prefixoSaida && !nomeExplicito && !path.basename(nomeBinario).startsWith(prefixoSaida)
+            ? path.join(path.dirname(nomeBinario), `${prefixoSaida}${path.basename(nomeBinario)}`)
+            : nomeBinario;
+    const manterNome = !extensaoSaida || (nomeExplicito && path.extname(baseComPrefixo) !== '');
+    const nomeComExtensao = manterNome ? baseComPrefixo : `${baseComExtensaoSemPonto(baseComPrefixo)}${extensaoSaida}`;
 
     let caminhoBinario = path.resolve(diretorioSaida, nomeComExtensao);
     if (fs.existsSync(caminhoBinario) && fs.statSync(caminhoBinario).isDirectory()) {
-        const extensaoAlternativa = extensaoExecutavel || '.out';
-        caminhoBinario = path.resolve(diretorioSaida, `${nomeBinario}${extensaoAlternativa}`);
+        const extensaoAlternativa = extensaoSaida || '.out';
+        caminhoBinario = path.resolve(diretorioSaida, `${baseComPrefixo}${extensaoAlternativa}`);
     }
 
     return caminhoBinario;
+}
+
+function baseComExtensaoSemPonto(nome: string): string {
+    return nome;
 }
 
 async function principal() {
@@ -205,6 +214,7 @@ async function principal() {
     let alvoCli: string = '';
     let compiladorCCli: string = '';
     let sysrootCli: string = '';
+    let bibliotecaDinamica: boolean = false;
 
     for (let i = 0; i < args.length; i++) {
         if (args[i] === '-o' && args[i + 1]) {
@@ -212,6 +222,8 @@ async function principal() {
             i++;
         } else if (args[i] === '--debug' || args[i] === '-g') {
             emitirDebug = true;
+        } else if (args[i] === '--biblioteca' || args[i] === '--shared') {
+            bibliotecaDinamica = true;
         } else if ((args[i] === '--alvo' || args[i] === '--target') && args[i + 1]) {
             alvoCli = args[i + 1];
             i++;
@@ -245,6 +257,7 @@ async function principal() {
     const configuracao = lerConfiguracaoDelprops(diretorioProjeto);
     const pontoEntradaConfig = configuracao['compilacao.pontoEntrada'];
     emitirDebug = emitirDebug || configuracao['compilacao.emitirDebug'] === 'verdadeiro';
+    bibliotecaDinamica = bibliotecaDinamica || configuracao['compilacao.tipo'] === 'biblioteca';
 
     const arquivoEntrada =
         (!entradaEhDiretorio && arquivoEntradaIlc) ||
@@ -299,8 +312,9 @@ async function principal() {
     const caminhoBinario = determinarCaminhoBinario(
         diretorioSaida,
         nomeBinario,
-        cadeia.alvo.extensaoExecutavel,
-        Boolean(nomeSaida || nomeSaidaConfig)
+        bibliotecaDinamica ? cadeia.alvo.extensaoBiblioteca : cadeia.alvo.extensaoExecutavel,
+        Boolean(nomeSaida || nomeSaidaConfig),
+        bibliotecaDinamica ? cadeia.alvo.prefixoBiblioteca : ''
     );
 
     taquigrafarEtapa('Lendo código fonte');
@@ -329,7 +343,8 @@ async function principal() {
             diretorioSaida,
             path.basename(arquivoEntrada),
             path.dirname(arquivoEntrada),
-            emitirDebug
+            emitirDebug,
+            bibliotecaDinamica
         );
 
         const irPath = path.join(diretorioSaida, `${nomeBase}.ll`);
@@ -386,7 +401,10 @@ async function principal() {
             const nomeArquivo = path.basename(arquivoC, '.c');
             const objPath = path.join(diretorioSaida, `${nomeArquivo}.o`);
 
-            executarFerramenta(comFlagsExtras(comandoCompilarObjeto(cadeia, arquivoC, objPath, nivelOtimizacaoC)), cadeia);
+            executarFerramenta(
+                comFlagsExtras(comandoCompilarObjeto(cadeia, arquivoC, objPath, nivelOtimizacaoC, [], bibliotecaDinamica)),
+                cadeia
+            );
             arquivosObj.push(objPath);
             arquivosTemporarios.push(objPath);
             taquigrafarSucesso(`Compilado: ${path.basename(arquivoC)} → ${path.basename(objPath)}`);
@@ -401,7 +419,9 @@ async function principal() {
             const objPath = path.join(diretorioSaida, `${nomeArquivo}.o`);
 
             executarFerramenta(
-                comFlagsExtras(comandoCompilarObjeto(cadeia, arquivoC, objPath, nivelOtimizacaoC, [bibliotecasDir])),
+                comFlagsExtras(
+                    comandoCompilarObjeto(cadeia, arquivoC, objPath, nivelOtimizacaoC, [bibliotecasDir], bibliotecaDinamica)
+                ),
                 cadeia
             );
             arquivosObj.push(objPath);
@@ -452,7 +472,9 @@ async function principal() {
         }
         const flagsOtimizacao = emitirDebug ? ['-O0', '-gdwarf-4'] : ['-O2'];
         executarFerramenta(
-            comFlagsExtras(comandoLigar(cadeia, irParaCompilacao, arquivosObj, flagsLink, caminhoBinario, flagsOtimizacao)),
+            comFlagsExtras(
+                comandoLigar(cadeia, irParaCompilacao, arquivosObj, flagsLink, caminhoBinario, flagsOtimizacao, bibliotecaDinamica)
+            ),
             cadeia
         );
         taquigrafarSucesso(`Binário gerado: ${caminhoBinario}`);

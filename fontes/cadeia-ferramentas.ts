@@ -96,31 +96,49 @@ export function comandoCompilarObjeto(
     arquivoC: string,
     objeto: string,
     otimizacao: string,
-    diretoriosInclusao: string[] = []
+    diretoriosInclusao: string[] = [],
+    bibliotecaDinamica: boolean = false
 ): [string, string[]] {
     const [programa, ...prefixo] = cadeia.compiladorC;
     const inclusoes = diretoriosInclusao.flatMap((diretorio) => ['-I', diretorio]);
-    return [programa, [...prefixo, ...argumentosAlvo(cadeia), otimizacao, ...inclusoes, '-c', arquivoC, '-o', objeto]];
+    const pic = bibliotecaDinamica && cadeia.alvo.sistema !== 'windows' ? ['-fPIC'] : [];
+    return [programa, [...prefixo, ...argumentosAlvo(cadeia), otimizacao, ...pic, ...inclusoes, '-c', arquivoC, '-o', objeto]];
 }
 
-/** Comando para gerar o binário a partir do IR e dos objetos. */
+/** Comando para gerar o binário (executável ou biblioteca dinâmica) a partir do IR e dos objetos. */
 export function comandoLigar(
     cadeia: CadeiaFerramentas,
     arquivoIr: string,
     objetos: string[],
     flagsLink: string[],
     saida: string,
-    flagsOtimizacao: string[]
+    flagsOtimizacao: string[],
+    bibliotecaDinamica: boolean = false
 ): [string, string[]] {
     const [programa, ...prefixo] = cadeia.compiladorC;
     const avisos = cadeia.cruzada ? ['-Wno-override-module'] : [];
+    const flagsBiblioteca = bibliotecaDinamica ? ['-shared'] : [];
+    if (bibliotecaDinamica && cadeia.alvo.sistema === 'windows' && cadeia.ehZig) {
+        flagsBiblioteca.push('-Wl,--export-all-symbols');
+    }
     const bibliotecas = [...flagsLink];
     for (const biblioteca of bibliotecasSuporteExecucao(cadeia)) {
         if (!bibliotecas.includes(biblioteca)) bibliotecas.push(biblioteca);
     }
     return [
         programa,
-        [...prefixo, ...argumentosAlvo(cadeia), ...avisos, ...flagsOtimizacao, arquivoIr, ...objetos, ...bibliotecas, '-o', saida],
+        [
+            ...prefixo,
+            ...argumentosAlvo(cadeia),
+            ...avisos,
+            ...flagsBiblioteca,
+            ...flagsOtimizacao,
+            arquivoIr,
+            ...objetos,
+            ...bibliotecas,
+            '-o',
+            saida,
+        ],
     ];
 }
 

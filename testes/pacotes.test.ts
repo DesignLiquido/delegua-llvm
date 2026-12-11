@@ -167,4 +167,19 @@ describe('pacote declarado como dependência e módulo embutido de mesmo nome', 
         const raiz = criarProjeto(false);
         await expect(compilarEm(raiz)).rejects.toThrow(/não encontrada no módulo 'matematica'/);
     });
+
+    it('compila como biblioteca dinâmica sem emitir @main', async () => {
+        const compilador = new CompiladorLLVM();
+        const ir = await compilador.compilar(
+            ['funcao somar(a: inteiro, b: inteiro): inteiro { retorna a + b }'],
+            false,
+            undefined,
+            'lib.delegua',
+            undefined,
+            false,
+            true
+        );
+        expect(ir).toContain('define i32 @somar(');
+        expect(ir).not.toContain('@main(');
+    });
 });
