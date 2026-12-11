@@ -413,3 +413,27 @@ function classeQueDefine(this: CompiladorLLVM, nomeClasse: string, membro: strin
     }
     return nomeClasse;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        algumaClasseTemCampo: typeof algumaClasseTemCampo;
+        algumaClasseTemMetodo: typeof algumaClasseTemMetodo;
+        chamarMetodoObjetoQualquer: typeof chamarMetodoObjetoQualquer;
+        definirPropriedadeQualquer: typeof definirPropriedadeQualquer;
+        obterPropriedadeQualquer: typeof obterPropriedadeQualquer;
+        preencherAcessosQualquer: typeof preencherAcessosQualquer;
+        preencherParaTextoClasses: typeof preencherParaTextoClasses;
+    }
+}
+
+export const membrosObjetosQualquer = {
+    algumaClasseTemCampo,
+    algumaClasseTemMetodo,
+    chamarMetodoObjetoQualquer,
+    definirPropriedadeQualquer,
+    obterPropriedadeQualquer,
+    preencherAcessosQualquer,
+    preencherParaTextoClasses,
+};

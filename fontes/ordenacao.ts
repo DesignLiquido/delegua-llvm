@@ -152,3 +152,17 @@ export async function ordenarComFuncao(
     this.montador.CreateCall(ordenar, [vetorPtr, this.constTamElem(tipoElemento), comparador]);
     return vetorPtr;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        ordenarComFuncao: typeof ordenarComFuncao;
+        obterComparadorOrdenacao: typeof obterComparadorOrdenacao;
+    }
+}
+
+export const membrosOrdenacao = {
+    ordenarComFuncao,
+    obterComparadorOrdenacao,
+};

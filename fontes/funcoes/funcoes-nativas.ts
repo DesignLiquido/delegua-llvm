@@ -381,3 +381,15 @@ export function criarFuncaoNativa(this: CompiladorLLVM, modulosImportados?: Set<
         }
     }
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        criarFuncaoNativa: typeof criarFuncaoNativa;
+    }
+}
+
+export const membrosFuncoesNativas = {
+    criarFuncaoNativa,
+};

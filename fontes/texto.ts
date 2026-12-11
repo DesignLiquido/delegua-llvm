@@ -485,3 +485,39 @@ export function caractereDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value, ind
     const funcao = this.obterFuncaoRuntime('delegua_texto_caractere_em', ptr, [ptr, this.montador.getInt32Ty()]);
     return this.montador.CreateCall(funcao, [textoPtr, indice], 'texto_caractere');
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        obterLiteralTextoSeguro: typeof obterLiteralTextoSeguro;
+        literalTextoArc: typeof literalTextoArc;
+        garantirPonteiroTextoNaoNulo: typeof garantirPonteiroTextoNaoNulo;
+        textoDeLogico: typeof textoDeLogico;
+        textoParaExibir: typeof textoParaExibir;
+        normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
+        chamarMetodoTexto: typeof chamarMetodoTexto;
+        chamarFuncaoTexto: typeof chamarFuncaoTexto;
+        caractereDeTexto: typeof caractereDeTexto;
+        tamanhoDeTexto: typeof tamanhoDeTexto;
+        parsearTemplateString: typeof parsearTemplateString;
+        resolverTextoInterpolado: typeof resolverTextoInterpolado;
+        buscarFormatoLeia: typeof buscarFormatoLeia;
+    }
+}
+
+export const membrosTexto = {
+    obterLiteralTextoSeguro,
+    literalTextoArc,
+    garantirPonteiroTextoNaoNulo,
+    textoDeLogico,
+    textoParaExibir,
+    normalizarOperandoParaTextoSeguro,
+    chamarMetodoTexto,
+    chamarFuncaoTexto,
+    caractereDeTexto,
+    tamanhoDeTexto,
+    parsearTemplateString,
+    resolverTextoInterpolado,
+    buscarFormatoLeia,
+};

@@ -63,7 +63,15 @@ import {
 } from '@designliquido/delegua';
 import { ConstrutoInterface, SimboloInterface } from '@designliquido/delegua/interfaces';
 
-import { definirTipoPrevalente, tipoEhDicionario, tipoEhInteiroDelegua, tipoEhVetor, tipoElementoVetor } from '../ajudantes';
+import {
+    definirTipoPrevalente,
+    tipoEhDicionario,
+    tipoEhInteiroDelegua,
+    tipoEhVetor,
+    tipoElementoVetor,
+    TIPOS_RETORNO_METODOS_DICIONARIO,
+    TIPOS_RETORNO_METODOS_TEXTO,
+} from '../ajudantes';
 import { definicoesModulos } from '../definicoes-modulos';
 import { ErroCompilador } from '../erros/erro-compilador';
 import { AcessoNomeavel } from '../interfaces';
@@ -93,37 +101,6 @@ const OPERADORES_ARITMETICOS = new Set([
     'EXPONENCIACAO',
 ]);
 const OPERADORES_BIT_A_BIT = new Set(['BIT_AND', 'BIT_OR', 'BIT_XOR', 'MENOR_MENOR', 'MAIOR_MAIOR']);
-
-const TIPOS_RETORNO_METODOS_TEXTO: { [metodo: string]: string } = {
-    aparar: 'texto',
-    apararInicio: 'texto',
-    apararInício: 'texto',
-    apararFim: 'texto',
-    concatenar: 'texto',
-    dividir: 'texto[]',
-    encontrar: 'inteiro',
-    encontrarUltimo: 'inteiro',
-    encontrarÚltimo: 'inteiro',
-    inclui: 'lógico',
-    comecaCom: 'lógico',
-    começaCom: 'lógico',
-    terminaCom: 'lógico',
-    inverter: 'texto',
-    maiusculo: 'texto',
-    minusculo: 'texto',
-    subtexto: 'texto',
-    substituir: 'texto',
-    tamanho: 'inteiro',
-};
-
-const TIPOS_RETORNO_METODOS_DICIONARIO: { [metodo: string]: string } = {
-    tamanho: 'inteiro',
-    contem: 'lógico',
-    contém: 'lógico',
-    remover: 'lógico',
-    chaves: 'texto[]',
-    valores: 'qualquer[]',
-};
 
 /**
  * Normaliza grafias equivalentes de tipos Delégua para comparação semântica.

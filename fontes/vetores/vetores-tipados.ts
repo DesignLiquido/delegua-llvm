@@ -299,3 +299,27 @@ export function vetorComoQualquer(this: CompiladorLLVM, vetor: llvm.Value): llvm
         'vetor_qualquer'
     );
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        vetorComoQualquer: typeof vetorComoQualquer;
+        funcaoPodeSerChamadaDireto: typeof funcaoPodeSerChamadaDireto;
+        tipoVetorInferido: typeof tipoVetorInferido;
+        vetorParaTipo: typeof vetorParaTipo;
+        descreverIncompatibilidadeLiteral: typeof descreverIncompatibilidadeLiteral;
+        verificarElementoVetorTipado: typeof verificarElementoVetorTipado;
+        verificarLiteralParametroVetor: typeof verificarLiteralParametroVetor;
+    }
+}
+
+export const membrosVetoresTipados = {
+    vetorComoQualquer,
+    funcaoPodeSerChamadaDireto,
+    tipoVetorInferido,
+    vetorParaTipo,
+    descreverIncompatibilidadeLiteral,
+    verificarElementoVetorTipado,
+    verificarLiteralParametroVetor,
+};

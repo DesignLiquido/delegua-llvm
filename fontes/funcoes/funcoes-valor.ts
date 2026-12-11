@@ -575,3 +575,29 @@ export function erroChamadaInvalida(linha?: number): ErroCompilador {
     erro.linha = linha;
     return erro;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        chamarValorFuncao: typeof chamarValorFuncao;
+        criarAllocaNuloTrampolim: typeof criarAllocaNuloTrampolim;
+        criarValorFuncaoAnonima: typeof criarValorFuncaoAnonima;
+        criarValorFuncaoNomeada: typeof criarValorFuncaoNomeada;
+        encerrarCapturasCorpo: typeof encerrarCapturasCorpo;
+        iniciarCapturasCorpo: typeof iniciarCapturasCorpo;
+        preencherTrampolins: typeof preencherTrampolins;
+        slotCelulaCapturada: typeof slotCelulaCapturada;
+    }
+}
+
+export const membrosFuncoesValor = {
+    chamarValorFuncao,
+    criarAllocaNuloTrampolim,
+    criarValorFuncaoAnonima,
+    criarValorFuncaoNomeada,
+    encerrarCapturasCorpo,
+    iniciarCapturasCorpo,
+    preencherTrampolins,
+    slotCelulaCapturada,
+};

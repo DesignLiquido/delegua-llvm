@@ -390,3 +390,37 @@ export async function chamarEncontrar(this: CompiladorLLVM, argumentos: Construt
 
     return this.chamarMetodoVetor('filtrarPor', vetorPtr, tipoElem, [fnArg]);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        chamarMetodoDicionario: typeof chamarMetodoDicionario;
+        coletarDicionarioEmVetor: typeof coletarDicionarioEmVetor;
+        embalarValorParaDicionario: typeof embalarValorParaDicionario;
+        embalarValorEmHeap: typeof embalarValorEmHeap;
+        tamElementoEmBytes: typeof tamElementoEmBytes;
+        elementoVetorGerenciado: typeof elementoVetorGerenciado;
+        argumentosVetorCriar: typeof argumentosVetorCriar;
+        escalarParaElemento: typeof escalarParaElemento;
+        constTamElem: typeof constTamElem;
+        chamarMetodoVetor: typeof chamarMetodoVetor;
+        chamarMapear: typeof chamarMapear;
+        chamarEncontrar: typeof chamarEncontrar;
+    }
+}
+
+export const membrosColecoes = {
+    chamarMetodoDicionario,
+    coletarDicionarioEmVetor,
+    embalarValorParaDicionario,
+    embalarValorEmHeap,
+    tamElementoEmBytes,
+    elementoVetorGerenciado,
+    argumentosVetorCriar,
+    escalarParaElemento,
+    constTamElem,
+    chamarMetodoVetor,
+    chamarMapear,
+    chamarEncontrar,
+};

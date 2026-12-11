@@ -347,3 +347,21 @@ export async function compilarDeclaracaoVarMultiplo(this: CompiladorLLVM, declar
 
     return Promise.resolve();
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoVar: typeof compilarDeclaracaoVar;
+        compilarDeclaracaoConst: typeof compilarDeclaracaoConst;
+        compilarDeclaracaoConstMultiplo: typeof compilarDeclaracaoConstMultiplo;
+        compilarDeclaracaoVarMultiplo: typeof compilarDeclaracaoVarMultiplo;
+    }
+}
+
+export const membrosVariaveis = {
+    compilarDeclaracaoVar,
+    compilarDeclaracaoConst,
+    compilarDeclaracaoConstMultiplo,
+    compilarDeclaracaoVarMultiplo,
+};

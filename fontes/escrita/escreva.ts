@@ -197,3 +197,21 @@ export function formatoNumericoPeloTipoLlvm(this: CompiladorLLVM, tipo: llvm.Typ
     if (largura === 1) return this.printfFormatos.get('lógico');
     return undefined;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoEscreva: typeof compilarDeclaracaoEscreva;
+        compilarDeclaracaoEscrevaMesmaLinha: typeof compilarDeclaracaoEscrevaMesmaLinha;
+        ehLeituraDeDicionario: typeof ehLeituraDeDicionario;
+        formatoNumericoPeloTipoLlvm: typeof formatoNumericoPeloTipoLlvm;
+    }
+}
+
+export const membrosEscreva = {
+    compilarDeclaracaoEscreva,
+    compilarDeclaracaoEscrevaMesmaLinha,
+    ehLeituraDeDicionario,
+    formatoNumericoPeloTipoLlvm,
+};

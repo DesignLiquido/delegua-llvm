@@ -447,3 +447,31 @@ export async function compilarExpressaoContinua(this: CompiladorLLVM, _: Continu
     }
     return new ContinuarQuebra();
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoEnquanto: typeof compilarDeclaracaoEnquanto;
+        compilarDeclaracaoFazer: typeof compilarDeclaracaoFazer;
+        compilarDeclaracaoPara: typeof compilarDeclaracaoPara;
+        compilarDeclaracaoParaCada: typeof compilarDeclaracaoParaCada;
+        extrairNomesVariaveisIteracao: typeof extrairNomesVariaveisIteracao;
+        criarVariavelEscopoIteracao: typeof criarVariavelEscopoIteracao;
+        executarCorpoParaCada: typeof executarCorpoParaCada;
+        compilarExpressaoSustar: typeof compilarExpressaoSustar;
+        compilarExpressaoContinua: typeof compilarExpressaoContinua;
+    }
+}
+
+export const membrosLacos = {
+    compilarDeclaracaoEnquanto,
+    compilarDeclaracaoFazer,
+    compilarDeclaracaoPara,
+    compilarDeclaracaoParaCada,
+    extrairNomesVariaveisIteracao,
+    criarVariavelEscopoIteracao,
+    executarCorpoParaCada,
+    compilarExpressaoSustar,
+    compilarExpressaoContinua,
+};

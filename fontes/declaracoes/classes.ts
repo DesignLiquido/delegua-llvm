@@ -283,3 +283,19 @@ export async function compilarExpressaoSuper(this: CompiladorLLVM, expressao: Su
 
     return Promise.resolve(new VariavelEscopo(istoEscopo.variavelLlvm, undefined, nomeSuperClasse));
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoClasse: typeof compilarDeclaracaoClasse;
+        tipoRetornoMetodo: typeof tipoRetornoMetodo;
+        compilarExpressaoSuper: typeof compilarExpressaoSuper;
+    }
+}
+
+export const membrosDeclaracoesClasses = {
+    compilarDeclaracaoClasse,
+    tipoRetornoMetodo,
+    compilarExpressaoSuper,
+};

@@ -260,3 +260,39 @@ export function resolverIgualdade(
     }
     return Promise.resolve(this.montador.CreateFCmpOEQ(operandoEsquerdo.valor, operandoDireito.valor));
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        larguraInteira: typeof larguraInteira;
+        larguraTipoInteiro: typeof larguraTipoInteiro;
+        coagirEscalar: typeof coagirEscalar;
+        igualarLargurasInteiras: typeof igualarLargurasInteiras;
+        resolverMultiplicacao: typeof resolverMultiplicacao;
+        resolverAdicao: typeof resolverAdicao;
+        resolverSubtracao: typeof resolverSubtracao;
+        resolverDivisao: typeof resolverDivisao;
+        resolverDivisaoInteira: typeof resolverDivisaoInteira;
+        resolverModulo: typeof resolverModulo;
+        resolverExponenciacao: typeof resolverExponenciacao;
+        compararTextos: typeof compararTextos;
+        resolverIgualdade: typeof resolverIgualdade;
+    }
+}
+
+export const membrosOperacoes = {
+    larguraInteira,
+    larguraTipoInteiro,
+    coagirEscalar,
+    igualarLargurasInteiras,
+    resolverMultiplicacao,
+    resolverAdicao,
+    resolverSubtracao,
+    resolverDivisao,
+    resolverDivisaoInteira,
+    resolverModulo,
+    resolverExponenciacao,
+    compararTextos,
+    resolverIgualdade,
+};

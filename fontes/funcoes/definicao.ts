@@ -303,3 +303,25 @@ export async function compilarExpressaoFuncaoConstruto(this: CompiladorLLVM, exp
     if (!this.montador || !this.modulo) return Promise.resolve(expressao);
     return this.criarValorFuncaoAnonima(expressao);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
+        declararPrototipoFuncao: typeof declararPrototipoFuncao;
+        compilarCorpoFuncao: typeof compilarCorpoFuncao;
+        inferirTipoRetornoCorpo: typeof inferirTipoRetornoCorpo;
+        compilarExpressaoRetornar: typeof compilarExpressaoRetornar;
+        compilarExpressaoFuncaoConstruto: typeof compilarExpressaoFuncaoConstruto;
+    }
+}
+
+export const membrosDefinicao = {
+    compilarDeclaracaoDefinicaoFuncao,
+    declararPrototipoFuncao,
+    compilarCorpoFuncao,
+    inferirTipoRetornoCorpo,
+    compilarExpressaoRetornar,
+    compilarExpressaoFuncaoConstruto,
+};

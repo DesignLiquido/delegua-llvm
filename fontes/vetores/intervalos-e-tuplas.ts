@@ -101,3 +101,21 @@ export async function compilarExpressaoTuplaN(this: CompiladorLLVM, expressao: T
     );
     return valor;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoAcessoIntervaloVariavel: typeof compilarExpressaoAcessoIntervaloVariavel;
+        compilarIntervaloTempoExecucao: typeof compilarIntervaloTempoExecucao;
+        compilarExpressaoTupla: typeof compilarExpressaoTupla;
+        compilarExpressaoTuplaN: typeof compilarExpressaoTuplaN;
+    }
+}
+
+export const membrosIntervalosETuplas = {
+    compilarExpressaoAcessoIntervaloVariavel,
+    compilarIntervaloTempoExecucao,
+    compilarExpressaoTupla,
+    compilarExpressaoTuplaN,
+};

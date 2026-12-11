@@ -819,3 +819,17 @@ export async function chamarMetodoInstancia(
 
     return this.montador.CreateCall(funcaoLlvm, args);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        instanciarClasse: typeof instanciarClasse;
+        chamarMetodoInstancia: typeof chamarMetodoInstancia;
+    }
+}
+
+export const membrosClasses = {
+    instanciarClasse,
+    chamarMetodoInstancia,
+};

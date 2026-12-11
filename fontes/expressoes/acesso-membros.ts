@@ -173,3 +173,19 @@ export async function compilarExpressaoAcessoPropriedade(this: CompiladorLLVM, e
 
     return this.montador.CreateLoad(tipoLlvm, gepPtr, expressao.nomePropriedade);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoAcessoMetodo: typeof compilarExpressaoAcessoMetodo;
+        compilarExpressaoAcessoMetodoOuPropriedade: typeof compilarExpressaoAcessoMetodoOuPropriedade;
+        compilarExpressaoAcessoPropriedade: typeof compilarExpressaoAcessoPropriedade;
+    }
+}
+
+export const membrosAcessoMembros = {
+    compilarExpressaoAcessoMetodo,
+    compilarExpressaoAcessoMetodoOuPropriedade,
+    compilarExpressaoAcessoPropriedade,
+};

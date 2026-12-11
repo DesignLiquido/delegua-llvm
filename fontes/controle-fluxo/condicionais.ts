@@ -435,3 +435,35 @@ export async function compilarExpressaoElvis(this: CompiladorLLVM, expressao: El
 
     return Promise.resolve(phi);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarDeclaracaoSe: typeof compilarDeclaracaoSe;
+        compilarDeclaracaoEscolha: typeof compilarDeclaracaoEscolha;
+        escolhaPodeUsarSwitchNativo: typeof escolhaPodeUsarSwitchNativo;
+        construirComparacaoCaso: typeof construirComparacaoCaso;
+        criarBlocosCasosEscolha: typeof criarBlocosCasosEscolha;
+        obterProximoBloco: typeof obterProximoBloco;
+        tipoTernario: typeof tipoTernario;
+        avaliarRamoTernario: typeof avaliarRamoTernario;
+        obterTipoValorTernario: typeof obterTipoValorTernario;
+        compilarExpressaoSeTernario: typeof compilarExpressaoSeTernario;
+        compilarExpressaoElvis: typeof compilarExpressaoElvis;
+    }
+}
+
+export const membrosCondicionais = {
+    compilarDeclaracaoSe,
+    compilarDeclaracaoEscolha,
+    escolhaPodeUsarSwitchNativo,
+    construirComparacaoCaso,
+    criarBlocosCasosEscolha,
+    obterProximoBloco,
+    tipoTernario,
+    avaliarRamoTernario,
+    obterTipoValorTernario,
+    compilarExpressaoSeTernario,
+    compilarExpressaoElvis,
+};

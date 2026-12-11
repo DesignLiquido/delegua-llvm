@@ -199,3 +199,21 @@ export async function compilarExpressaoListaCompreensao(this: CompiladorLLVM, li
 
     return Promise.resolve(resultado);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoVetor: typeof compilarExpressaoVetor;
+        elementosVetorSaoQualquer: typeof elementosVetorSaoQualquer;
+        compilarExpressaoDicionario: typeof compilarExpressaoDicionario;
+        compilarExpressaoListaCompreensao: typeof compilarExpressaoListaCompreensao;
+    }
+}
+
+export const membrosLiteraisColecoes = {
+    compilarExpressaoVetor,
+    elementosVetorSaoQualquer,
+    compilarExpressaoDicionario,
+    compilarExpressaoListaCompreensao,
+};

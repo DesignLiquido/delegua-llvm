@@ -459,3 +459,25 @@ export function carregarPonteiroElementosVetor(this: CompiladorLLVM, nomeVetor: 
     this.cachePointerVetor.set(nomeVetor, ptrElementos);
     return ptrElementos;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoAcessoIndiceVariavel: typeof compilarExpressaoAcessoIndiceVariavel;
+        compilarExpressaoAcessoElementoMatriz: typeof compilarExpressaoAcessoElementoMatriz;
+        compilarExpressaoAtribuicaoPorIndice: typeof compilarExpressaoAtribuicaoPorIndice;
+        compilarExpressaoAtribuicaoPorIndicesMatriz: typeof compilarExpressaoAtribuicaoPorIndicesMatriz;
+        verificarIndiceLeituraVetor: typeof verificarIndiceLeituraVetor;
+        carregarPonteiroElementosVetor: typeof carregarPonteiroElementosVetor;
+    }
+}
+
+export const membrosIndices = {
+    compilarExpressaoAcessoIndiceVariavel,
+    compilarExpressaoAcessoElementoMatriz,
+    compilarExpressaoAtribuicaoPorIndice,
+    compilarExpressaoAtribuicaoPorIndicesMatriz,
+    verificarIndiceLeituraVetor,
+    carregarPonteiroElementosVetor,
+};

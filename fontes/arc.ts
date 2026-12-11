@@ -567,3 +567,63 @@ export function atribuirDonoArc(this: CompiladorLLVM, slot: llvm.Value, valor: l
     }
     this.emitirArcAtribuir(slot, valor);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        tipoGerenciadoArc: typeof tipoGerenciadoArc;
+        emitirArcReter: typeof emitirArcReter;
+        emitirArcLiberar: typeof emitirArcLiberar;
+        emitirArcAtribuir: typeof emitirArcAtribuir;
+        obterDescritorArcClasse: typeof obterDescritorArcClasse;
+        alocarObjetoArc: typeof alocarObjetoArc;
+        iniciarQuadroArc: typeof iniciarQuadroArc;
+        quadroArcAtual: typeof quadroArcAtual;
+        registrarRetornoArc: typeof registrarRetornoArc;
+        encerrarQuadroArc: typeof encerrarQuadroArc;
+        retornoPonteiroEhProprio: typeof retornoPonteiroEhProprio;
+        registrarFuncaoDeleguaArc: typeof registrarFuncaoDeleguaArc;
+        instalarRastreamentoArc: typeof instalarRastreamentoArc;
+        registrarTemporarioArc: typeof registrarTemporarioArc;
+        liberarTemporariosInstrucaoArc: typeof liberarTemporariosInstrucaoArc;
+        armazenarVariavelArc: typeof armazenarVariavelArc;
+        slotEhDonoArc: typeof slotEhDonoArc;
+        armazenarCampoArc: typeof armazenarCampoArc;
+        consumirTemporarioArc: typeof consumirTemporarioArc;
+        entrarInstrucaoArc: typeof entrarInstrucaoArc;
+        sairInstrucaoArc: typeof sairInstrucaoArc;
+        liberarTodosTemporariosArc: typeof liberarTodosTemporariosArc;
+        atribuirDonoArc: typeof atribuirDonoArc;
+        reterRetornoArc: typeof reterRetornoArc;
+        finalizarQuadrosArc: typeof finalizarQuadrosArc;
+    }
+}
+
+export const membrosArc = {
+    tipoGerenciadoArc,
+    emitirArcReter,
+    emitirArcLiberar,
+    emitirArcAtribuir,
+    obterDescritorArcClasse,
+    alocarObjetoArc,
+    iniciarQuadroArc,
+    quadroArcAtual,
+    registrarRetornoArc,
+    encerrarQuadroArc,
+    retornoPonteiroEhProprio,
+    registrarFuncaoDeleguaArc,
+    instalarRastreamentoArc,
+    registrarTemporarioArc,
+    liberarTemporariosInstrucaoArc,
+    armazenarVariavelArc,
+    slotEhDonoArc,
+    armazenarCampoArc,
+    consumirTemporarioArc,
+    entrarInstrucaoArc,
+    sairInstrucaoArc,
+    liberarTodosTemporariosArc,
+    atribuirDonoArc,
+    reterRetornoArc,
+    finalizarQuadrosArc,
+};

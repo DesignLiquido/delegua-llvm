@@ -161,3 +161,27 @@ export function emitirDeclaracaoParametroDebug(
         this.montador.GetInsertBlock()
     );
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        obterTipoDebug: typeof obterTipoDebug;
+        definirLocalizacaoDebug: typeof definirLocalizacaoDebug;
+        criarSubprogramaDebug: typeof criarSubprogramaDebug;
+        finalizarSubprogramaDebug: typeof finalizarSubprogramaDebug;
+        obterArquivoDebugParaHash: typeof obterArquivoDebugParaHash;
+        emitirDeclaracaoVariavelDebug: typeof emitirDeclaracaoVariavelDebug;
+        emitirDeclaracaoParametroDebug: typeof emitirDeclaracaoParametroDebug;
+    }
+}
+
+export const membrosDepuracao = {
+    obterTipoDebug,
+    definirLocalizacaoDebug,
+    criarSubprogramaDebug,
+    finalizarSubprogramaDebug,
+    obterArquivoDebugParaHash,
+    emitirDeclaracaoVariavelDebug,
+    emitirDeclaracaoParametroDebug,
+};

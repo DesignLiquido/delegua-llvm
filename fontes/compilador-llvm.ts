@@ -80,483 +80,79 @@ import {
 import { ConstrutoInterface, ParametroInterface, VisitanteDeleguaInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/llvm-bindings';
 
-import { AnalisadorSemanticoLLVM } from './analisador-semantico/analisador-semantico';
-import { detectarModulosImportados } from './bibliotecas-compilacao';
 import { PilhaVariaveisEscopo } from './pilha-variaveis-escopo';
 import { VariavelEscopo } from './variavel-escopo';
-import {
-    descreverIncompatibilidadeLiteral,
-    funcaoPodeSerChamadaDireto,
-    tipoVetorInferido,
-    verificarElementoVetorTipado,
-    verificarLiteralParametroVetor,
-    vetorComoQualquer,
-    vetorParaTipo,
-} from './vetores/vetores-tipados';
-import { normalizarVetoresSemElemento } from './vetores/vetores-sem-elemento';
-import { AvaliadorSintaticoComTipagem, OperandoInterface, PassesModuloComRun, TipoDeDialeto } from './interfaces';
+import { OperandoInterface, TipoDeDialeto } from './interfaces';
 
 import { EntradaFuncaoModulo } from './interfaces/entrada-funcao-modulo';
 import {
-    registrarModuloArquivos,
-    registrarModuloCriptografia,
-    registrarModuloCsv,
-    registrarModuloDados,
-    registrarModuloEstatistica,
-    registrarModuloFisica,
-    registrarModuloHttp,
-    registrarModuloJson,
-    registrarModuloMatematica,
-    registrarModuloArgumentos,
-    registrarModuloProcesso,
-    registrarModuloMemoria,
-    registrarModuloRede,
-    registrarModuloTempo,
-} from './registro-modulos';
-import {
     EstruturaEstrangeira,
-    carregarArgumentoFFI,
-    carregarArgumentoFuncaoFFI,
-    carregarArgumentoPonteiro,
-    lerCampoEstruturaEstrangeira,
-    obterTrampolimFFI,
-    registrarEstruturaEstrangeira,
-    tamanhoEstruturaEstrangeira,
-    tipoFFIParaLlvm,
-    valorParaCampoEstruturaEstrangeira,
 } from './ffi/compilacao-ffi';
-import { obterComparadorOrdenacao, ordenarComFuncao } from './ordenacao';
 import {
-    compilarFalhar,
-    lancarMensagemFixa,
-    compilarTente,
-    criarObjetoExcecao,
-    emitirRetorno,
-    emitirSaidaDeTentes,
-    saidaTemFinalmente,
     TenteAtivo,
-    herdaDeExcecao,
-    idsDescendentes,
-    mensagemDeExcecao,
-    registrarClasseExcecao,
-    textoDeObjetoLancado,
 } from './excecoes';
-import {
-    resolverEMesclarDeclaracoes,
-    ehImportacaoResolvida,
-    criarContextoResolucao,
-    registrarSimbolosImportados,
-    normalizarCodigoImportacoes,
-    prepararImportacoesLocais,
-} from './resolucao-importacoes';
-import { ImportacoesLocais, renomearReferencias } from './espacos-nomes';
-import * as caminho from 'path';
 import { ErroCompilador } from './erros/erro-compilador';
-import { AlvoCompilacao, arquiteturaLlvmDoTriplo } from './alvos';
+import { AlvoCompilacao } from './alvos';
 import {
     tipoEhInteiroDelegua,
     tipoEhVetor,
     tipoEhDicionario,
-    normalizarTiposReais,
     tipoElementoVetor,
     tipoEhPonteiro,
 } from './ajudantes';
 
-import {
-    obterTipoDebug,
-    definirLocalizacaoDebug,
-    criarSubprogramaDebug,
-    finalizarSubprogramaDebug,
-    obterArquivoDebugParaHash,
-    emitirDeclaracaoVariavelDebug,
-    emitirDeclaracaoParametroDebug,
-} from './depuracao/depuracao';
-import {
-    registrarInterface,
-    registrarMetodosSobrescritos,
-    tipoFuncaoDe,
-    tiposLlvmIguais,
-    assinaturasCompativeis,
-    resolverImplementacaoMetodo,
-    classeDescendeDe,
-    classeImplementaInterface,
-    obterDespachoVirtual,
-    obterDespachoInterface,
-    preencherDespachos,
-} from './despacho';
-import {
-    instanciarClasse,
-    chamarMetodoInstancia,
-} from './classes';
-import {
-    larguraInteira,
-    larguraTipoInteiro,
-    coagirEscalar,
-    igualarLargurasInteiras,
-    resolverMultiplicacao,
-    resolverAdicao,
-    resolverSubtracao,
-    resolverDivisao,
-    resolverDivisaoInteira,
-    resolverModulo,
-    resolverExponenciacao,
-    compararTextos,
-    resolverIgualdade,
-} from './operacoes';
-import {
-    obterLiteralTextoSeguro,
-    literalTextoArc,
-    garantirPonteiroTextoNaoNulo,
-    normalizarOperandoParaTextoSeguro,
-    textoDeLogico,
-    textoParaExibir,
-    chamarMetodoTexto,
-    chamarFuncaoTexto,
-    parsearTemplateString,
-    resolverTextoInterpolado,
-    buscarFormatoLeia,
-    caractereDeTexto,
-    tamanhoDeTexto,
-} from './texto';
-import {
-    chamarMetodoDicionario,
-    coletarDicionarioEmVetor,
-    embalarValorParaDicionario,
-    embalarValorEmHeap,
-    tamElementoEmBytes,
-    constTamElem,
-    elementoVetorGerenciado,
-    argumentosVetorCriar,
-    escalarParaElemento,
-    chamarMetodoVetor,
-    chamarMapear,
-    chamarEncontrar,
-} from './colecoes';
-import {
-    ajustarQualquerAoTipoLlvm,
-    converterArgumentoParaEscalar,
-    chamarMetodoQualquer,
-    converterQualquerPara,
-    definirIndiceQualquer,
-    obterIndiceQualquer,
-    ehOperandoQualquer,
-    embalarComoQualquer,
-    obterDescritorQualquer,
-    operandoComoQualquer,
-    operarQualquer,
-    veracidadeQualquer,
-} from './qualquer';
 import { resolverTipoDeConstruto } from './resolucao-tipos';
 import {
-    ajustarRetornoDeFuncoesQueDevolvemFuncao,
     CapturaPendente,
-    chamarValorFuncao,
-    criarAllocaNuloTrampolim,
-    criarValorFuncaoAnonima,
-    criarValorFuncaoNomeada,
-    encerrarCapturasCorpo,
-    iniciarCapturasCorpo,
-    preencherTrampolins,
-    slotCelulaCapturada,
 } from './funcoes/funcoes-valor';
 import {
     AcessoQualquer,
-    algumaClasseTemCampo,
-    algumaClasseTemMetodo,
-    chamarMetodoObjetoQualquer,
-    definirPropriedadeQualquer,
-    obterPropriedadeQualquer,
-    preencherAcessosQualquer,
-    preencherParaTextoClasses,
 } from './objetos-qualquer';
 import {
-    concluirGlobalNivelSuperior,
-    declararGlobaisNivelSuperior,
-    liberarGlobaisNivelSuperior,
-    prepararGlobalNivelSuperior,
-    registrarUsoGlobal,
-    slotGlobalEmDeclaracao,
-} from './globais';
-import {
-    tipoGerenciadoArc,
-    emitirArcReter,
-    emitirArcLiberar,
-    emitirArcAtribuir,
-    obterDescritorArcClasse,
-    alocarObjetoArc,
-    iniciarQuadroArc,
-    quadroArcAtual,
-    registrarRetornoArc,
-    encerrarQuadroArc,
-    retornoPonteiroEhProprio,
-    registrarFuncaoDeleguaArc,
-    instalarRastreamentoArc,
-    registrarTemporarioArc,
-    liberarTemporariosInstrucaoArc,
-    armazenarVariavelArc,
-    slotEhDonoArc,
-    armazenarCampoArc,
-    consumirTemporarioArc,
-    entrarInstrucaoArc,
-    sairInstrucaoArc,
-    liberarTodosTemporariosArc,
-    atribuirDonoArc,
-    reterRetornoArc,
-    finalizarQuadrosArc,
     QuadroArc,
 } from './arc';
-import {
-    criarFuncaoNativa,
-} from './funcoes/funcoes-nativas';
 
 /** Operador de atribuição composta → operador simples equivalente. */
 
-import {
-    declararTemporaria,
-    construtoTemEfeitos,
-    avaliarUmaVez,
-    operadorSimplesDeComposto,
-    atribuirElementoComOperador,
-    elementoComOperandos,
-    compilarAtribuicaoComposta,
-    incrementarOuDecrementarMembro,
-    compilarExpressaoAtribuicaoMultipla,
-    compilarExpressaoDeAtribuicao,
-    resolverGepPropriedadeAlvo,
-    compilarExpressaoDefinirValor,
-} from './atribuicoes/atribuicoes';
-import {
-    compilarExpressaoAcessoIndiceVariavel,
-    compilarExpressaoAcessoElementoMatriz,
-    compilarExpressaoAtribuicaoPorIndice,
-    compilarExpressaoAtribuicaoPorIndicesMatriz,
-    verificarIndiceLeituraVetor,
-    carregarPonteiroElementosVetor,
-} from './vetores/indices';
-import {
-    compilarExpressaoAcessoIntervaloVariavel,
-    compilarIntervaloTempoExecucao,
-    compilarExpressaoTupla,
-    compilarExpressaoTuplaN,
-} from './vetores/intervalos-e-tuplas';
-import {
-    compilarDeclaracaoEnquanto,
-    compilarDeclaracaoFazer,
-    compilarDeclaracaoPara,
-    compilarDeclaracaoParaCada,
-    extrairNomesVariaveisIteracao,
-    criarVariavelEscopoIteracao,
-    executarCorpoParaCada,
-    compilarExpressaoSustar,
-    compilarExpressaoContinua,
-} from './controle-fluxo/lacos';
-import {
-    compilarDeclaracaoSe,
-    compilarDeclaracaoEscolha,
-    escolhaPodeUsarSwitchNativo,
-    construirComparacaoCaso,
-    criarBlocosCasosEscolha,
-    obterProximoBloco,
-    tipoTernario,
-    avaliarRamoTernario,
-    obterTipoValorTernario,
-    compilarExpressaoSeTernario,
-    compilarExpressaoElvis,
-} from './controle-fluxo/condicionais';
-import {
-    compilarDeclaracaoVar,
-    compilarDeclaracaoConst,
-    compilarDeclaracaoConstMultiplo,
-    compilarDeclaracaoVarMultiplo,
-} from './declaracoes/variaveis';
-import {
-    compilarDeclaracaoEscreva,
-    compilarDeclaracaoEscrevaMesmaLinha,
-    ehLeituraDeDicionario,
-    formatoNumericoPeloTipoLlvm,
-} from './escrita/escreva';
 
-import {
-    compilarExpressaoDeChamada,
-    agruparArgumentosVariadicos,
-    resolverPonteiroDeFuncao,
-    compilarLambda,
-    carregarArgumentoTexto,
-    carregarArgumentoInteiro,
-    chamarAleatorioEntre,
-    carregarArgumentoNumero,
-    carregarArgumentoLogicoComoInteiro,
-} from './chamadas/chamadas';
-import {
-    compilarExpressaoBinaria,
-    compilarExpressaoLogica,
-    compilarExpressaoUnaria,
-    compilarExpressaoAgrupamento,
-} from './expressoes/operadores';
-import {
-    compilarDeclaracaoClasse,
-    tipoRetornoMetodo,
-    compilarExpressaoSuper,
-} from './declaracoes/classes';
-import {
-    compilarExpressaoVetor,
-    elementosVetorSaoQualquer,
-    compilarExpressaoDicionario,
-    compilarExpressaoListaCompreensao,
-} from './expressoes/literais-colecoes';
-import {
-    compilarDeclaracaoDefinicaoFuncao,
-    declararPrototipoFuncao,
-    compilarCorpoFuncao,
-    inferirTipoRetornoCorpo,
-    compilarExpressaoRetornar,
-    compilarExpressaoFuncaoConstruto,
-} from './funcoes/definicao';
-import {
-    compilarExpressaoAcessoMetodo,
-    compilarExpressaoAcessoMetodoOuPropriedade,
-    compilarExpressaoAcessoPropriedade,
-} from './expressoes/acesso-membros';
+
+import { membrosRegistroModulos } from './registro-modulos/index';
+import { membrosCompilacaoFfi } from './ffi/compilacao-ffi';
+import { membrosOrdenacao } from './ordenacao';
+import { membrosExcecoes } from './excecoes';
+import { membrosDepuracao } from './depuracao/depuracao';
+import { membrosDespacho } from './despacho';
+import { membrosClasses } from './classes';
+import { membrosOperacoes } from './operacoes';
+import { membrosTexto } from './texto';
+import { membrosVetoresTipados } from './vetores/vetores-tipados';
+import { membrosColecoes } from './colecoes';
+import { membrosQualquer } from './qualquer';
+import { membrosGlobais } from './globais';
+import { membrosObjetosQualquer } from './objetos-qualquer';
+import { membrosFuncoesValor } from './funcoes/funcoes-valor';
+import { membrosArc } from './arc';
+import { membrosFuncoesNativas } from './funcoes/funcoes-nativas';
+import { membrosAtribuicoes } from './atribuicoes/atribuicoes';
+import { membrosIndices } from './vetores/indices';
+import { membrosIntervalosETuplas } from './vetores/intervalos-e-tuplas';
+import { membrosLacos } from './controle-fluxo/lacos';
+import { membrosCondicionais } from './controle-fluxo/condicionais';
+import { membrosVariaveis } from './declaracoes/variaveis';
+import { membrosEscreva } from './escrita/escreva';
+import { membrosChamadas } from './chamadas/chamadas';
+import { membrosOperadores } from './expressoes/operadores';
+import { membrosDeclaracoesClasses } from './declaracoes/classes';
+import { membrosLiteraisColecoes } from './expressoes/literais-colecoes';
+import { membrosDefinicao } from './funcoes/definicao';
+import { membrosAcessoMembros } from './expressoes/acesso-membros';
+
+import { ajustarAvaliadorSintatico } from './compilacao/ajustes-avaliador-sintatico';
+import { TIPOS_RETORNO_METODOS_DICIONARIO, TIPOS_RETORNO_METODOS_TEXTO } from './ajudantes/metodos-embutidos';
+
+import { membrosCompilar } from './compilacao/compilar';
 
 export class CompiladorLLVM implements VisitanteDeleguaInterface {
-    // Métodos implementados como mixins (ver as atribuições ao protótipo no fim do arquivo).
-    // depuracao.ts
-    obterTipoDebug: typeof obterTipoDebug;
-    definirLocalizacaoDebug: typeof definirLocalizacaoDebug;
-    criarSubprogramaDebug: typeof criarSubprogramaDebug;
-    finalizarSubprogramaDebug: typeof finalizarSubprogramaDebug;
-    obterArquivoDebugParaHash: typeof obterArquivoDebugParaHash;
-    emitirDeclaracaoVariavelDebug: typeof emitirDeclaracaoVariavelDebug;
-    emitirDeclaracaoParametroDebug: typeof emitirDeclaracaoParametroDebug;
-    // despacho.ts
-    registrarInterface: typeof registrarInterface;
-    registrarMetodosSobrescritos: typeof registrarMetodosSobrescritos;
-    tipoFuncaoDe: typeof tipoFuncaoDe;
-    tiposLlvmIguais: typeof tiposLlvmIguais;
-    assinaturasCompativeis: typeof assinaturasCompativeis;
-    resolverImplementacaoMetodo: typeof resolverImplementacaoMetodo;
-    classeDescendeDe: typeof classeDescendeDe;
-    classeImplementaInterface: typeof classeImplementaInterface;
-    obterDespachoVirtual: typeof obterDespachoVirtual;
-    obterDespachoInterface: typeof obterDespachoInterface;
-    preencherDespachos: typeof preencherDespachos;
-    // classes.ts
-    instanciarClasse: typeof instanciarClasse;
-    chamarMetodoInstancia: typeof chamarMetodoInstancia;
-    // operacoes.ts
-    larguraInteira: typeof larguraInteira;
-    larguraTipoInteiro: typeof larguraTipoInteiro;
-    coagirEscalar: typeof coagirEscalar;
-    igualarLargurasInteiras: typeof igualarLargurasInteiras;
-    resolverMultiplicacao: typeof resolverMultiplicacao;
-    resolverAdicao: typeof resolverAdicao;
-    resolverSubtracao: typeof resolverSubtracao;
-    resolverDivisao: typeof resolverDivisao;
-    resolverDivisaoInteira: typeof resolverDivisaoInteira;
-    resolverModulo: typeof resolverModulo;
-    resolverExponenciacao: typeof resolverExponenciacao;
-    compararTextos: typeof compararTextos;
-    resolverIgualdade: typeof resolverIgualdade;
-    // texto.ts
-    obterLiteralTextoSeguro: typeof obterLiteralTextoSeguro;
-    literalTextoArc: typeof literalTextoArc;
-    garantirPonteiroTextoNaoNulo: typeof garantirPonteiroTextoNaoNulo;
-    normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
-    textoDeLogico: typeof textoDeLogico;
-    textoParaExibir: typeof textoParaExibir;
-    vetorComoQualquer: typeof vetorComoQualquer;
-    chamarMetodoTexto: typeof chamarMetodoTexto;
-    chamarFuncaoTexto: typeof chamarFuncaoTexto;
-    caractereDeTexto: typeof caractereDeTexto;
-    tamanhoDeTexto: typeof tamanhoDeTexto;
-    parsearTemplateString: typeof parsearTemplateString;
-    resolverTextoInterpolado: typeof resolverTextoInterpolado;
-    buscarFormatoLeia: typeof buscarFormatoLeia;
-    // funcoes-valor.ts
-    chamarValorFuncao: typeof chamarValorFuncao;
-    criarAllocaNuloTrampolim: typeof criarAllocaNuloTrampolim;
-    criarValorFuncaoAnonima: typeof criarValorFuncaoAnonima;
-    criarValorFuncaoNomeada: typeof criarValorFuncaoNomeada;
-    encerrarCapturasCorpo: typeof encerrarCapturasCorpo;
-    iniciarCapturasCorpo: typeof iniciarCapturasCorpo;
-    preencherTrampolins: typeof preencherTrampolins;
-    slotCelulaCapturada: typeof slotCelulaCapturada;
-    // objetos-qualquer.ts
-    algumaClasseTemCampo: typeof algumaClasseTemCampo;
-    algumaClasseTemMetodo: typeof algumaClasseTemMetodo;
-    chamarMetodoObjetoQualquer: typeof chamarMetodoObjetoQualquer;
-    definirPropriedadeQualquer: typeof definirPropriedadeQualquer;
-    obterPropriedadeQualquer: typeof obterPropriedadeQualquer;
-    preencherAcessosQualquer: typeof preencherAcessosQualquer;
-    preencherParaTextoClasses: typeof preencherParaTextoClasses;
-    // globais.ts
-    declararGlobaisNivelSuperior: typeof declararGlobaisNivelSuperior;
-    concluirGlobalNivelSuperior: typeof concluirGlobalNivelSuperior;
-    liberarGlobaisNivelSuperior: typeof liberarGlobaisNivelSuperior;
-    prepararGlobalNivelSuperior: typeof prepararGlobalNivelSuperior;
-    registrarUsoGlobal: typeof registrarUsoGlobal;
-    slotGlobalEmDeclaracao: typeof slotGlobalEmDeclaracao;
-    // qualquer.ts
-    ajustarQualquerAoTipoLlvm: typeof ajustarQualquerAoTipoLlvm;
-    converterArgumentoParaEscalar: typeof converterArgumentoParaEscalar;
-    funcaoPodeSerChamadaDireto: typeof funcaoPodeSerChamadaDireto;
-    tipoVetorInferido: typeof tipoVetorInferido;
-    vetorParaTipo: typeof vetorParaTipo;
-    descreverIncompatibilidadeLiteral: typeof descreverIncompatibilidadeLiteral;
-    verificarElementoVetorTipado: typeof verificarElementoVetorTipado;
-    verificarLiteralParametroVetor: typeof verificarLiteralParametroVetor;
-    lancarMensagemFixa: typeof lancarMensagemFixa;
-    textoDeObjetoLancado: typeof textoDeObjetoLancado;
-    chamarMetodoQualquer: typeof chamarMetodoQualquer;
-    definirIndiceQualquer: typeof definirIndiceQualquer;
-    obterIndiceQualquer: typeof obterIndiceQualquer;
-    converterQualquerPara: typeof converterQualquerPara;
-    ehOperandoQualquer: typeof ehOperandoQualquer;
-    embalarComoQualquer: typeof embalarComoQualquer;
-    obterDescritorQualquer: typeof obterDescritorQualquer;
-    operandoComoQualquer: typeof operandoComoQualquer;
-    operarQualquer: typeof operarQualquer;
-    veracidadeQualquer: typeof veracidadeQualquer;
-    // colecoes.ts
-    chamarMetodoDicionario: typeof chamarMetodoDicionario;
-    coletarDicionarioEmVetor: typeof coletarDicionarioEmVetor;
-    embalarValorParaDicionario: typeof embalarValorParaDicionario;
-    embalarValorEmHeap: typeof embalarValorEmHeap;
-    tamElementoEmBytes: typeof tamElementoEmBytes;
-    constTamElem: typeof constTamElem;
-    elementoVetorGerenciado: typeof elementoVetorGerenciado;
-    tipoGerenciadoArc: typeof tipoGerenciadoArc;
-    emitirArcReter: typeof emitirArcReter;
-    emitirArcLiberar: typeof emitirArcLiberar;
-    emitirArcAtribuir: typeof emitirArcAtribuir;
-    obterDescritorArcClasse: typeof obterDescritorArcClasse;
-    alocarObjetoArc: typeof alocarObjetoArc;
-    iniciarQuadroArc: typeof iniciarQuadroArc;
-    quadroArcAtual: typeof quadroArcAtual;
-    registrarRetornoArc: typeof registrarRetornoArc;
-    encerrarQuadroArc: typeof encerrarQuadroArc;
-    retornoPonteiroEhProprio: typeof retornoPonteiroEhProprio;
-    registrarFuncaoDeleguaArc: typeof registrarFuncaoDeleguaArc;
-    instalarRastreamentoArc: typeof instalarRastreamentoArc;
-    registrarTemporarioArc: typeof registrarTemporarioArc;
-    liberarTemporariosInstrucaoArc: typeof liberarTemporariosInstrucaoArc;
-    armazenarVariavelArc: typeof armazenarVariavelArc;
-    slotEhDonoArc: typeof slotEhDonoArc;
-    armazenarCampoArc: typeof armazenarCampoArc;
-    consumirTemporarioArc: typeof consumirTemporarioArc;
-    entrarInstrucaoArc: typeof entrarInstrucaoArc;
-    sairInstrucaoArc: typeof sairInstrucaoArc;
-    liberarTodosTemporariosArc: typeof liberarTodosTemporariosArc;
-    atribuirDonoArc: typeof atribuirDonoArc;
-    reterRetornoArc: typeof reterRetornoArc;
-    finalizarQuadrosArc: typeof finalizarQuadrosArc;
-    argumentosVetorCriar: typeof argumentosVetorCriar;
-    escalarParaElemento: typeof escalarParaElemento;
-    chamarMetodoVetor: typeof chamarMetodoVetor;
-    chamarMapear: typeof chamarMapear;
-    chamarEncontrar: typeof chamarEncontrar;
-    // funcoes-nativas.ts
-    criarFuncaoNativa: typeof criarFuncaoNativa;
 
     lexador: Lexador;
     avaliadorSintatico: AvaliadorSintatico;
@@ -782,166 +378,12 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     };
 
     // Métodos de registro de módulos (implementados via mixin em registro-modulos/).
-    registrarModuloArquivos: () => void;
-    registrarModuloCriptografia: () => void;
-    registrarModuloCsv: () => void;
-    registrarModuloDados: () => void;
-    registrarModuloEstatistica: () => void;
-    registrarModuloFisica: () => void;
-    registrarModuloHttp: () => void;
-    registrarModuloJson: () => void;
-    registrarModuloMatematica: () => void;
-    registrarModuloArgumentos: () => void;
-    registrarModuloProcesso: () => void;
-    registrarModuloMemoria: () => void;
-    registrarModuloRede: () => void;
-    registrarModuloTempo: () => void;
 
     // Exceções (implementado via mixin em excecoes.ts).
-    registrarClasseExcecao: () => void;
-    herdaDeExcecao: (nomeClasse: string) => boolean;
-    idsDescendentes: (nomeClasse: string) => number[];
-    mensagemDeExcecao: (objeto: llvm.Value, nomeClasse: string) => llvm.Value;
-    criarObjetoExcecao: (mensagem: llvm.Value) => llvm.Value;
-    compilarFalhar: (expressao: Falhar) => Promise<void>;
-    compilarTente: (declaracao: Tente) => Promise<void>;
-    emitirRetorno: (valor: llvm.Value | undefined, reter: boolean) => Promise<void>;
-    emitirSaidaDeTentes: (restantes: number) => Promise<boolean>;
-    saidaTemFinalmente: (restantes: number) => boolean;
 
     // vetor.ordenar(funcao) (implementado via mixin em ordenacao.ts).
-    ordenarComFuncao: (
-        vetorPtr: llvm.Value,
-        tipoElemento: string,
-        argumento: ConstrutoInterface,
-        linha?: number
-    ) => Promise<llvm.Value>;
-    obterComparadorOrdenacao: (
-        funcaoAlvo: llvm.Function,
-        tiposParametros: string[],
-        tipoRetorno: string,
-        tipoElemento: string,
-        nomeAlvo: string
-    ) => llvm.Function;
 
     // FFI (implementado via mixin em ffi/compilacao-ffi.ts).
-    tipoFFIParaLlvm: (tipoDelegua: string) => llvm.Type;
-    registrarEstruturaEstrangeira: (declaracao: Classe) => void;
-    tamanhoEstruturaEstrangeira: (nomeEstrutura: string) => number;
-    lerCampoEstruturaEstrangeira: (
-        nomeEstrutura: string,
-        nomeCampo: string,
-        ponteiroCampo: llvm.Value
-    ) => llvm.Value | undefined;
-    valorParaCampoEstruturaEstrangeira: (
-        nomeEstrutura: string,
-        nomeCampo: string,
-        valor: ConstrutoInterface,
-        linha?: number
-    ) => Promise<llvm.Value | undefined>;
-    carregarArgumentoFFI: (argumento: ConstrutoInterface, tipoPar: string) => Promise<llvm.Value>;
-    carregarArgumentoPonteiro: (argumento: ConstrutoInterface) => Promise<llvm.Value>;
-    carregarArgumentoFuncaoFFI: (argumento: ConstrutoInterface) => Promise<llvm.Value>;
-    obterTrampolimFFI: (
-        funcaoAlvo: llvm.Function,
-        tiposParametros: string[],
-        tipoRetorno: string,
-        nomeAlvo: string
-    ) => llvm.Function;
-
-    // atribuicoes/atribuicoes.ts
-    declararTemporaria: typeof declararTemporaria;
-    construtoTemEfeitos: typeof construtoTemEfeitos;
-    avaliarUmaVez: typeof avaliarUmaVez;
-    operadorSimplesDeComposto: typeof operadorSimplesDeComposto;
-    atribuirElementoComOperador: typeof atribuirElementoComOperador;
-    elementoComOperandos: typeof elementoComOperandos;
-    compilarAtribuicaoComposta: typeof compilarAtribuicaoComposta;
-    incrementarOuDecrementarMembro: typeof incrementarOuDecrementarMembro;
-    compilarExpressaoAtribuicaoMultipla: typeof compilarExpressaoAtribuicaoMultipla;
-    compilarExpressaoDeAtribuicao: typeof compilarExpressaoDeAtribuicao;
-    resolverGepPropriedadeAlvo: typeof resolverGepPropriedadeAlvo;
-    compilarExpressaoDefinirValor: typeof compilarExpressaoDefinirValor;
-    // vetores/indices.ts
-    compilarExpressaoAcessoIndiceVariavel: typeof compilarExpressaoAcessoIndiceVariavel;
-    compilarExpressaoAcessoElementoMatriz: typeof compilarExpressaoAcessoElementoMatriz;
-    compilarExpressaoAtribuicaoPorIndice: typeof compilarExpressaoAtribuicaoPorIndice;
-    compilarExpressaoAtribuicaoPorIndicesMatriz: typeof compilarExpressaoAtribuicaoPorIndicesMatriz;
-    verificarIndiceLeituraVetor: typeof verificarIndiceLeituraVetor;
-    carregarPonteiroElementosVetor: typeof carregarPonteiroElementosVetor;
-    // vetores/intervalos-e-tuplas.ts
-    compilarExpressaoAcessoIntervaloVariavel: typeof compilarExpressaoAcessoIntervaloVariavel;
-    compilarIntervaloTempoExecucao: typeof compilarIntervaloTempoExecucao;
-    compilarExpressaoTupla: typeof compilarExpressaoTupla;
-    compilarExpressaoTuplaN: typeof compilarExpressaoTuplaN;
-    // controle-fluxo/lacos.ts
-    compilarDeclaracaoEnquanto: typeof compilarDeclaracaoEnquanto;
-    compilarDeclaracaoFazer: typeof compilarDeclaracaoFazer;
-    compilarDeclaracaoPara: typeof compilarDeclaracaoPara;
-    compilarDeclaracaoParaCada: typeof compilarDeclaracaoParaCada;
-    extrairNomesVariaveisIteracao: typeof extrairNomesVariaveisIteracao;
-    criarVariavelEscopoIteracao: typeof criarVariavelEscopoIteracao;
-    executarCorpoParaCada: typeof executarCorpoParaCada;
-    compilarExpressaoSustar: typeof compilarExpressaoSustar;
-    compilarExpressaoContinua: typeof compilarExpressaoContinua;
-    // controle-fluxo/condicionais.ts
-    compilarDeclaracaoSe: typeof compilarDeclaracaoSe;
-    compilarDeclaracaoEscolha: typeof compilarDeclaracaoEscolha;
-    escolhaPodeUsarSwitchNativo: typeof escolhaPodeUsarSwitchNativo;
-    construirComparacaoCaso: typeof construirComparacaoCaso;
-    criarBlocosCasosEscolha: typeof criarBlocosCasosEscolha;
-    obterProximoBloco: typeof obterProximoBloco;
-    tipoTernario: typeof tipoTernario;
-    avaliarRamoTernario: typeof avaliarRamoTernario;
-    obterTipoValorTernario: typeof obterTipoValorTernario;
-    compilarExpressaoSeTernario: typeof compilarExpressaoSeTernario;
-    compilarExpressaoElvis: typeof compilarExpressaoElvis;
-    // declaracoes/variaveis.ts
-    compilarDeclaracaoVar: typeof compilarDeclaracaoVar;
-    compilarDeclaracaoConst: typeof compilarDeclaracaoConst;
-    compilarDeclaracaoConstMultiplo: typeof compilarDeclaracaoConstMultiplo;
-    compilarDeclaracaoVarMultiplo: typeof compilarDeclaracaoVarMultiplo;
-    // escrita/escreva.ts
-    compilarDeclaracaoEscreva: typeof compilarDeclaracaoEscreva;
-    compilarDeclaracaoEscrevaMesmaLinha: typeof compilarDeclaracaoEscrevaMesmaLinha;
-    ehLeituraDeDicionario: typeof ehLeituraDeDicionario;
-    formatoNumericoPeloTipoLlvm: typeof formatoNumericoPeloTipoLlvm;
-
-    // chamadas/chamadas.ts
-    compilarExpressaoDeChamada: typeof compilarExpressaoDeChamada;
-    agruparArgumentosVariadicos: typeof agruparArgumentosVariadicos;
-    resolverPonteiroDeFuncao: typeof resolverPonteiroDeFuncao;
-    compilarLambda: typeof compilarLambda;
-    carregarArgumentoTexto: typeof carregarArgumentoTexto;
-    carregarArgumentoInteiro: typeof carregarArgumentoInteiro;
-    chamarAleatorioEntre: typeof chamarAleatorioEntre;
-    carregarArgumentoNumero: typeof carregarArgumentoNumero;
-    carregarArgumentoLogicoComoInteiro: typeof carregarArgumentoLogicoComoInteiro;
-    // expressoes/operadores.ts
-    compilarExpressaoBinaria: typeof compilarExpressaoBinaria;
-    compilarExpressaoLogica: typeof compilarExpressaoLogica;
-    compilarExpressaoUnaria: typeof compilarExpressaoUnaria;
-    compilarExpressaoAgrupamento: typeof compilarExpressaoAgrupamento;
-    // declaracoes/classes.ts
-    compilarDeclaracaoClasse: typeof compilarDeclaracaoClasse;
-    tipoRetornoMetodo: typeof tipoRetornoMetodo;
-    compilarExpressaoSuper: typeof compilarExpressaoSuper;
-    // expressoes/literais-colecoes.ts
-    compilarExpressaoVetor: typeof compilarExpressaoVetor;
-    elementosVetorSaoQualquer: typeof elementosVetorSaoQualquer;
-    compilarExpressaoDicionario: typeof compilarExpressaoDicionario;
-    compilarExpressaoListaCompreensao: typeof compilarExpressaoListaCompreensao;
-    // funcoes/definicao.ts
-    compilarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
-    declararPrototipoFuncao: typeof declararPrototipoFuncao;
-    compilarCorpoFuncao: typeof compilarCorpoFuncao;
-    inferirTipoRetornoCorpo: typeof inferirTipoRetornoCorpo;
-    compilarExpressaoRetornar: typeof compilarExpressaoRetornar;
-    compilarExpressaoFuncaoConstruto: typeof compilarExpressaoFuncaoConstruto;
-    // expressoes/acesso-membros.ts
-    compilarExpressaoAcessoMetodo: typeof compilarExpressaoAcessoMetodo;
-    compilarExpressaoAcessoMetodoOuPropriedade: typeof compilarExpressaoAcessoMetodoOuPropriedade;
-    compilarExpressaoAcessoPropriedade: typeof compilarExpressaoAcessoPropriedade;
 
     constructor() {
         this.lexador = new Lexador();
@@ -1659,37 +1101,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     static readonly BIBLIOTECA_NATIVA_PACOTE = 'nativo';
 
-    static readonly TIPOS_RETORNO_METODOS_TEXTO: { [metodo: string]: string } = {
-        aparar: 'texto',
-        apararInicio: 'texto',
-        apararInício: 'texto',
-        apararFim: 'texto',
-        concatenar: 'texto',
-        dividir: 'texto[]',
-        encontrar: 'inteiro',
-        encontrarUltimo: 'inteiro',
-        encontrarÚltimo: 'inteiro',
-        fatiar: 'texto',
-        inclui: 'lógico',
-        comecaCom: 'lógico',
-        começaCom: 'lógico',
-        terminaCom: 'lógico',
-        inverter: 'texto',
-        maiusculo: 'texto',
-        minusculo: 'texto',
-        subtexto: 'texto',
-        substituir: 'texto',
-        tamanho: 'inteiro',
-    };
-
-    static readonly TIPOS_RETORNO_METODOS_DICIONARIO: { [metodo: string]: string } = {
-        tamanho: 'inteiro',
-        contem: 'lógico',
-        contém: 'lógico',
-        remover: 'lógico',
-        chaves: 'texto[]',
-        valores: 'qualquer[]',
-    };
+    static readonly TIPOS_RETORNO_METODOS_TEXTO = TIPOS_RETORNO_METODOS_TEXTO;
+    static readonly TIPOS_RETORNO_METODOS_DICIONARIO = TIPOS_RETORNO_METODOS_DICIONARIO;
 
     // Tipo de retorno de um método embutido (texto, dicionário, vetor) ou de uma
     // função de módulo importado. Undefined se não for um deles.
@@ -2135,99 +1548,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
      * avaliador do arquivo principal e ao de cada arquivo importado.
      */
     static ajustarAvaliadorSintatico(avaliador: unknown): void {
-        const avaliadorSintaticoComTipagem = avaliador as unknown as AvaliadorSintaticoComTipagem;
-        if (!avaliadorSintaticoComTipagem.tiposDefinidosPorBibliotecas) {
-            avaliadorSintaticoComTipagem.tiposDefinidosPorBibliotecas = {};
-        }
-
-        if (!avaliadorSintaticoComTipagem.__ajusteInferenciaMembroAplicado) {
-            const inferenciaOriginal =
-                avaliadorSintaticoComTipagem.logicaComumInferenciaTiposAcessoMetodoOuPropriedade?.bind(
-                    avaliadorSintaticoComTipagem
-                );
-            if (inferenciaOriginal) {
-                avaliadorSintaticoComTipagem.logicaComumInferenciaTiposAcessoMetodoOuPropriedade = (
-                    entidadeChamada: any
-                ) => {
-                    // Objeto `qualquer` e primitiva com tipos de retorno diferentes em mais de
-                    // um tipo (ex.: `fatiar` de texto e de vetor): o avaliador escolheria o
-                    // primeiro tipo registrado (texto), e desde Delégua 1.30 rejeitaria depois
-                    // métodos de vetor no resultado. O tipo só é conhecido em execução.
-                    const tipoObjeto = entidadeChamada?.objeto?.tipo;
-                    if (!tipoObjeto || tipoObjeto === 'qualquer') {
-                        const nomePrimitiva = entidadeChamada?.simbolo?.lexema;
-                        const primitivasConhecidas = avaliadorSintaticoComTipagem.primitivasConhecidas || {};
-                        const tiposRetorno = new Set<string>();
-                        for (const tipoPrimitiva of Object.keys(primitivasConhecidas)) {
-                            const informacao = primitivasConhecidas[tipoPrimitiva]?.[nomePrimitiva];
-                            if (informacao) tiposRetorno.add(informacao.tipo);
-                        }
-                        if (tiposRetorno.size > 1) return 'qualquer';
-                    }
-
-                    try {
-                        return inferenciaOriginal(entidadeChamada);
-                    } catch (erro) {
-                        const nomeTipoObjeto = entidadeChamada?.objeto?.tipo;
-                        if (typeof nomeTipoObjeto === 'string' && nomeTipoObjeto.match(/^[A-Z]/)) {
-                            return 'qualquer';
-                        }
-                        // Variável `qualquer` (ex.: `var json = importar("json")`): o avaliador
-                        // não conhece as funções do módulo. O compilador valida a chamada
-                        // depois (função inexistente no módulo gera erro de compilação).
-                        if (nomeTipoObjeto === 'qualquer' && entidadeChamada?.objeto?.constructor === Variavel) {
-                            return 'qualquer';
-                        }
-                        // Métodos embutidos que o compilador implementa além das primitivas
-                        // conhecidas pelo avaliador (ex.: texto.encontrarUltimo, texto.comecaCom).
-                        const nomeMembro = entidadeChamada?.simbolo?.lexema;
-                        const tipoEmbutido =
-                            nomeTipoObjeto === 'texto'
-                                ? CompiladorLLVM.TIPOS_RETORNO_METODOS_TEXTO[nomeMembro]
-                                : tipoEhDicionario(nomeTipoObjeto)
-                                  ? CompiladorLLVM.TIPOS_RETORNO_METODOS_DICIONARIO[nomeMembro]
-                                  : undefined;
-                        if (tipoEmbutido) return tipoEmbutido;
-
-                        throw erro;
-                    }
-                };
-            }
-
-            // Desde Delégua 1.30, o avaliador também rejeita primitivas inexistentes ao
-            // resolver a chamada (não só ao inferir o tipo de variáveis). Os métodos de
-            // texto que só o compilador implementa viram `AcessoMetodo` com o tipo de retorno.
-            const resolucaoOriginal =
-                avaliadorSintaticoComTipagem.resolverEntidadeChamadaAcessoMetodoOuPropriedade?.bind(
-                    avaliadorSintaticoComTipagem
-                );
-            if (resolucaoOriginal) {
-                avaliadorSintaticoComTipagem.resolverEntidadeChamadaAcessoMetodoOuPropriedade = (
-                    entidadeChamada: any
-                ) => {
-                    try {
-                        return resolucaoOriginal(entidadeChamada);
-                    } catch (erro) {
-                        const nomeMembro = entidadeChamada?.simbolo?.lexema;
-                        const tipoEmbutido =
-                            entidadeChamada?.tipo === 'texto'
-                                ? CompiladorLLVM.TIPOS_RETORNO_METODOS_TEXTO[nomeMembro]
-                                : undefined;
-                        if (tipoEmbutido) {
-                            return new AcessoMetodo(
-                                entidadeChamada.hashArquivo,
-                                entidadeChamada.objeto,
-                                nomeMembro,
-                                tipoEmbutido
-                            );
-                        }
-                        throw erro;
-                    }
-                };
-            }
-
-            avaliadorSintaticoComTipagem.__ajusteInferenciaMembroAplicado = true;
-        }
+        ajustarAvaliadorSintatico(avaliador);
     }
 
     /**
@@ -2245,524 +1566,55 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         emitirDebug: boolean = false,
         bibliotecaDinamica: boolean = false
     ): Promise<string> {
-        this.prototiposFuncoes = new Map();
-        this.pilhaVariaveisEscopo = new PilhaVariaveisEscopo();
-        this.registroClasses = new Map();
-        this.indicesPropriedades = new Map();
-        this.tiposPropriedades = new Map();
-        this.metodosClasse = new Map();
-        this.parametrosMetodosClasse = new Map();
-        this.superClasses = new Map();
-        this.idClasse = new Map();
-        this.proximoIdClasse = 0;
-        this.mapaModulos = new Map();
-        this.funcoesRuntime = new Map();
-        this.estruturasEstrangeiras = new Map();
-        this.trampolinsFFI = new Map();
-        this.comparadoresOrdenacao = new Map();
-        this.pilhaTentes = [];
-        this.contadorComparadores = 0;
-        this.bibliotecasEstrangeiras = new Set();
-        this.classesEstrangeiras = new Set();
-        this.pilhaIsto = [];
-        this.classesComMarcadorTipo = new Set();
-        const mapaVariaveis: Map<string, VariavelEscopo> = new Map<string, VariavelEscopo>();
-        this.pilhaVariaveisEscopo.empilhar(mapaVariaveis);
-
-        this.contexto = new llvm.LLVMContext();
-        this.modulo = new llvm.Module('demo', this.contexto);
-        this.montador = new llvm.IRBuilder(this.contexto);
-        this.instalarRastreamentoArc();
-
-        // Define target triple e data layout: plataforma nativa ou o alvo de compilação cruzada.
-        llvm.InitializeNativeTarget();
-        llvm.InitializeNativeTargetAsmPrinter();
-        const triploNativo = llvm.config.LLVM_DEFAULT_TARGET_TRIPLE;
-        const triploAlvo = this.alvo?.triplo ?? triploNativo;
-        this.modulo.setTargetTriple(triploAlvo);
-        // O LLVM das ligações pode ter só o backend nativo. Para outra arquitetura, a
-        // disposição de memória vem da tabela de alvos e o IR não é otimizado aqui (o clang
-        // otimiza ao gerar o código do alvo).
-        const mesmaArquiteturaNativa = arquiteturaLlvmDoTriplo(triploAlvo) === arquiteturaLlvmDoTriplo(triploNativo);
-        if (mesmaArquiteturaNativa) {
-            const alvoLlvm = llvm.TargetRegistry.lookupTarget(triploAlvo);
-            this.maquinaAlvo = alvoLlvm.createTargetMachine(triploAlvo, 'generic', '');
-            this.layoutDados = this.maquinaAlvo.createDataLayout();
-        } else {
-            this.maquinaAlvo = null;
-            this.layoutDados = new llvm.DataLayout(this.alvo.layoutDados);
-        }
-        this.modulo.setDataLayout(this.layoutDados);
-
-        this.tipoEstruturaVetor = null;
-        this.cacheLiteraisTextoArc = new Map();
-        this.descritoresArcClasse = new Map();
-        this.funcoesParaTextoClasse = new Map();
-        this.camposFracosArc = new Map();
-        this.pilhaQuadrosArc = [];
-        this.quadrosArcConcluidos = [];
-        this.nomesFuncoesArc = new WeakMap();
-        this.funcoesRetornoProprioArc = new Set();
-        this.contemExcecoes = false;
-        this.contadorLambda = 0;
-        this.cachePointerVetor = new Map();
-        this.tipoRetornoFuncaoAtual = null;
-        this.pilhaSubprogramas = [];
-
-        // Inicializa metadados DWARF quando a emissão de debug foi solicitada.
-        this.construtorDebug = null;
-        this.arquivoDebug = null;
-        this.unidadeCompilacaoDebug = null;
-        if (emitirDebug && nomeArquivoFonte) {
-            this.construtorDebug = new llvm.DIBuilder(this.modulo);
-            const dirEntradaNorm = (diretorioArquivoFonte ?? '.').replace(/\\/g, '/');
-            this.arquivoDebug = this.construtorDebug.createFile(
-                nomeArquivoFonte,
-                dirEntradaNorm
-            );
-            // Hash -1 é usado pelo lexador para o arquivo de entrada principal.
-            const caminhoEntrada = diretorioArquivoFonte
-                ? `${dirEntradaNorm}/${nomeArquivoFonte}`
-                : nomeArquivoFonte;
-            this.mapaHashParaCaminho.set(-1, caminhoEntrada);
-            this.cacheArquivosDebug.set(-1, this.arquivoDebug);
-            this.unidadeCompilacaoDebug = this.construtorDebug.createCompileUnit(
-                llvm.dwarf.SourceLanguage.DW_LANG_C,
-                this.arquivoDebug,
-                'delegua-llvm',
-                otimizar,
-                '',
-                0
-            );
-            this.modulo.addModuleFlag(
-                llvm.Module.ModFlagBehavior.Warning,
-                'Debug Info Version',
-                llvm.LLVMConstants.DEBUG_METADATA_VERSION
-            );
-        }
-
-        CompiladorLLVM.ajustarAvaliadorSintatico(this.avaliadorSintatico);
-
-        // Resolve importações de arquivo (.delegua) parseando cada arquivo independentemente
-        // com um AvaliadorSintatico próprio (sem inferência de tipos cruzada entre arquivos).
-        let declaracoesImportadas: Declaracao[] = [];
-        let codigoPrincipal = codigo;
-        const avaliadorComTipagem = this.avaliadorSintatico as unknown as AvaliadorSintaticoComTipagem;
-
-        this.mapaHashParaCaminho = new Map();
-        this.cacheArquivosDebug = new Map();
-
-        this.modulosUtilizados = new Set();
-        this.fontesNativasPacotes = new Set();
-        this.bibliotecasNativasPacotes = new Set();
-        let contextoResolucao = criarContextoResolucao();
-        let importacoesLocais: ImportacoesLocais | null = null;
-        contextoResolucao.prepararAvaliador = (avaliador) => CompiladorLLVM.ajustarAvaliadorSintatico(avaliador);
-
-        if (diretorioBase) {
-            codigo = normalizarCodigoImportacoes(codigo, diretorioBase, contextoResolucao);
-            const registroClasses: { [nome: string]: Declaracao } = {};
-            const resultadoImportacoes = await resolverEMesclarDeclaracoes(
-                codigo,
-                diretorioBase,
-                new Set(),
-                registroClasses,
-                new Map(),
-                contextoResolucao
-            );
-            declaracoesImportadas = resultadoImportacoes.declaracoes;
-            this.mapaHashParaCaminho = resultadoImportacoes.mapaHash;
-            contextoResolucao = resultadoImportacoes.contexto;
-            this.fontesNativasPacotes = contextoResolucao.fontesNativas;
-            this.bibliotecasNativasPacotes = contextoResolucao.bibliotecasNativas;
-
-            // Apelidos de `importar tudo como` e elementos vindos de arquivos com espaço de nomes.
-            importacoesLocais = prepararImportacoesLocais(
-                codigo,
-                nomeArquivoFonte ? caminho.join(diretorioArquivoFonte ?? diretorioBase, nomeArquivoFonte) : '<principal>',
-                diretorioBase,
-                contextoResolucao
-            );
-            const simbolosLocais = importacoesLocais.simbolosLocais();
-
-            // analisar() reseta tiposDefinidosEmCodigo logo de início; envolve
-            // inicializarPilhaEscopos (chamada depois do reset, antes do loop de parse)
-            // para injetar as classes importadas no momento certo.
-            const inicializarOriginal = avaliadorComTipagem.inicializarPilhaEscopos?.bind(avaliadorComTipagem);
-            if (inicializarOriginal) {
-                avaliadorComTipagem.inicializarPilhaEscopos = () => {
-                    inicializarOriginal();
-                    Object.assign(avaliadorComTipagem.tiposDefinidosEmCodigo, registroClasses);
-                    Object.assign((avaliadorComTipagem as any).interfacesDeclaradas, contextoResolucao.interfaces);
-                    registrarSimbolosImportados(avaliadorComTipagem, declaracoesImportadas, simbolosLocais);
-                };
-            }
-
-            // Remove linhas de importação de arquivo e de pacote do código principal — já foram resolvidas.
-            codigoPrincipal = codigo.map((l) => (ehImportacaoResolvida(l, diretorioBase, contextoResolucao) ? '' : l));
-        }
-
-        const resultadoLexador = this.lexador.mapear(codigoPrincipal, -1);
-        if (importacoesLocais) {
-            try {
-                resultadoLexador.simbolos = importacoesLocais.reescreverSimbolos(resultadoLexador.simbolos);
-            } catch (erro) {
-                throw new ErroCompilador((erro as Error).message);
-            }
-        }
-        const resultadoAvaliadorSintatico = await this.avaliadorSintatico.analisar(resultadoLexador, -1);
-
-        // Restaura inicializarPilhaEscopos para não afetar chamadas subsequentes.
-        if (diretorioBase) {
-            delete avaliadorComTipagem.inicializarPilhaEscopos;
-        }
-
-        if (resultadoAvaliadorSintatico.erros.length > 0) {
-            const primeiroErro = resultadoAvaliadorSintatico.erros[0];
-            const erroSintatico = new ErroCompilador(
-                `Erro sintático: ${primeiroErro.message ?? JSON.stringify(resultadoAvaliadorSintatico.erros)}`
-            );
-            erroSintatico.linha = primeiroErro.simbolo?.linha ?? primeiroErro.linha;
-            erroSintatico.coluna = primeiroErro.simbolo?.colunaInicio;
-            throw erroSintatico;
-        }
-
-        if (importacoesLocais) {
-            renomearReferencias(resultadoAvaliadorSintatico.declaracoes, importacoesLocais.renomeacoes(), -1);
-        }
-
-        const todasDeclaracoes: Declaracao[] = [...declaracoesImportadas, ...resultadoAvaliadorSintatico.declaracoes];
-        // O núcleo tipa literais decimais como `real`; para o compilador, é `número`.
-        normalizarTiposReais(todasDeclaracoes);
-        normalizarVetoresSemElemento(todasDeclaracoes);
-
-        const analisadorSemantico = new AnalisadorSemanticoLLVM();
-        const diagnosticosSemanticos = analisadorSemantico.analisar(todasDeclaracoes, this.mapaHashParaCaminho);
-        if (diagnosticosSemanticos.length > 0) {
-            throw AnalisadorSemanticoLLVM.paraErroCompilador(diagnosticosSemanticos[0]);
-        }
-
-        // Detecta módulos importados para registrar apenas as funções necessárias.
-        const modulosImportados = new Set<string>(detectarModulosImportados(codigo));
-        // Módulos usados por arquivos e pacotes importados também precisam ser registrados.
-        contextoResolucao.modulosEmbutidos.forEach((modulo) => modulosImportados.add(modulo));
-        modulosImportados.forEach((modulo) => this.modulosUtilizados.add(modulo));
-
-        this.criarFuncaoNativa(modulosImportados);
-
-        const topoDaPilhaDeVariaveis = this.pilhaVariaveisEscopo.topoDaPilha();
-        topoDaPilhaDeVariaveis.set('numero', new VariavelEscopo(this.funcaoNumero?.getCallee() as llvm.Value));
-        topoDaPilhaDeVariaveis.set('inteiro', new VariavelEscopo(this.funcaoInteiro?.getCallee() as llvm.Value));
-        topoDaPilhaDeVariaveis.set('aleatorio', new VariavelEscopo(this.funcaoAleatorio?.getCallee() as llvm.Value));
-        topoDaPilhaDeVariaveis.set(
-            'aleatorioEntre',
-            new VariavelEscopo(this.funcaoAleatorioEntre?.getCallee() as llvm.Value)
+        this.prepararEstadoCompilacao();
+        this.iniciarDepuracao(emitirDebug, otimizar, nomeArquivoFonte, diretorioArquivoFonte);
+        const { declaracoes, modulosImportados } = await this.analisarPrograma(
+            codigo,
+            diretorioBase,
+            nomeArquivoFonte,
+            diretorioArquivoFonte
         );
-
-        // Importações de módulos embutidos antes de tudo: `var json = importar("json")` e
-        // `importar tudo como json de "json"` só criam sentinelas (sem IR), e funções e
-        // métodos compilados a seguir precisam enxergá-las.
-        for (const declaracao of todasDeclaracoes) {
-            const declaracaoQualquer: any = declaracao;
-            if (declaracaoQualquer.constructor === Importar) {
-                await declaracaoQualquer.aceitar(this);
-            } else if (
-                declaracaoQualquer.constructor === Var &&
-                declaracaoQualquer.inicializador?.constructor === ImportarComoConstruto
-            ) {
-                const inicializadorImportacao = declaracaoQualquer.inicializador as ImportarComoConstruto;
-                const sentinela = await inicializadorImportacao.aceitar(this);
-                if (sentinela instanceof VariavelEscopo) {
-                    topoDaPilhaDeVariaveis.set(declaracaoQualquer.simbolo.lexema, sentinela);
-                }
-            }
-        }
-
-        // Classe embutida Excecao (falhar/pegue e `classe X herda Excecao`).
-        this.registrarClasseExcecao();
-
-        // Assinaturas de todas as funções do nível superior, antes de classes e corpos: métodos
-        // e funções podem chamar funções declaradas mais adiante.
-        this.escopoAntesDasFuncoes = new Map(this.pilhaVariaveisEscopo.topoDaPilha());
-        // Funções e métodos sem tipo que devolvem função anônima devolvem `qualquer` (o avaliador
-        // os tipa pelo `retorna` da função interna).
-        for (const declaracao of todasDeclaracoes) {
-            if (declaracao instanceof FuncaoDeclaracao) {
-                ajustarRetornoDeFuncoesQueDevolvemFuncao(declaracao.funcao);
-                // `vazio` inferido para função sem tipo que devolve valor: `qualquer`, como nos métodos.
-                const funcao = declaracao.funcao;
-                // `nulo` inferido (de `retorna nulo`) também: o valor real só se sabe ao executar.
-                if (
-                    !funcao.tipoExplicito &&
-                    ((funcao.tipo === 'vazio' && this.inferirTipoRetornoCorpo(funcao.corpo) !== 'vazio') || funcao.tipo === 'nulo')
-                ) {
-                    funcao.tipo = 'qualquer';
-                }
-            }
-            if (declaracao instanceof Classe) {
-                for (const metodo of declaracao.metodos ?? []) ajustarRetornoDeFuncoesQueDevolvemFuncao(metodo.funcao);
-            }
-        }
-        const declaracoesFuncoesNivelSuperior = todasDeclaracoes.filter((d) => d instanceof FuncaoDeclaracao);
-        for (const declaracao of declaracoesFuncoesNivelSuperior) {
-            this.declararPrototipoFuncao(declaracao as FuncaoDeclaracao);
-        }
-
-        // Variáveis e constantes de nível superior como globais, antes de classes e corpos de
-        // funções, que podem lê-las e alterá-las (globais.ts).
-        this.declararGlobaisNivelSuperior(todasDeclaracoes);
-
-        // Interfaces antes das classes: métodos e funções podem receber parâmetros de interface.
-        for (const declaracao of todasDeclaracoes) {
-            if (declaracao instanceof InterfaceDeclaracao) this.registrarInterface(declaracao);
-        }
-
-        // Classes primeiro: os structs e métodos devem existir antes de qualquer uso.
-        const declaracoesClasses = todasDeclaracoes.filter((d) => d instanceof Classe);
-        this.registrarMetodosSobrescritos(declaracoesClasses as Classe[]);
-        // Membros de todas as classes, antes de compilá-las: um método pode acessar `x.membro`
-        // com `x: qualquer` de uma classe declarada mais adiante (objetos-qualquer.ts).
-        for (const classe of declaracoesClasses as Classe[]) {
-            for (const metodo of classe.metodos ?? []) this.metodosDeclaradosClasses.add(metodo.simbolo.lexema);
-            for (const propriedade of classe.propriedades ?? []) this.camposDeclaradosClasses.add(propriedade.nome.lexema);
-        }
-        for (const declaracao of declaracoesClasses) {
-            await declaracao.aceitar(this);
-        }
-
-        // Declarações de funções durante o código.
-        // Delégua permite declarar funções a qualquer momento do código, mas o montador LLVM
-        // reclama se fizermos isso no ponto de entrada.
-        const declaracoesFuncoes = todasDeclaracoes.filter((d) => d instanceof FuncaoDeclaracao);
-        for (const declaracao of declaracoesFuncoes) {
-            await declaracao.aceitar(this);
-        }
-
-        const outrasDeclaracoes = todasDeclaracoes.filter(
-            (d) => !(d instanceof FuncaoDeclaracao) && !(d instanceof Classe)
-        );
-        if (bibliotecaDinamica) {
-            if (outrasDeclaracoes.length > 0) {
-                await this.compilarCorpoEntrada('delegua_iniciar_biblioteca', outrasDeclaracoes, false);
-            }
-        } else {
-            await this.criarPontoEntrada(outrasDeclaracoes);
-        }
-
-        this.preencherDespachos();
-        await this.preencherAcessosQualquer();
-        this.preencherParaTextoClasses();
-        this.preencherTrampolins();
-
-        if (llvm.verifyModule(this.modulo)) {
-            throw new Error('Falha ao verificar módulo LLVM.');
-        }
-
-        if (otimizar && this.maquinaAlvo && !this.contemExcecoes) {
-            const passesModulo = new llvm.ModulePassManager();
-            const passesFuncao = passesModulo.createFunctionPassManager();
-            passesFuncao.addSROAPass();
-            passesFuncao.addEarlyCSEPass();
-            passesFuncao.addInstCombinePass();
-            passesModulo.addFunctionPasses(passesFuncao);
-            (passesModulo as unknown as PassesModuloComRun).run(this.modulo, this.maquinaAlvo);
-        }
-
-        // Finaliza os metadados DWARF antes de imprimir o IR.
-        if (this.construtorDebug) {
-            this.construtorDebug.finalize();
-        }
-
-        let irFinal = this.modulo.print();
-
-        // Injeta metadados !llvm.linker.options e comentários de link para bibliotecas FFI.
-        if (this.bibliotecasEstrangeiras.size > 0) {
-            const bibliotecas = [...this.bibliotecasEstrangeiras];
-            const metaIdMax = [...irFinal.matchAll(/^!(\d+)\s*=/gm)].reduce(
-                (max, m) => Math.max(max, parseInt(m[1], 10)),
-                -1
-            );
-            let nextId = metaIdMax + 1;
-            const linhasNovas: string[] = [''];
-            const idsLinker: string[] = [];
-            for (const biblioteca of bibliotecas) {
-                linhasNovas.push(`; ffi-link: -l${biblioteca}`);
-            }
-            for (const biblioteca of bibliotecas) {
-                linhasNovas.push(`!${nextId} = !{!"-l${biblioteca}"}`);
-                idsLinker.push(`!${nextId}`);
-                nextId++;
-            }
-            linhasNovas.push(`!llvm.linker.options = !{ ${idsLinker.join(', ')} }`);
-            irFinal += linhasNovas.join('\n');
-        }
-
-        return irFinal;
+        await this.gerarCodigoPrograma(declaracoes, modulosImportados, bibliotecaDinamica);
+        return this.finalizarModulo(otimizar);
     }
 }
 
-// Mixins: métodos de registro de módulos extraídos para arquivos separados.
-CompiladorLLVM.prototype.registrarModuloMatematica = registrarModuloMatematica;
-CompiladorLLVM.prototype.registrarModuloFisica = registrarModuloFisica;
-CompiladorLLVM.prototype.registrarModuloEstatistica = registrarModuloEstatistica;
-CompiladorLLVM.prototype.registrarModuloArquivos = registrarModuloArquivos;
-CompiladorLLVM.prototype.registrarModuloCsv = registrarModuloCsv;
-CompiladorLLVM.prototype.registrarModuloJson = registrarModuloJson;
-CompiladorLLVM.prototype.registrarModuloHttp = registrarModuloHttp;
-CompiladorLLVM.prototype.registrarModuloCriptografia = registrarModuloCriptografia;
-CompiladorLLVM.prototype.registrarModuloDados = registrarModuloDados;
-CompiladorLLVM.prototype.registrarModuloArgumentos = registrarModuloArgumentos;
-CompiladorLLVM.prototype.registrarModuloProcesso = registrarModuloProcesso;
-CompiladorLLVM.prototype.registrarModuloMemoria = registrarModuloMemoria;
-CompiladorLLVM.prototype.registrarModuloRede = registrarModuloRede;
-CompiladorLLVM.prototype.registrarModuloTempo = registrarModuloTempo;
-CompiladorLLVM.prototype.tipoFFIParaLlvm = tipoFFIParaLlvm;
-CompiladorLLVM.prototype.registrarEstruturaEstrangeira = registrarEstruturaEstrangeira;
-CompiladorLLVM.prototype.tamanhoEstruturaEstrangeira = tamanhoEstruturaEstrangeira;
-CompiladorLLVM.prototype.lerCampoEstruturaEstrangeira = lerCampoEstruturaEstrangeira;
-CompiladorLLVM.prototype.valorParaCampoEstruturaEstrangeira = valorParaCampoEstruturaEstrangeira;
-CompiladorLLVM.prototype.carregarArgumentoFFI = carregarArgumentoFFI;
-CompiladorLLVM.prototype.carregarArgumentoPonteiro = carregarArgumentoPonteiro;
-CompiladorLLVM.prototype.carregarArgumentoFuncaoFFI = carregarArgumentoFuncaoFFI;
-CompiladorLLVM.prototype.obterTrampolimFFI = obterTrampolimFFI;
-CompiladorLLVM.prototype.ordenarComFuncao = ordenarComFuncao;
-CompiladorLLVM.prototype.registrarClasseExcecao = registrarClasseExcecao;
-CompiladorLLVM.prototype.herdaDeExcecao = herdaDeExcecao;
-CompiladorLLVM.prototype.idsDescendentes = idsDescendentes;
-CompiladorLLVM.prototype.mensagemDeExcecao = mensagemDeExcecao;
-CompiladorLLVM.prototype.criarObjetoExcecao = criarObjetoExcecao;
-CompiladorLLVM.prototype.compilarFalhar = compilarFalhar;
-CompiladorLLVM.prototype.compilarTente = compilarTente;
-CompiladorLLVM.prototype.emitirRetorno = emitirRetorno;
-CompiladorLLVM.prototype.emitirSaidaDeTentes = emitirSaidaDeTentes;
-CompiladorLLVM.prototype.saidaTemFinalmente = saidaTemFinalmente;
-CompiladorLLVM.prototype.obterComparadorOrdenacao = obterComparadorOrdenacao;
-CompiladorLLVM.prototype.obterTipoDebug = obterTipoDebug;
-CompiladorLLVM.prototype.definirLocalizacaoDebug = definirLocalizacaoDebug;
-CompiladorLLVM.prototype.criarSubprogramaDebug = criarSubprogramaDebug;
-CompiladorLLVM.prototype.finalizarSubprogramaDebug = finalizarSubprogramaDebug;
-CompiladorLLVM.prototype.obterArquivoDebugParaHash = obterArquivoDebugParaHash;
-CompiladorLLVM.prototype.emitirDeclaracaoVariavelDebug = emitirDeclaracaoVariavelDebug;
-CompiladorLLVM.prototype.emitirDeclaracaoParametroDebug = emitirDeclaracaoParametroDebug;
-CompiladorLLVM.prototype.registrarInterface = registrarInterface;
-CompiladorLLVM.prototype.registrarMetodosSobrescritos = registrarMetodosSobrescritos;
-CompiladorLLVM.prototype.tipoFuncaoDe = tipoFuncaoDe;
-CompiladorLLVM.prototype.tiposLlvmIguais = tiposLlvmIguais;
-CompiladorLLVM.prototype.assinaturasCompativeis = assinaturasCompativeis;
-CompiladorLLVM.prototype.resolverImplementacaoMetodo = resolverImplementacaoMetodo;
-CompiladorLLVM.prototype.classeDescendeDe = classeDescendeDe;
-CompiladorLLVM.prototype.classeImplementaInterface = classeImplementaInterface;
-CompiladorLLVM.prototype.obterDespachoVirtual = obterDespachoVirtual;
-CompiladorLLVM.prototype.obterDespachoInterface = obterDespachoInterface;
-CompiladorLLVM.prototype.preencherDespachos = preencherDespachos;
-CompiladorLLVM.prototype.instanciarClasse = instanciarClasse;
-CompiladorLLVM.prototype.chamarMetodoInstancia = chamarMetodoInstancia;
-CompiladorLLVM.prototype.larguraInteira = larguraInteira;
-CompiladorLLVM.prototype.larguraTipoInteiro = larguraTipoInteiro;
-CompiladorLLVM.prototype.coagirEscalar = coagirEscalar;
-CompiladorLLVM.prototype.igualarLargurasInteiras = igualarLargurasInteiras;
-CompiladorLLVM.prototype.resolverMultiplicacao = resolverMultiplicacao;
-CompiladorLLVM.prototype.resolverAdicao = resolverAdicao;
-CompiladorLLVM.prototype.resolverSubtracao = resolverSubtracao;
-CompiladorLLVM.prototype.resolverDivisao = resolverDivisao;
-CompiladorLLVM.prototype.resolverDivisaoInteira = resolverDivisaoInteira;
-CompiladorLLVM.prototype.resolverModulo = resolverModulo;
-CompiladorLLVM.prototype.resolverExponenciacao = resolverExponenciacao;
-CompiladorLLVM.prototype.compararTextos = compararTextos;
-CompiladorLLVM.prototype.resolverIgualdade = resolverIgualdade;
-CompiladorLLVM.prototype.obterLiteralTextoSeguro = obterLiteralTextoSeguro;
-CompiladorLLVM.prototype.literalTextoArc = literalTextoArc;
-CompiladorLLVM.prototype.garantirPonteiroTextoNaoNulo = garantirPonteiroTextoNaoNulo;
-CompiladorLLVM.prototype.textoDeLogico = textoDeLogico;
-CompiladorLLVM.prototype.textoParaExibir = textoParaExibir;
-CompiladorLLVM.prototype.vetorComoQualquer = vetorComoQualquer;
-CompiladorLLVM.prototype.normalizarOperandoParaTextoSeguro = normalizarOperandoParaTextoSeguro;
-CompiladorLLVM.prototype.chamarMetodoTexto = chamarMetodoTexto;
-CompiladorLLVM.prototype.chamarFuncaoTexto = chamarFuncaoTexto;
-CompiladorLLVM.prototype.caractereDeTexto = caractereDeTexto;
-CompiladorLLVM.prototype.tamanhoDeTexto = tamanhoDeTexto;
-CompiladorLLVM.prototype.parsearTemplateString = parsearTemplateString;
-CompiladorLLVM.prototype.resolverTextoInterpolado = resolverTextoInterpolado;
-CompiladorLLVM.prototype.buscarFormatoLeia = buscarFormatoLeia;
-CompiladorLLVM.prototype.chamarMetodoDicionario = chamarMetodoDicionario;
-CompiladorLLVM.prototype.coletarDicionarioEmVetor = coletarDicionarioEmVetor;
-CompiladorLLVM.prototype.embalarValorParaDicionario = embalarValorParaDicionario;
-CompiladorLLVM.prototype.embalarValorEmHeap = embalarValorEmHeap;
-CompiladorLLVM.prototype.ajustarQualquerAoTipoLlvm = ajustarQualquerAoTipoLlvm;
-CompiladorLLVM.prototype.converterArgumentoParaEscalar = converterArgumentoParaEscalar;
-CompiladorLLVM.prototype.funcaoPodeSerChamadaDireto = funcaoPodeSerChamadaDireto;
-CompiladorLLVM.prototype.tipoVetorInferido = tipoVetorInferido;
-CompiladorLLVM.prototype.vetorParaTipo = vetorParaTipo;
-CompiladorLLVM.prototype.descreverIncompatibilidadeLiteral = descreverIncompatibilidadeLiteral;
-CompiladorLLVM.prototype.verificarElementoVetorTipado = verificarElementoVetorTipado;
-CompiladorLLVM.prototype.verificarLiteralParametroVetor = verificarLiteralParametroVetor;
-CompiladorLLVM.prototype.lancarMensagemFixa = lancarMensagemFixa;
-CompiladorLLVM.prototype.textoDeObjetoLancado = textoDeObjetoLancado;
-CompiladorLLVM.prototype.declararGlobaisNivelSuperior = declararGlobaisNivelSuperior;
-CompiladorLLVM.prototype.algumaClasseTemCampo = algumaClasseTemCampo;
-CompiladorLLVM.prototype.chamarValorFuncao = chamarValorFuncao;
-CompiladorLLVM.prototype.criarAllocaNuloTrampolim = criarAllocaNuloTrampolim;
-CompiladorLLVM.prototype.criarValorFuncaoAnonima = criarValorFuncaoAnonima;
-CompiladorLLVM.prototype.criarValorFuncaoNomeada = criarValorFuncaoNomeada;
-CompiladorLLVM.prototype.encerrarCapturasCorpo = encerrarCapturasCorpo;
-CompiladorLLVM.prototype.iniciarCapturasCorpo = iniciarCapturasCorpo;
-CompiladorLLVM.prototype.preencherTrampolins = preencherTrampolins;
-CompiladorLLVM.prototype.slotCelulaCapturada = slotCelulaCapturada;
-CompiladorLLVM.prototype.algumaClasseTemMetodo = algumaClasseTemMetodo;
-CompiladorLLVM.prototype.chamarMetodoObjetoQualquer = chamarMetodoObjetoQualquer;
-CompiladorLLVM.prototype.definirPropriedadeQualquer = definirPropriedadeQualquer;
-CompiladorLLVM.prototype.obterPropriedadeQualquer = obterPropriedadeQualquer;
-CompiladorLLVM.prototype.preencherAcessosQualquer = preencherAcessosQualquer;
-CompiladorLLVM.prototype.preencherParaTextoClasses = preencherParaTextoClasses;
-CompiladorLLVM.prototype.concluirGlobalNivelSuperior = concluirGlobalNivelSuperior;
-CompiladorLLVM.prototype.liberarGlobaisNivelSuperior = liberarGlobaisNivelSuperior;
-CompiladorLLVM.prototype.prepararGlobalNivelSuperior = prepararGlobalNivelSuperior;
-CompiladorLLVM.prototype.registrarUsoGlobal = registrarUsoGlobal;
-CompiladorLLVM.prototype.slotGlobalEmDeclaracao = slotGlobalEmDeclaracao;
-CompiladorLLVM.prototype.chamarMetodoQualquer = chamarMetodoQualquer;
-CompiladorLLVM.prototype.definirIndiceQualquer = definirIndiceQualquer;
-CompiladorLLVM.prototype.obterIndiceQualquer = obterIndiceQualquer;
-CompiladorLLVM.prototype.converterQualquerPara = converterQualquerPara;
-CompiladorLLVM.prototype.ehOperandoQualquer = ehOperandoQualquer;
-CompiladorLLVM.prototype.embalarComoQualquer = embalarComoQualquer;
-CompiladorLLVM.prototype.obterDescritorQualquer = obterDescritorQualquer;
-CompiladorLLVM.prototype.operandoComoQualquer = operandoComoQualquer;
-CompiladorLLVM.prototype.operarQualquer = operarQualquer;
-CompiladorLLVM.prototype.veracidadeQualquer = veracidadeQualquer;
-CompiladorLLVM.prototype.tamElementoEmBytes = tamElementoEmBytes;
-CompiladorLLVM.prototype.elementoVetorGerenciado = elementoVetorGerenciado;
-CompiladorLLVM.prototype.tipoGerenciadoArc = tipoGerenciadoArc;
-CompiladorLLVM.prototype.emitirArcReter = emitirArcReter;
-CompiladorLLVM.prototype.emitirArcLiberar = emitirArcLiberar;
-CompiladorLLVM.prototype.emitirArcAtribuir = emitirArcAtribuir;
-CompiladorLLVM.prototype.obterDescritorArcClasse = obterDescritorArcClasse;
-CompiladorLLVM.prototype.alocarObjetoArc = alocarObjetoArc;
-CompiladorLLVM.prototype.iniciarQuadroArc = iniciarQuadroArc;
-CompiladorLLVM.prototype.quadroArcAtual = quadroArcAtual;
-CompiladorLLVM.prototype.registrarRetornoArc = registrarRetornoArc;
-CompiladorLLVM.prototype.encerrarQuadroArc = encerrarQuadroArc;
-CompiladorLLVM.prototype.retornoPonteiroEhProprio = retornoPonteiroEhProprio;
-CompiladorLLVM.prototype.registrarFuncaoDeleguaArc = registrarFuncaoDeleguaArc;
-CompiladorLLVM.prototype.instalarRastreamentoArc = instalarRastreamentoArc;
-CompiladorLLVM.prototype.registrarTemporarioArc = registrarTemporarioArc;
-CompiladorLLVM.prototype.liberarTemporariosInstrucaoArc = liberarTemporariosInstrucaoArc;
-CompiladorLLVM.prototype.armazenarVariavelArc = armazenarVariavelArc;
-CompiladorLLVM.prototype.slotEhDonoArc = slotEhDonoArc;
-CompiladorLLVM.prototype.armazenarCampoArc = armazenarCampoArc;
-CompiladorLLVM.prototype.consumirTemporarioArc = consumirTemporarioArc;
-CompiladorLLVM.prototype.entrarInstrucaoArc = entrarInstrucaoArc;
-CompiladorLLVM.prototype.sairInstrucaoArc = sairInstrucaoArc;
-CompiladorLLVM.prototype.liberarTodosTemporariosArc = liberarTodosTemporariosArc;
-CompiladorLLVM.prototype.atribuirDonoArc = atribuirDonoArc;
-CompiladorLLVM.prototype.reterRetornoArc = reterRetornoArc;
-CompiladorLLVM.prototype.finalizarQuadrosArc = finalizarQuadrosArc;
-CompiladorLLVM.prototype.argumentosVetorCriar = argumentosVetorCriar;
-CompiladorLLVM.prototype.escalarParaElemento = escalarParaElemento;
-CompiladorLLVM.prototype.constTamElem = constTamElem;
-CompiladorLLVM.prototype.chamarMetodoVetor = chamarMetodoVetor;
-CompiladorLLVM.prototype.chamarMapear = chamarMapear;
-CompiladorLLVM.prototype.chamarEncontrar = chamarEncontrar;
-CompiladorLLVM.prototype.criarFuncaoNativa = criarFuncaoNativa;
+// Métodos implementados como mixins: cada arquivo declara os seus membros em CompiladorLLVM
+// (`declare module`) e exporta o objeto com as funções, instalado aqui no protótipo.
+Object.assign(
+    CompiladorLLVM.prototype,
+    membrosRegistroModulos,
+    membrosCompilacaoFfi,
+    membrosOrdenacao,
+    membrosExcecoes,
+    membrosDepuracao,
+    membrosDespacho,
+    membrosClasses,
+    membrosOperacoes,
+    membrosTexto,
+    membrosVetoresTipados,
+    membrosColecoes,
+    membrosQualquer,
+    membrosGlobais,
+    membrosObjetosQualquer,
+    membrosFuncoesValor,
+    membrosArc,
+    membrosFuncoesNativas,
+    membrosAtribuicoes,
+    membrosIndices,
+    membrosIntervalosETuplas,
+    membrosLacos,
+    membrosCondicionais,
+    membrosVariaveis,
+    membrosEscreva,
+    membrosChamadas,
+    membrosOperadores,
+    membrosDeclaracoesClasses,
+    membrosLiteraisColecoes,
+    membrosDefinicao,
+    membrosAcessoMembros,
+    membrosCompilar,
+);
 
 // Fim de instrução: libera os temporários ARC da instrução (ver arc.ts, Fase 2.3). Instruções
 // compostas (se, enquanto, para...) não entram aqui: as instruções internas liberam os
@@ -2789,86 +1641,3 @@ for (const nomeVisitante of [
         }
     };
 }
-
-// Mixins: visitantes e auxiliares extraídos por assunto (atribuições, índices, laços...).
-CompiladorLLVM.prototype.declararTemporaria = declararTemporaria;
-CompiladorLLVM.prototype.construtoTemEfeitos = construtoTemEfeitos;
-CompiladorLLVM.prototype.avaliarUmaVez = avaliarUmaVez;
-CompiladorLLVM.prototype.operadorSimplesDeComposto = operadorSimplesDeComposto;
-CompiladorLLVM.prototype.atribuirElementoComOperador = atribuirElementoComOperador;
-CompiladorLLVM.prototype.elementoComOperandos = elementoComOperandos;
-CompiladorLLVM.prototype.compilarAtribuicaoComposta = compilarAtribuicaoComposta;
-CompiladorLLVM.prototype.incrementarOuDecrementarMembro = incrementarOuDecrementarMembro;
-CompiladorLLVM.prototype.compilarExpressaoAtribuicaoMultipla = compilarExpressaoAtribuicaoMultipla;
-CompiladorLLVM.prototype.compilarExpressaoDeAtribuicao = compilarExpressaoDeAtribuicao;
-CompiladorLLVM.prototype.resolverGepPropriedadeAlvo = resolverGepPropriedadeAlvo;
-CompiladorLLVM.prototype.compilarExpressaoDefinirValor = compilarExpressaoDefinirValor;
-CompiladorLLVM.prototype.compilarExpressaoAcessoIndiceVariavel = compilarExpressaoAcessoIndiceVariavel;
-CompiladorLLVM.prototype.compilarExpressaoAcessoElementoMatriz = compilarExpressaoAcessoElementoMatriz;
-CompiladorLLVM.prototype.compilarExpressaoAtribuicaoPorIndice = compilarExpressaoAtribuicaoPorIndice;
-CompiladorLLVM.prototype.compilarExpressaoAtribuicaoPorIndicesMatriz = compilarExpressaoAtribuicaoPorIndicesMatriz;
-CompiladorLLVM.prototype.verificarIndiceLeituraVetor = verificarIndiceLeituraVetor;
-CompiladorLLVM.prototype.carregarPonteiroElementosVetor = carregarPonteiroElementosVetor;
-CompiladorLLVM.prototype.compilarExpressaoAcessoIntervaloVariavel = compilarExpressaoAcessoIntervaloVariavel;
-CompiladorLLVM.prototype.compilarIntervaloTempoExecucao = compilarIntervaloTempoExecucao;
-CompiladorLLVM.prototype.compilarExpressaoTupla = compilarExpressaoTupla;
-CompiladorLLVM.prototype.compilarExpressaoTuplaN = compilarExpressaoTuplaN;
-CompiladorLLVM.prototype.compilarDeclaracaoEnquanto = compilarDeclaracaoEnquanto;
-CompiladorLLVM.prototype.compilarDeclaracaoFazer = compilarDeclaracaoFazer;
-CompiladorLLVM.prototype.compilarDeclaracaoPara = compilarDeclaracaoPara;
-CompiladorLLVM.prototype.compilarDeclaracaoParaCada = compilarDeclaracaoParaCada;
-CompiladorLLVM.prototype.extrairNomesVariaveisIteracao = extrairNomesVariaveisIteracao;
-CompiladorLLVM.prototype.criarVariavelEscopoIteracao = criarVariavelEscopoIteracao;
-CompiladorLLVM.prototype.executarCorpoParaCada = executarCorpoParaCada;
-CompiladorLLVM.prototype.compilarExpressaoSustar = compilarExpressaoSustar;
-CompiladorLLVM.prototype.compilarExpressaoContinua = compilarExpressaoContinua;
-CompiladorLLVM.prototype.compilarDeclaracaoSe = compilarDeclaracaoSe;
-CompiladorLLVM.prototype.compilarDeclaracaoEscolha = compilarDeclaracaoEscolha;
-CompiladorLLVM.prototype.escolhaPodeUsarSwitchNativo = escolhaPodeUsarSwitchNativo;
-CompiladorLLVM.prototype.construirComparacaoCaso = construirComparacaoCaso;
-CompiladorLLVM.prototype.criarBlocosCasosEscolha = criarBlocosCasosEscolha;
-CompiladorLLVM.prototype.obterProximoBloco = obterProximoBloco;
-CompiladorLLVM.prototype.tipoTernario = tipoTernario;
-CompiladorLLVM.prototype.avaliarRamoTernario = avaliarRamoTernario;
-CompiladorLLVM.prototype.obterTipoValorTernario = obterTipoValorTernario;
-CompiladorLLVM.prototype.compilarExpressaoSeTernario = compilarExpressaoSeTernario;
-CompiladorLLVM.prototype.compilarExpressaoElvis = compilarExpressaoElvis;
-CompiladorLLVM.prototype.compilarDeclaracaoVar = compilarDeclaracaoVar;
-CompiladorLLVM.prototype.compilarDeclaracaoConst = compilarDeclaracaoConst;
-CompiladorLLVM.prototype.compilarDeclaracaoConstMultiplo = compilarDeclaracaoConstMultiplo;
-CompiladorLLVM.prototype.compilarDeclaracaoVarMultiplo = compilarDeclaracaoVarMultiplo;
-CompiladorLLVM.prototype.compilarDeclaracaoEscreva = compilarDeclaracaoEscreva;
-CompiladorLLVM.prototype.compilarDeclaracaoEscrevaMesmaLinha = compilarDeclaracaoEscrevaMesmaLinha;
-CompiladorLLVM.prototype.ehLeituraDeDicionario = ehLeituraDeDicionario;
-CompiladorLLVM.prototype.formatoNumericoPeloTipoLlvm = formatoNumericoPeloTipoLlvm;
-
-// Mixins: visitantes e auxiliares extraídos por assunto (chamadas, operadores, classes, literais de coleções, funções, membros).
-CompiladorLLVM.prototype.compilarExpressaoDeChamada = compilarExpressaoDeChamada;
-CompiladorLLVM.prototype.agruparArgumentosVariadicos = agruparArgumentosVariadicos;
-CompiladorLLVM.prototype.resolverPonteiroDeFuncao = resolverPonteiroDeFuncao;
-CompiladorLLVM.prototype.compilarLambda = compilarLambda;
-CompiladorLLVM.prototype.carregarArgumentoTexto = carregarArgumentoTexto;
-CompiladorLLVM.prototype.carregarArgumentoInteiro = carregarArgumentoInteiro;
-CompiladorLLVM.prototype.chamarAleatorioEntre = chamarAleatorioEntre;
-CompiladorLLVM.prototype.carregarArgumentoNumero = carregarArgumentoNumero;
-CompiladorLLVM.prototype.carregarArgumentoLogicoComoInteiro = carregarArgumentoLogicoComoInteiro;
-CompiladorLLVM.prototype.compilarExpressaoBinaria = compilarExpressaoBinaria;
-CompiladorLLVM.prototype.compilarExpressaoLogica = compilarExpressaoLogica;
-CompiladorLLVM.prototype.compilarExpressaoUnaria = compilarExpressaoUnaria;
-CompiladorLLVM.prototype.compilarExpressaoAgrupamento = compilarExpressaoAgrupamento;
-CompiladorLLVM.prototype.compilarDeclaracaoClasse = compilarDeclaracaoClasse;
-CompiladorLLVM.prototype.tipoRetornoMetodo = tipoRetornoMetodo;
-CompiladorLLVM.prototype.compilarExpressaoSuper = compilarExpressaoSuper;
-CompiladorLLVM.prototype.compilarExpressaoVetor = compilarExpressaoVetor;
-CompiladorLLVM.prototype.elementosVetorSaoQualquer = elementosVetorSaoQualquer;
-CompiladorLLVM.prototype.compilarExpressaoDicionario = compilarExpressaoDicionario;
-CompiladorLLVM.prototype.compilarExpressaoListaCompreensao = compilarExpressaoListaCompreensao;
-CompiladorLLVM.prototype.compilarDeclaracaoDefinicaoFuncao = compilarDeclaracaoDefinicaoFuncao;
-CompiladorLLVM.prototype.declararPrototipoFuncao = declararPrototipoFuncao;
-CompiladorLLVM.prototype.compilarCorpoFuncao = compilarCorpoFuncao;
-CompiladorLLVM.prototype.inferirTipoRetornoCorpo = inferirTipoRetornoCorpo;
-CompiladorLLVM.prototype.compilarExpressaoRetornar = compilarExpressaoRetornar;
-CompiladorLLVM.prototype.compilarExpressaoFuncaoConstruto = compilarExpressaoFuncaoConstruto;
-CompiladorLLVM.prototype.compilarExpressaoAcessoMetodo = compilarExpressaoAcessoMetodo;
-CompiladorLLVM.prototype.compilarExpressaoAcessoMetodoOuPropriedade = compilarExpressaoAcessoMetodoOuPropriedade;
-CompiladorLLVM.prototype.compilarExpressaoAcessoPropriedade = compilarExpressaoAcessoPropriedade;

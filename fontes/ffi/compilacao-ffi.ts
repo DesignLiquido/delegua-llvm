@@ -422,3 +422,31 @@ export function obterTrampolimFFI(
     this.trampolinsFFI.set(funcaoAlvo, trampolim);
     return trampolim;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        tipoFFIParaLlvm: typeof tipoFFIParaLlvm;
+        registrarEstruturaEstrangeira: typeof registrarEstruturaEstrangeira;
+        tamanhoEstruturaEstrangeira: typeof tamanhoEstruturaEstrangeira;
+        lerCampoEstruturaEstrangeira: typeof lerCampoEstruturaEstrangeira;
+        valorParaCampoEstruturaEstrangeira: typeof valorParaCampoEstruturaEstrangeira;
+        carregarArgumentoFFI: typeof carregarArgumentoFFI;
+        carregarArgumentoPonteiro: typeof carregarArgumentoPonteiro;
+        carregarArgumentoFuncaoFFI: typeof carregarArgumentoFuncaoFFI;
+        obterTrampolimFFI: typeof obterTrampolimFFI;
+    }
+}
+
+export const membrosCompilacaoFfi = {
+    tipoFFIParaLlvm,
+    registrarEstruturaEstrangeira,
+    tamanhoEstruturaEstrangeira,
+    lerCampoEstruturaEstrangeira,
+    valorParaCampoEstruturaEstrangeira,
+    carregarArgumentoFFI,
+    carregarArgumentoPonteiro,
+    carregarArgumentoFuncaoFFI,
+    obterTrampolimFFI,
+};

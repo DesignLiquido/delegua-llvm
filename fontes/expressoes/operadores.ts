@@ -403,3 +403,21 @@ export async function compilarExpressaoUnaria(this: CompiladorLLVM, expressao: U
 export async function compilarExpressaoAgrupamento(this: CompiladorLLVM, expressao: Agrupamento): Promise<any> {
     return await expressao.expressao.aceitar(this);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoBinaria: typeof compilarExpressaoBinaria;
+        compilarExpressaoLogica: typeof compilarExpressaoLogica;
+        compilarExpressaoUnaria: typeof compilarExpressaoUnaria;
+        compilarExpressaoAgrupamento: typeof compilarExpressaoAgrupamento;
+    }
+}
+
+export const membrosOperadores = {
+    compilarExpressaoBinaria,
+    compilarExpressaoLogica,
+    compilarExpressaoUnaria,
+    compilarExpressaoAgrupamento,
+};

@@ -485,3 +485,37 @@ export async function compilarTente(this: CompiladorLLVM, declaracao: Tente): Pr
 
     this.montador.SetInsertPoint(blocoApos);
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        registrarClasseExcecao: typeof registrarClasseExcecao;
+        herdaDeExcecao: typeof herdaDeExcecao;
+        idsDescendentes: typeof idsDescendentes;
+        mensagemDeExcecao: typeof mensagemDeExcecao;
+        criarObjetoExcecao: typeof criarObjetoExcecao;
+        compilarFalhar: typeof compilarFalhar;
+        compilarTente: typeof compilarTente;
+        emitirRetorno: typeof emitirRetorno;
+        emitirSaidaDeTentes: typeof emitirSaidaDeTentes;
+        saidaTemFinalmente: typeof saidaTemFinalmente;
+        lancarMensagemFixa: typeof lancarMensagemFixa;
+        textoDeObjetoLancado: typeof textoDeObjetoLancado;
+    }
+}
+
+export const membrosExcecoes = {
+    registrarClasseExcecao,
+    herdaDeExcecao,
+    idsDescendentes,
+    mensagemDeExcecao,
+    criarObjetoExcecao,
+    compilarFalhar,
+    compilarTente,
+    emitirRetorno,
+    emitirSaidaDeTentes,
+    saidaTemFinalmente,
+    lancarMensagemFixa,
+    textoDeObjetoLancado,
+};

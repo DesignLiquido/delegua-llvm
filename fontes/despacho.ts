@@ -240,3 +240,35 @@ export function preencherDespachos(this: CompiladorLLVM): void {
         }
     }
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        registrarInterface: typeof registrarInterface;
+        registrarMetodosSobrescritos: typeof registrarMetodosSobrescritos;
+        tipoFuncaoDe: typeof tipoFuncaoDe;
+        tiposLlvmIguais: typeof tiposLlvmIguais;
+        assinaturasCompativeis: typeof assinaturasCompativeis;
+        resolverImplementacaoMetodo: typeof resolverImplementacaoMetodo;
+        classeDescendeDe: typeof classeDescendeDe;
+        classeImplementaInterface: typeof classeImplementaInterface;
+        obterDespachoVirtual: typeof obterDespachoVirtual;
+        obterDespachoInterface: typeof obterDespachoInterface;
+        preencherDespachos: typeof preencherDespachos;
+    }
+}
+
+export const membrosDespacho = {
+    registrarInterface,
+    registrarMetodosSobrescritos,
+    tipoFuncaoDe,
+    tiposLlvmIguais,
+    assinaturasCompativeis,
+    resolverImplementacaoMetodo,
+    classeDescendeDe,
+    classeImplementaInterface,
+    obterDespachoVirtual,
+    obterDespachoInterface,
+    preencherDespachos,
+};

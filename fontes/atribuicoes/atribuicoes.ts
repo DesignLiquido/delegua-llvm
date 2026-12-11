@@ -512,3 +512,37 @@ export async function compilarExpressaoDefinirValor(this: CompiladorLLVM, expres
     this.armazenarCampoArc(gepPtr, novoValorLlvm, tipoProp, nomeClasse, nomePropriedade);
     return Promise.resolve();
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        declararTemporaria: typeof declararTemporaria;
+        construtoTemEfeitos: typeof construtoTemEfeitos;
+        avaliarUmaVez: typeof avaliarUmaVez;
+        operadorSimplesDeComposto: typeof operadorSimplesDeComposto;
+        atribuirElementoComOperador: typeof atribuirElementoComOperador;
+        elementoComOperandos: typeof elementoComOperandos;
+        compilarAtribuicaoComposta: typeof compilarAtribuicaoComposta;
+        incrementarOuDecrementarMembro: typeof incrementarOuDecrementarMembro;
+        compilarExpressaoAtribuicaoMultipla: typeof compilarExpressaoAtribuicaoMultipla;
+        compilarExpressaoDeAtribuicao: typeof compilarExpressaoDeAtribuicao;
+        resolverGepPropriedadeAlvo: typeof resolverGepPropriedadeAlvo;
+        compilarExpressaoDefinirValor: typeof compilarExpressaoDefinirValor;
+    }
+}
+
+export const membrosAtribuicoes = {
+    declararTemporaria,
+    construtoTemEfeitos,
+    avaliarUmaVez,
+    operadorSimplesDeComposto,
+    atribuirElementoComOperador,
+    elementoComOperandos,
+    compilarAtribuicaoComposta,
+    incrementarOuDecrementarMembro,
+    compilarExpressaoAtribuicaoMultipla,
+    compilarExpressaoDeAtribuicao,
+    resolverGepPropriedadeAlvo,
+    compilarExpressaoDefinirValor,
+};

@@ -527,3 +527,31 @@ export async function carregarArgumentoLogicoComoInteiro(this: CompiladorLLVM, a
     }
     return valor;
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module '../compilador-llvm' {
+    interface CompiladorLLVM {
+        compilarExpressaoDeChamada: typeof compilarExpressaoDeChamada;
+        agruparArgumentosVariadicos: typeof agruparArgumentosVariadicos;
+        resolverPonteiroDeFuncao: typeof resolverPonteiroDeFuncao;
+        compilarLambda: typeof compilarLambda;
+        carregarArgumentoTexto: typeof carregarArgumentoTexto;
+        carregarArgumentoInteiro: typeof carregarArgumentoInteiro;
+        chamarAleatorioEntre: typeof chamarAleatorioEntre;
+        carregarArgumentoNumero: typeof carregarArgumentoNumero;
+        carregarArgumentoLogicoComoInteiro: typeof carregarArgumentoLogicoComoInteiro;
+    }
+}
+
+export const membrosChamadas = {
+    compilarExpressaoDeChamada,
+    agruparArgumentosVariadicos,
+    resolverPonteiroDeFuncao,
+    compilarLambda,
+    carregarArgumentoTexto,
+    carregarArgumentoInteiro,
+    chamarAleatorioEntre,
+    carregarArgumentoNumero,
+    carregarArgumentoLogicoComoInteiro,
+};
