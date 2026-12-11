@@ -125,7 +125,7 @@ export function lerPacote(nome: string, diretorio: string): PacoteLocalizado {
         throw new Error(`pacote '${nome}': pontoDeEntrada deve ser um arquivo .delegua`);
     }
 
-    const nativo = manifesto?.nativo ?? {};
+    const nativo = manifesto?.compilacao?.nativo ?? manifesto?.nativo ?? {};
     const fontes = nativo.fontes ?? [];
     if (!Array.isArray(fontes)) {
         throw new Error(`pacote '${nome}': "nativo.fontes" deve ser uma lista`);

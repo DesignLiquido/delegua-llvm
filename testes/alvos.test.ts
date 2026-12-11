@@ -124,6 +124,25 @@ describe('cadeia de ferramentas', () => {
         expect(prepararIrParaAlvo(ir, cruzada)).toBe('target triple = "x"\n');
         expect(prepararIrParaAlvo(ir, nativa)).toBe(ir);
     });
+
+    it('gera comandos de compilação e ligação para biblioteca dinâmica', () => {
+        const linux = resolverCadeiaFerramentas({ ...naMaquina, alvo: 'linux-amd64', existeNoPath: semZig });
+        const [, argsObjLinux] = comandoCompilarObjeto(linux, 'a.c', 'a.o', '-O2', [], true);
+        const [, argsLinkLinux] = comandoLigar(linux, 'p.ll', ['a.o'], ['-lm'], 'libp.so', ['-O2'], true);
+        expect(argsObjLinux).toContain('-fPIC');
+        expect(argsLinkLinux).toContain('-shared');
+        expect(linux.alvo.prefixoBiblioteca).toBe('lib');
+        expect(linux.alvo.extensaoBiblioteca).toBe('.so');
+
+        const winZig = resolverCadeiaFerramentas({ ...naMaquina, alvo: 'windows-amd64', compiladorC: 'zig cc' });
+        const [, argsObjWin] = comandoCompilarObjeto(winZig, 'a.c', 'a.o', '-O2', [], true);
+        const [, argsLinkWin] = comandoLigar(winZig, 'p.ll', ['a.o'], [], 'p.dll', ['-O2'], true);
+        expect(argsObjWin).not.toContain('-fPIC');
+        expect(argsLinkWin).toContain('-shared');
+        expect(argsLinkWin).toContain('-Wl,--export-all-symbols');
+        expect(winZig.alvo.prefixoBiblioteca).toBe('');
+        expect(winZig.alvo.extensaoBiblioteca).toBe('.dll');
+    });
 });
 
 describe('compilador com alvo', () => {

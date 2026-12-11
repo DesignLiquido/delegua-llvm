@@ -22,6 +22,8 @@ export interface AlvoCompilacao {
     // Disposição de memória do alvo (sizeof/alinhamento). Usada quando não há backend.
     layoutDados: string;
     extensaoExecutavel: string;
+    prefixoBiblioteca: string;
+    extensaoBiblioteca: string;
 }
 
 const LAYOUT_X86_64_ELF = 'e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128';
@@ -46,6 +48,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'x86_64-linux-gnu',
         layoutDados: LAYOUT_X86_64_ELF,
         extensaoExecutavel: '',
+        prefixoBiblioteca: 'lib',
+        extensaoBiblioteca: '.so',
     },
     {
         nome: 'linux-arm64',
@@ -55,6 +59,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'aarch64-linux-gnu',
         layoutDados: LAYOUT_AARCH64_ELF,
         extensaoExecutavel: '',
+        prefixoBiblioteca: 'lib',
+        extensaoBiblioteca: '.so',
     },
     {
         nome: 'linux-riscv64',
@@ -64,6 +70,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'riscv64-linux-gnu',
         layoutDados: LAYOUT_RISCV64_ELF,
         extensaoExecutavel: '',
+        prefixoBiblioteca: 'lib',
+        extensaoBiblioteca: '.so',
     },
     {
         nome: 'darwin-amd64',
@@ -73,6 +81,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'x86_64-macos',
         layoutDados: LAYOUT_X86_64_MACHO,
         extensaoExecutavel: '',
+        prefixoBiblioteca: 'lib',
+        extensaoBiblioteca: '.dylib',
     },
     {
         nome: 'darwin-arm64',
@@ -82,6 +92,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'aarch64-macos',
         layoutDados: LAYOUT_AARCH64_MACHO,
         extensaoExecutavel: '',
+        prefixoBiblioteca: 'lib',
+        extensaoBiblioteca: '.dylib',
     },
     {
         nome: 'windows-amd64',
@@ -91,6 +103,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'x86_64-windows-gnu',
         layoutDados: LAYOUT_X86_64_COFF,
         extensaoExecutavel: '.exe',
+        prefixoBiblioteca: '',
+        extensaoBiblioteca: '.dll',
     },
     {
         nome: 'windows-arm64',
@@ -100,6 +114,8 @@ export const ALVOS: AlvoCompilacao[] = [
         triploZig: 'aarch64-windows-gnu',
         layoutDados: LAYOUT_AARCH64_COFF,
         extensaoExecutavel: '.exe',
+        prefixoBiblioteca: '',
+        extensaoBiblioteca: '.dll',
     },
 ];
 
