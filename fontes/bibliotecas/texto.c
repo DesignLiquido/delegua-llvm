@@ -1,5 +1,7 @@
 #include "./texto.h"
 #include "./arc.h"
+#include "./excecoes.h"
+#include <stdio.h>
 #include <ctype.h>
 #include <stdint.h>
 
@@ -105,6 +107,31 @@ int32_t delegua_texto_tamanho(const char* s) {
     int32_t caracteres = indice->caracteres;
     soltar_indice(indice, &temporario);
     return caracteres;
+}
+
+char* delegua_texto_fatiar(const char* s, int inicio, int fim) {
+    // Como `subtexto`, mas limites negativos contam a partir do fim (`t.fatiar(-2)`, `t[1:-1]`).
+    int32_t tamanho = delegua_texto_tamanho(s);
+    if (inicio < 0) inicio += tamanho;
+    if (fim < 0) fim += tamanho;
+    return delegua_texto_subtexto(s, inicio, fim);
+}
+
+char* delegua_texto_para_caractere(char* s) {
+    if (s && delegua_texto_tamanho(s) == 1) {
+        if (delegua_eh_caractere(s)) return s;
+        char* caractere = delegua_arc_caractere_criar(s);
+        delegua_arc_liberar(s);
+        return caractere;
+    }
+    // delegua_excecao_lancar copia a mensagem e não volta: o texto pode ser liberado antes.
+    static char mensagem[512];
+    snprintf(mensagem, sizeof mensagem,
+             "Não é possível converter o texto '%s' para caractere: o texto deve ter exatamente um caractere.",
+             s ? s : "");
+    delegua_arc_liberar(s);
+    delegua_excecao_lancar(NULL, mensagem);
+    return NULL;
 }
 
 // Troca maiúsculas/minúsculas em ASCII e nas letras acentuadas do Latin-1 em UTF-8 (À-Þ ↔ à-þ,
@@ -286,7 +313,10 @@ char* delegua_texto_caractere_em(const char* s, int posicao) {
     int32_t de = byte_do_caractere(indice, posicao);
     int32_t ate = byte_do_caractere(indice, posicao + 1);
     soltar_indice(indice, &temporario);
-    return copiar_trecho(s + de, (size_t)(ate - de));
+    // `s[i]` e `para cada` em texto dão um `caractere` (Delégua 1.30).
+    char* caractere = copiar_trecho(s + de, (size_t)(ate - de));
+    delegua_arc_definir_descritor(caractere, &delegua_descritor_caractere);
+    return caractere;
 }
 
 int delegua_texto_encontrar(const char* s, const char* sub, int inicio) {

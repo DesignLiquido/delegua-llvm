@@ -140,4 +140,74 @@ descrever('Vetores e coleções - execução', () => {
         ]);
         expect(linhas).toEqual(['2']);
     }, 300000);
+
+    it('textos dentro de vetores são escritos entre aspas duplas', async () => {
+        const linhas = await compilarEExecutar('escreva-vetores', [
+            'var v = [1, "dois", 3]',
+            'escreva(v)',
+            'var w: texto[] = ["a", "b"]',
+            'escreva(w)',
+            'escreva([["a"], [1]])',
+            'escreva("lista: ${w}")',
+        ]);
+
+        expect(linhas).toEqual(['[1, "dois", 3]', '["a", "b"]', '[["a"], [1]]', 'lista: ["a", "b"]']);
+    }, 300000);
+
+    it('acesso por intervalo em vetores e textos', async () => {
+        const linhas = await compilarEExecutar('intervalos', [
+            'var v = [1, 2, 3, 4]',
+            'escreva(v[1:3])',
+            'escreva(v[-2:])',
+            'escreva(v[:2])',
+            'var t = "abcdef"',
+            'escreva(t[1:3], t[-2:])',
+            'escreva(t.fatiar(-3))',
+            'funcao meio(x) { retorna x[1:-1] }',
+            'escreva(meio([7, 8, 9]), meio("xyz"))',
+        ]);
+
+        expect(linhas).toEqual(['[2, 3]', '[3, 4]', '[1, 2]', 'bc ef', 'def', '[8] y']);
+    }, 300000);
+
+    it('acesso por intervalo com passo, e fatias de tuplas', async () => {
+        const linhas = await compilarEExecutar('intervalo-passo', [
+            'var v = [1, 2, 3, 4, 5, 6]',
+            'escreva(v[::2], v[1::2], v[::-1])',
+            'escreva(v[4:1:-1], v[-1:-4:-2])',
+            'var t = "abcdef"',
+            'escreva(t[::2], t[::-1])',
+            'var n: texto[] = ["a", "b", "c"]',
+            'escreva(n[::-1])',
+            'var tu = (1, 2, 3, 4)',
+            'escreva(tu[1:3], tu[::-1])',
+            'var p = 2',
+            'escreva(v[::p].tamanho())',
+            'tente { escreva(v[::0]) } pegue (erro) { escreva(erro) }',
+        ]);
+
+        expect(linhas).toEqual([
+            '[1, 3, 5] [2, 4, 6] [6, 5, 4, 3, 2, 1]',
+            '[5, 4, 3] [6, 4]',
+            'ace fedcba',
+            '["c", "b", "a"]',
+            '(2, 3) (4, 3, 2, 1)',
+            '3',
+            'O passo do fatiamento não pode ser zero.',
+        ]);
+    }, 300000);
+
+    it('concatenar() e tamanho() como função', async () => {
+        const linhas = await compilarEExecutar('concatenar-tamanho', [
+            'var v = [1, 2]',
+            'escreva(v.concatenar([3], [4, 5]))',
+            'funcao junta(x, y) { retorna x.concatenar(y) }',
+            'escreva(junta([1], [2]), junta("ab", "cd"))',
+            'var d = {"a": 1, "b": 2}',
+            'escreva(tamanho(d), tamanho(v), tamanho("ola"))',
+        ]);
+
+        expect(linhas).toEqual(['[1, 2, 3, 4, 5]', '[1, 2] abcd', '2 2 3']);
+    }, 300000);
+
 });

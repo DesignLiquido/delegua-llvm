@@ -67,10 +67,11 @@ descrever('Vetores como referências no heap - execução', () => {
             'var grande: inteiro[] = []',
             'para (var i = 0; i < 100000; i = i + 1) { grande.adicionar(i) }',
             'escreva(grande[99999])',
-            'grande[100005] = 7',
+            // Escrever logo após o último elemento acrescenta (além disso, é erro: Delégua 1.30).
+            'grande[100000] = 7',
             'escreva(grande.tamanho())',
         ]);
-        expect(linhas).toEqual(['4', '1', '5', '2', '200', '2', '8', '99999', '100006']);
+        expect(linhas).toEqual(['4', '1', '5', '2', '200', '2', '8', '99999', '100001']);
     }, 300000);
 
     it('campos vetor de classe começam vazios e aceitam adicionar', async () => {
@@ -114,4 +115,73 @@ descrever('Vetores como referências no heap - execução', () => {
         ]);
         expect(linhas).toEqual(['acz', '2', 'um', 'dois']);
     }, 300000);
+
+    it('vetor de vetores tipado (T[][])', async () => {
+        const linhas = await compilarEExecutar('vetor-de-vetores', [
+            'var m: inteiro[][] = [[1, 2], [3]]',
+            'escreva(m[0][1])',
+            'var r: número[][] = [[1.5, 2.5]]',
+            'escreva(r[0][1])',
+            'var s: texto[][] = [["a", "b"]]',
+            'escreva(s[0][1])',
+        ]);
+
+        expect(linhas).toEqual(['2', '2.5', 'b']);
+    }, 300000);
+
+    it('índices de vetor: fora do intervalo lança, negativo conta do fim', async () => {
+        const linhas = await compilarEExecutar('indices-vetor', [
+            'var v = [1, 2]',
+            'tente { v[5] = 3 } pegue (erro) { escreva(erro) }',
+            'tente { escreva(v[5]) } pegue (erro) { escreva(erro) }',
+            'var u = [1, 2, 3]',
+            'u[-1] += 5',
+            'escreva(u, u[-1])',
+            'funcao ler_indice(x, i) { retorna x[i] }',
+            'tente { escreva(ler_indice([1], 3)) } pegue (erro) { escreva(erro) }',
+        ]);
+
+        expect(linhas).toEqual([
+            'Índice do vetor fora do intervalo.',
+            'Índice do vetor fora do intervalo.',
+            '[1, 2, 8] 8',
+            'Índice do vetor fora do intervalo.',
+        ]);
+    }, 300000);
+
+    it('vetores de tipo anotado recusam elementos incompatíveis com a mensagem do núcleo', async () => {
+        const linhas = await compilarEExecutar('vetores-tipados', [
+            'tente { var a: inteiro[] = [1, "a"] } pegue (erro) { escreva(erro) }',
+            'tente { var m: inteiro[][] = [[1], [2, "b"]] } pegue (erro) { escreva(erro) }',
+            'var v: inteiro[] = [1, 2]',
+            'tente { v[0] = "x" } pegue (erro) { escreva(erro) }',
+            'funcao valor() { retorna "q" }',
+            'tente { v[1] = valor() } pegue (erro) { escreva(erro) }',
+            'escreva(v)',
+            'funcao misto() { retorna [3, "z"] }',
+            'tente { var w: inteiro[] = misto() } pegue (erro) { escreva(erro) }',
+            'funcao soma(p: inteiro[]): inteiro { retorna p.tamanho() }',
+            'tente { escreva(soma(misto())) } pegue (erro) { escreva(erro) }',
+            'classe C {',
+            '    contar(q: texto[]) { retorna q.tamanho() }',
+            '}',
+            'tente { escreva(C().contar(["a", 1])) } pegue (erro) { escreva(erro) }',
+            'var livre = [1, 2]',
+            'livre[0] = 5',
+            'escreva(livre)',
+        ]);
+
+        expect(linhas).toEqual([
+            "Elementos de 'a' devem ser do tipo 'inteiro', e não 'texto' (posição 1).",
+            "Elementos de 'm[1]' devem ser do tipo 'inteiro', e não 'texto' (posição 1).",
+            "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto'.",
+            "Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto'.",
+            '[1, 2]',
+            "Elementos de 'w' devem ser do tipo 'inteiro', e não 'texto' (posição 1).",
+            "Elementos de 'p' devem ser do tipo 'inteiro', e não 'texto' (posição 1).",
+            "Elementos de 'q' devem ser do tipo 'texto', e não 'número' (posição 1).",
+            '[5, 2]',
+        ]);
+    }, 300000);
+
 });

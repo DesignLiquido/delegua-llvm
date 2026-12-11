@@ -257,13 +257,13 @@ describe('Compilador - Classes', () => {
         const corpoVisitante = visitante.slice(0, visitante.indexOf('}'));
         expect(corpoVisitante).toContain('%filhos = load ptr');
         expect(corpoVisitante).not.toContain('%pai = load ptr');
-        expect(resultado).toContain('ptr @__destrutor_No, ptr @__visitar_No }');
+        expect(resultado).toContain('ptr @__destrutor_No, ptr @__visitar_No, ptr @__para_texto_No }');
     });
 
     it('classe só com campos texto não tem visitante de ciclos', async () => {
         const compilador = new CompiladorLLVM();
         const resultado = await compilador.compilar(['classe P {', '    nome: texto', '}', 'var p = P()']);
-        expect(resultado).toContain('ptr @__destrutor_P, ptr null }');
+        expect(resultado).toContain('ptr @__destrutor_P, ptr null, ptr @__para_texto_P }');
     });
 
     it('@fraco em campo que não é referência é erro de compilação', async () => {

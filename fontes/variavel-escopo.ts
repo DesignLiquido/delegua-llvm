@@ -5,6 +5,9 @@ export class VariavelEscopo {
     construtoVariavel: ConstrutoInterface | Declaracao;
     tipo: string;
     ehConstante: boolean;
+    // Tipo anotado pelo usuário (`var v: inteiro[]`), e não inferido: só então atribuições de
+    // valores de tipo composto incompatível lançam exceção, como no núcleo.
+    tipoExplicito?: boolean;
 
     constructor(
         variavelLlvm: llvm.Value,

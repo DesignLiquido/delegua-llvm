@@ -32,7 +32,7 @@
     "registry": "https://registry.npmjs.org"
   },
   "dependencies": {
-    "@designliquido/delegua": "^1.29.1",
+    "@designliquido/delegua": "^1.30.0",
     "@designliquido/delprops": "^0.5.2",
     "@designliquido/llvm-bindings": "^10.1.0",
     "commander": "^12.1.0"

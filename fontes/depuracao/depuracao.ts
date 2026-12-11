@@ -1,6 +1,6 @@
 import { Retorna } from '@designliquido/delegua';
 import llvm from '@designliquido/llvm-bindings';
-import type { CompiladorLLVM } from './compilador-llvm';
+import type { CompiladorLLVM } from '../compilador-llvm';
 
 /**
  * Informações de depuração DWARF (`-g`): tipos, subprogramas, localizações e declarações

@@ -59,7 +59,7 @@ describe('Compilador - Métodos de Texto', () => {
                 'var t: texto = "olá"',
                 't.inexistente()',
             ])
-        ).rejects.toThrow("Método de texto 'inexistente' não implementado.");
+        ).rejects.toThrow("Primitiva 'inexistente' não existe.");
     });
 
     it('cadeia longa de concatenações compila em tempo linear', async () => {
@@ -68,4 +68,12 @@ describe('Compilador - Métodos de Texto', () => {
         const ir = await new CompiladorLLVM().compilar(['var a = 1', 'var s = "x"', `escreva(s + ${termos})`]);
         expect(ir.match(/call ptr \(ptr, \.\.\.\) @delegua_formatar/g)).toHaveLength(60);
     }, 30000);
+
+    it('métodos de texto que só o compilador implementa passam pela verificação de primitivas', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar(['var t: texto = "abc"', 'escreva(t.comecaCom("a"))']);
+
+        expect(resultado).toContain('call i32 @delegua_texto_comeca_com(');
+    });
+
 });

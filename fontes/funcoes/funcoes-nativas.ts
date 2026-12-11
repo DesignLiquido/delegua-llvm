@@ -1,6 +1,6 @@
 import { Dicionario, Vetor } from '@designliquido/delegua';
 import llvm from '@designliquido/llvm-bindings';
-import type { CompiladorLLVM } from './compilador-llvm';
+import type { CompiladorLLVM } from '../compilador-llvm';
 
 /**
  * Declarações das funções do tempo de execução C (`bibliotecas/*.c`) usadas pelo código gerado.

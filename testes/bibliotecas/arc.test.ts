@@ -11,7 +11,7 @@ const temClang = spawnSync('clang', ['--version'], { stdio: 'ignore' }).status =
 const descrever = temClang ? describe : describe.skip;
 
 const BIBLIOTECAS = path.resolve(__dirname, '..', '..', 'fontes', 'bibliotecas');
-const FONTES = ['arc.c', 'numeros.c', 'vetor.c', 'texto.c', 'dicionario.c', 'json.c', 'csv.c'].map((arquivo) =>
+const FONTES = ['arc.c', 'numeros.c', 'vetor.c', 'texto.c', 'excecoes.c', 'dicionario.c', 'json.c', 'csv.c'].map((arquivo) =>
     path.join(BIBLIOTECAS, arquivo)
 );
 

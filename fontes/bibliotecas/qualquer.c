@@ -12,6 +12,7 @@
 #include "vetor.h"
 
 extern const ArcDescritor delegua_descritor_vetor;
+extern const ArcDescritor delegua_descritor_tupla;
 extern const ArcDescritor delegua_descritor_dicionario;
 extern const ArcDescritor delegua_descritor_funcao;
 
@@ -20,12 +21,15 @@ int32_t delegua_qualquer_tipo(const void* valor) {
     int gerenciado = 0;
     const ArcDescritor* descritor = delegua_arc_descritor(valor, &gerenciado);
     if (!gerenciado) return DELEGUA_TIPO_DESCONHECIDO;
-    if (!descritor || descritor == &delegua_descritor_texto) return DELEGUA_TIPO_TEXTO;
+    if (!descritor || descritor == &delegua_descritor_texto || descritor == &delegua_descritor_caractere) {
+        return DELEGUA_TIPO_TEXTO;
+    }
     if (descritor == &delegua_descritor_numero) return DELEGUA_TIPO_NUMERO;
     if (descritor == &delegua_descritor_inteiro) return DELEGUA_TIPO_INTEIRO;
     if (descritor == &delegua_descritor_longo) return DELEGUA_TIPO_LONGO;
     if (descritor == &delegua_descritor_logico) return DELEGUA_TIPO_LOGICO;
-    if (descritor == &delegua_descritor_vetor) return DELEGUA_TIPO_VETOR;
+    // Tuplas são vetores para leitura, `para cada` e tamanho (delegua_eh_tupla as distingue).
+    if (descritor == &delegua_descritor_vetor || descritor == &delegua_descritor_tupla) return DELEGUA_TIPO_VETOR;
     if (descritor == &delegua_descritor_dicionario) return DELEGUA_TIPO_DICIONARIO;
     if (descritor == &delegua_descritor_funcao) return DELEGUA_TIPO_FUNCAO;
     return DELEGUA_TIPO_OBJETO;
@@ -134,13 +138,25 @@ static void acrescentar(Construtor* c, const char* s) {
 static void formatar(Construtor* c, const void* valor, int profundidade);
 
 static void formatar_vetor(Construtor* c, const Vetor* v, int profundidade) {
-    acrescentar(c, "[");
+    int tupla = delegua_eh_tupla(v);
+    acrescentar(c, tupla ? "(" : "[");
     char numero[64];
     for (int i = 0; i < v->tamanho; i++) {
         if (i > 0) acrescentar(c, ", ");
         const char* elemento = (const char*)v->ptr + (size_t)i * (size_t)v->tam_elem;
         if (v->gerenciado) {
-            formatar(c, *(void* const*)elemento, profundidade + 1);
+            const void* valor = *(void* const*)elemento;
+            // Textos dentro de vetores são escritos entre aspas duplas, e caracteres entre
+            // aspas simples, como no interpretador (Delégua 1.30): [1, "dois", 't'].
+            int32_t tipo = delegua_qualquer_tipo(valor);
+            if (tipo == DELEGUA_TIPO_TEXTO || tipo == DELEGUA_TIPO_DESCONHECIDO) {
+                const char* aspas = delegua_eh_caractere(valor) ? "'" : "\"";
+                acrescentar(c, aspas);
+                acrescentar(c, (const char*)valor);
+                acrescentar(c, aspas);
+            } else {
+                formatar(c, valor, profundidade + 1);
+            }
         } else if (v->tam_elem == 4) {
             snprintf(numero, sizeof numero, "%d", *(const int32_t*)elemento);
             acrescentar(c, numero);
@@ -154,7 +170,7 @@ static void formatar_vetor(Construtor* c, const Vetor* v, int profundidade) {
             acrescentar(c, numero);
         }
     }
-    acrescentar(c, "]");
+    acrescentar(c, tupla ? ")" : "]");
 }
 
 static void formatar_dicionario(Construtor* c, Dicionario* d, int profundidade) {
@@ -190,6 +206,12 @@ static void formatar(Construtor* c, const void* valor, int profundidade) {
         case DELEGUA_TIPO_FUNCAO: acrescentar(c, "<função>"); return;
         default: {
             const ArcDescritor* descritor = delegua_arc_descritor(valor, NULL);
+            if (descritor && descritor->para_texto) {
+                char* texto = descritor->para_texto((void*)valor);
+                acrescentar(c, texto ? texto : "");
+                delegua_arc_liberar(texto);
+                return;
+            }
             acrescentar(c, "<objeto ");
             acrescentar(c, descritor && descritor->nome ? descritor->nome : "?");
             acrescentar(c, ">");
@@ -268,6 +290,10 @@ static void* juntar_vetores(const Vetor* a, const Vetor* b) {
     return resultado;
 }
 
+void* delegua_vetor_concatenar(const void* a, const void* b) {
+    return juntar_vetores((const Vetor*)a, (const Vetor*)b);
+}
+
 static void copiar_entradas(Dicionario* destino, Dicionario* origem) {
     Vetor* chaves = delegua_dicionario_chaves(origem);
     for (int i = 0; i < chaves->tamanho; i++) {
@@ -285,9 +311,39 @@ static void* mesclar_dicionarios(Dicionario* a, Dicionario* b) {
     return resultado;
 }
 
+static const char* lexema_operador(int32_t operador) {
+    switch (operador) {
+        case DELEGUA_OP_ADICAO: return "+";
+        case DELEGUA_OP_SUBTRACAO: return "-";
+        case DELEGUA_OP_MULTIPLICACAO: return "*";
+        case DELEGUA_OP_DIVISAO: return "/";
+        case DELEGUA_OP_MODULO: return "%";
+        case DELEGUA_OP_EXPONENCIACAO: return "**";
+        case DELEGUA_OP_DIVISAO_INTEIRA: return "\\";
+        default: return "?";
+    }
+}
+
+void delegua_qualquer_verificar_operando_aritmetico(const void* valor, const char* lexema) {
+    if (delegua_qualquer_tipo(valor) != DELEGUA_TIPO_NULO) return;
+    char mensagem[96];
+    snprintf(mensagem, sizeof mensagem, "Operando nulo em operação aritmética '%s'.", lexema);
+    falhar(mensagem);
+}
+
 void* delegua_qualquer_operar(int32_t operador, const void* esquerdo, const void* direito) {
     int32_t te = delegua_qualquer_tipo(esquerdo);
     int32_t td = delegua_qualquer_tipo(direito);
+
+    // Operações aritméticas com nulo são erros, salvo a concatenação com texto
+    // (`"valor: " + nulo`), como no interpretador (Delégua 1.30).
+    if ((te == DELEGUA_TIPO_NULO || td == DELEGUA_TIPO_NULO) &&
+        !(operador == DELEGUA_OP_ADICAO && (eh_textual(te) || eh_textual(td)))) {
+        char mensagem[96];
+        snprintf(mensagem, sizeof mensagem, "Operando nulo em operação aritmética '%s'.", lexema_operador(operador));
+        falhar(mensagem);
+        return NULL;
+    }
 
     if (operador == DELEGUA_OP_ADICAO) {
         if (te == DELEGUA_TIPO_VETOR && td == DELEGUA_TIPO_VETOR) {
@@ -369,6 +425,18 @@ int32_t delegua_qualquer_comparar(int32_t operador, const void* esquerdo, const 
     int32_t td = delegua_qualquer_tipo(direito);
     int igualdade = operador == DELEGUA_CMP_IGUAL || operador == DELEGUA_CMP_DIFERENTE;
 
+    // Comparações de ordem com nulo são erros, como no interpretador (Delégua 1.30).
+    if (!igualdade && (te == DELEGUA_TIPO_NULO || td == DELEGUA_TIPO_NULO)) {
+        const char* lexema = operador == DELEGUA_CMP_MENOR         ? "<"
+                             : operador == DELEGUA_CMP_MENOR_IGUAL ? "<="
+                             : operador == DELEGUA_CMP_MAIOR       ? ">"
+                                                                   : ">=";
+        char mensagem[96];
+        snprintf(mensagem, sizeof mensagem, "Operando nulo em comparação '%s'.", lexema);
+        falhar(mensagem);
+        return 0;
+    }
+
     if ((eh_numerico(te) || te == DELEGUA_TIPO_LOGICO) && (eh_numerico(td) || td == DELEGUA_TIPO_LOGICO)) {
         if (te == DELEGUA_TIPO_LOGICO && td == DELEGUA_TIPO_LOGICO) {
             int diferenca = delegua_qualquer_para_logico(esquerdo) - delegua_qualquer_para_logico(direito);
@@ -429,6 +497,8 @@ DELEGUA_TEXTO_ESTATICO(nome_inteiro, "inteiro");
 DELEGUA_TEXTO_ESTATICO(nome_longo, "longo");
 DELEGUA_TEXTO_ESTATICO(nome_logico, "lógico");
 DELEGUA_TEXTO_ESTATICO(nome_vetor, "vetor");
+DELEGUA_TEXTO_ESTATICO(nome_tupla, "tupla");
+DELEGUA_TEXTO_ESTATICO(nome_caractere, "caractere");
 DELEGUA_TEXTO_ESTATICO(nome_dicionario, "dicionário");
 DELEGUA_TEXTO_ESTATICO(nome_funcao, "função");
 DELEGUA_TEXTO_ESTATICO(nome_objeto, "objeto");
@@ -437,12 +507,13 @@ char* delegua_qualquer_nome_tipo(const void* valor) {
     switch (delegua_qualquer_tipo(valor)) {
         case DELEGUA_TIPO_NULO: return DELEGUA_TEXTO(nome_nulo);
         case DELEGUA_TIPO_TEXTO:
-        case DELEGUA_TIPO_DESCONHECIDO: return DELEGUA_TEXTO(nome_texto);
+        case DELEGUA_TIPO_DESCONHECIDO:
+            return delegua_eh_caractere(valor) ? DELEGUA_TEXTO(nome_caractere) : DELEGUA_TEXTO(nome_texto);
         case DELEGUA_TIPO_NUMERO: return DELEGUA_TEXTO(nome_numero);
         case DELEGUA_TIPO_INTEIRO: return DELEGUA_TEXTO(nome_inteiro);
         case DELEGUA_TIPO_LONGO: return DELEGUA_TEXTO(nome_longo);
         case DELEGUA_TIPO_LOGICO: return DELEGUA_TEXTO(nome_logico);
-        case DELEGUA_TIPO_VETOR: return DELEGUA_TEXTO(nome_vetor);
+        case DELEGUA_TIPO_VETOR: return delegua_eh_tupla(valor) ? DELEGUA_TEXTO(nome_tupla) : DELEGUA_TEXTO(nome_vetor);
         case DELEGUA_TIPO_DICIONARIO: return DELEGUA_TEXTO(nome_dicionario);
         case DELEGUA_TIPO_FUNCAO: return DELEGUA_TEXTO(nome_funcao);
         default: {

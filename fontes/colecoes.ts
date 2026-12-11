@@ -280,6 +280,10 @@ export async function chamarMetodoVetor(
             return vetorPtr;
         }
 
+        case 'concatenar':
+            // Vários vetores (`v.concatenar(a, b)`): pelo despacho em tempo de execução.
+            return this.chamarMetodoQualquer(nomeMetodo, vetorPtr, argumentos);
+
         case 'fatiar': {
             const inicio = await this.carregarArgumentoInteiro(argumentos[0]);
             const fim = argumentos[1]

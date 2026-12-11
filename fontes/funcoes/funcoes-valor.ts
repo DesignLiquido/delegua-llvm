@@ -11,11 +11,11 @@ import {
     Variavel,
 } from '@designliquido/delegua';
 
-import type { CompiladorLLVM } from './compilador-llvm';
-import { ErroCompilador } from './erros/erro-compilador';
-import { VariavelEscopo } from './variavel-escopo';
-import { tipoEhPonteiro } from './ajudantes';
-import { abrirQuadroLimpeza, argumentoParaParametro, vetorDeArgumentos } from './objetos-qualquer';
+import type { CompiladorLLVM } from '../compilador-llvm';
+import { ErroCompilador } from '../erros/erro-compilador';
+import { VariavelEscopo } from '../variavel-escopo';
+import { tipoEhPonteiro } from '../ajudantes';
+import { abrirQuadroLimpeza, argumentoParaParametro, vetorDeArgumentos } from '../objetos-qualquer';
 
 /**
  * Valores de função e fechamentos (Etapa 4 de planos/PLANO-QUALQUER.md). Implementado como

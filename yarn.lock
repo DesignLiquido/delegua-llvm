@@ -318,6 +318,16 @@
     esprima "^4.0.1"
     lodash.clonedeep "^4.5.0"
 
+"@designliquido/delegua@^1.30.0":
+  version "1.30.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.30.0.tgz#856fd044b0af10c3cd3004d9e8d41cb6aa4c5efb"
+  integrity sha512-quim6xyY17oxTS2Rl4GznIaxzkPaok/c++aAq+bmMMplhbSucc1d36VdZCUOWz1pOMc2072H0wniMsG/GKypvg==
+  dependencies:
+    antlr4ts "^0.5.0-alpha.4"
+    browser-process-hrtime "^1.0.0"
+    esprima "^4.0.1"
+    lodash.clonedeep "^4.5.0"
+
 "@designliquido/delprops@^0.5.2":
   version "0.5.2"
   resolved "https://registry.yarnpkg.com/@designliquido/delprops/-/delprops-0.5.2.tgz#1463580dcb463aa934d3fad388379ab28f55b9cd"

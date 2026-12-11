@@ -83,7 +83,7 @@ descrever('Biblioteca argumentos - execução', () => {
             execFileSync(executavel, entradas, { encoding: 'utf-8' }).trim().split(/\r?\n/);
 
         expect(executar(['--porta', '8080', '--x=a=b', 'arquivo', '-v', '-n', 'ã'])).toEqual([
-            '7 [--porta, 8080, --x=a=b, arquivo, -v, -n, ã]',
+            '7 ["--porta", "8080", "--x=a=b", "arquivo", "-v", "-n", "ã"]',
             '{porta: 8080, x: a=b, v: verdadeiro, n: ã}',
             '8080 a=b verdadeiro 9.5',
             '5 nulo',

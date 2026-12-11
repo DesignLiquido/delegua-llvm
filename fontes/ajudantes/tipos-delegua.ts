@@ -68,15 +68,21 @@ export function normalizarParaTipoInteiro(tipoBase: string): { tipoInteiro: stri
 // `real` (e o sinônimo `decimal`) é o tipo que o avaliador sintático do núcleo dá a literais
 // com parte decimal e a declarações explícitas. Para o compilador, é o mesmo `número`
 // (double). Substitui também dentro de tipos compostos, como `real[]` ou `função<real>`.
-const padraoTipoReal = /(?<![\p{L}\p{N}_])(real|decimal)(?![\p{L}\p{N}_])/gu;
+//
+// `caractere` (Delégua 1.30: um único caractere entre aspas simples, como `'a'`) se comporta
+// como um texto de uma letra: o compilador o representa como texto gerenciado.
+//
+// `tupla` é um valor etiquetado (`qualquer`): um vetor de `qualquer` com descritor de tupla.
+const padraoTipoReal = /(?<![\p{L}\p{N}_])(real|decimal|caractere|tupla)(?![\p{L}\p{N}_])/gu;
+const SUBSTITUTOS_TIPO_REAL: { [nome: string]: string } = { caractere: 'texto', tupla: 'qualquer' };
 
 export function normalizarTipoReal(tipo: string): string {
-    return tipo.replace(padraoTipoReal, 'número');
+    return tipo.replace(padraoTipoReal, (nome) => SUBSTITUTOS_TIPO_REAL[nome] ?? 'número');
 }
 
 /**
  * Percorre a árvore sintática (declarações e construtos) e troca `real`/`decimal` por
- * `número` em todas as propriedades de tipo (`tipo`, `tipoDado`, `tipoRetorno`...).
+ * `número`, e `caractere` por `texto`, em todas as propriedades de tipo (`tipo`, `tipoDado`, `tipoRetorno`...).
  * Só propriedades cujo nome começa com "tipo" são alteradas; tipos de símbolo do lexador
  * são maiúsculos e não são afetados.
  */

@@ -369,6 +369,7 @@ const TIPOS_METODOS_QUALQUER: { [metodo: string]: string } = {
     inverter: 'qualquer',
     ordenar: 'qualquer',
     fatiar: 'qualquer',
+    concatenar: 'qualquer',
     filtrarPor: 'qualquer',
     mapear: 'qualquer',
 };

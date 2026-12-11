@@ -25,6 +25,13 @@ char* delegua_texto_aparar_fim(const char* s);
 // parte contém o restante do texto); `limite` <= 0 não limita.
 Vetor* delegua_texto_dividir(const char* s, const char* delimitador, int limite);
 
+// Como `subtexto`, mas limites negativos contam a partir do fim.
+char* delegua_texto_fatiar(const char* s, int inicio, int fim);
+
+// `caractere(x)`: devolve `s` (a mesma referência, +1 passada adiante) se tiver exatamente um
+// caractere; senão lança a exceção do interpretador.
+char* delegua_texto_para_caractere(char* s);
+
 // Retorna um texto recém-alocado com o caractere em `indice` (ou "" se fora dos limites).
 char* delegua_texto_caractere_em(const char* s, int indice);
 

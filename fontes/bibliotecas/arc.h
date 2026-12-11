@@ -34,6 +34,9 @@ typedef struct ArcDescritor {
     void (*destrutor)(void* payload);
     // Reservado para o coletor de ciclos (Fase 4): visita cada filho gerenciado.
     void (*visitar_filhos)(void* payload, void (*visitante)(void* filho, void* contexto), void* contexto);
+    // Texto (+1) que representa o objeto em `escreva` e na interpolação: o `paraTexto()` de
+    // uma classe que o define (Delégua 1.30). NULL: a representação padrão.
+    char* (*para_texto)(void* payload);
 } ArcDescritor;
 
 typedef struct {
@@ -47,6 +50,10 @@ typedef struct {
 // Descritores das alocações sem recursos internos, para identificar o conteúdo de um
 // `qualquer` em tempo de execução (ver qualquer.h). Sem destrutor nem filhos.
 extern const ArcDescritor delegua_descritor_texto;
+// `caractere` (Delégua 1.30): um texto de um caractere, com o mesmo layout de texto (todas as
+// funções de texto o aceitam), que se distingue só ao ser escrito dentro de vetores e tuplas
+// (`['a']`) e em `tipo de`.
+extern const ArcDescritor delegua_descritor_caractere;
 extern const ArcDescritor delegua_descritor_numero;
 extern const ArcDescritor delegua_descritor_inteiro;
 extern const ArcDescritor delegua_descritor_longo;
@@ -82,11 +89,18 @@ int delegua_arc_eh_gerenciado(const void* p);
 // descritor. `*gerenciado` (opcional) recebe 1 se `p` tem cabeçalho ARC.
 const ArcDescritor* delegua_arc_descritor(const void* p, int* gerenciado);
 
+// Troca o descritor de uma alocação ARC (ex.: vetor recém-criado que passa a ser tupla).
+void delegua_arc_definir_descritor(void* p, const ArcDescritor* descritor);
+
 // Contagem de referências atual (-1 imortal; 0 se `p` não é gerenciado ou é NULL).
 int32_t delegua_arc_contagem(const void* p);
 
 // Textos gerenciados.
-char* delegua_arc_texto_criar(size_t tamanho);                       // tamanho + 1 bytes zerados
+char* delegua_arc_texto_criar(size_t tamanho);
+// Cópia de `s` como `caractere` (+1).
+char* delegua_arc_caractere_criar(const char* s);
+// Verdadeiro se `p` é um texto com o descritor de caractere.
+int delegua_eh_caractere(const void* p);                       // tamanho + 1 bytes zerados
 char* delegua_arc_texto_copiar(const char* s);                       // NULL → NULL
 char* delegua_arc_texto_copiar_trecho(const char* s, size_t tamanho); // copia exatamente `tamanho` bytes
 

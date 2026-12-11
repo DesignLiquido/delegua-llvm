@@ -7,7 +7,14 @@ import {
 } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
-import { tipoEhDicionario, tipoEhInteiroDelegua, tipoEhPonteiro, tipoEhVetor, tipoElementoVetor } from './ajudantes';
+import {
+    substituirParametrosAnteriores,
+    tipoEhDicionario,
+    tipoEhInteiroDelegua,
+    tipoEhPonteiro,
+    tipoEhVetor,
+    tipoElementoVetor,
+} from './ajudantes';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
 import { tipoMetodoQualquer } from './qualquer';
@@ -56,6 +63,21 @@ export async function instanciarClasse(
     if (indicesCampos && tiposCampos) {
         for (const [nomeCampo, indiceCampo] of indicesCampos) {
             const tipoCampo = tiposCampos.get(nomeCampo);
+            // Campo `texto` sem valor começa como texto vazio, como no interpretador (Delégua
+            // 1.30). O literal é imortal: não precisa ser retido nem liberado.
+            if (tipoCampo === 'texto') {
+                const gepTexto = this.montador.CreateInBoundsGEP(
+                    tipoStruct,
+                    objetoAlloc,
+                    [
+                        ConstantInt.get(this.contexto, new APInt(32, 0)),
+                        ConstantInt.get(this.contexto, new APInt(32, indiceCampo)),
+                    ],
+                    `${nomeCampo}_ptr_inicial`
+                );
+                this.montador.CreateStore(this.literalTextoArc(''), gepTexto);
+                continue;
+            }
             // Campo @fraco não é dono: um vetor vazio criado aqui seria liberado em seguida.
             if (!tipoEhVetor(tipoCampo) || this.camposFracosArc.get(nomeClasse)?.has(nomeCampo)) continue;
             const vetorVazio = this.montador.CreateCall(
@@ -106,6 +128,9 @@ export async function instanciarClasse(
         const args: llvm.Value[] = [objetoAlloc];
         const paramDefsConstrutor = this.parametrosMetodosClasse.get(classeDoConstrutor)?.get('construtor') ?? [];
         const totalParamsConstrutor = funcaoConstrutor.arg_size() - 1;
+        // Construtos efetivamente passados a cada parâmetro (argumentos e valores padrão
+        // já usados), para que um valor padrão possa usar os parâmetros anteriores.
+        const construtosEfetivos: ConstrutoInterface[] = [];
         for (let i = 0; i < totalParamsConstrutor; i++) {
             const tipoEsperado = funcaoConstrutor.getArg(i + 1).getType();
             // Parâmetro declarado sem tipo: `qualquer` (ptr*, valor etiquetado), como nas
@@ -115,13 +140,20 @@ export async function instanciarClasse(
             let noArgumento: ConstrutoInterface | undefined;
             if (i < argumentos.length) {
                 noArgumento = argumentos[i];
+                construtosEfetivos.push(noArgumento);
+                this.verificarLiteralParametroVetor(paramDefsConstrutor[i], noArgumento);
                 // Literal de vetor: já com o tipo de elemento do parâmetro.
                 this.tiparLiteralVetor(noArgumento, paramDefsConstrutor[i]?.tipoDado);
                 argResolvido = await noArgumento.aceitar(this);
             } else {
                 const paramDef = paramDefsConstrutor[i];
                 if (paramDef?.valorPadrao !== undefined) {
-                    noArgumento = paramDef.valorPadrao;
+                    noArgumento = substituirParametrosAnteriores(
+                        paramDef.valorPadrao,
+                        paramDefsConstrutor,
+                        construtosEfetivos
+                    );
+                    construtosEfetivos.push(noArgumento);
                     argResolvido = await noArgumento.aceitar(this);
                 } else if (parametroSemTipo) {
                     // Omitido sem valor padrão: nulo, numa caixa (o construtor lê o valor dela).
@@ -146,7 +178,8 @@ export async function instanciarClasse(
                 ? this.vetorParaTipo(
                       argResolvido,
                       this.resolverTipoConstruto(noArgumento),
-                      paramDefsConstrutor[i]?.tipoDado
+                      paramDefsConstrutor[i]?.tipoDado,
+                      paramDefsConstrutor[i]?.nome?.lexema
                   )
                 : undefined;
             if (vetorTipado) {
@@ -566,7 +599,11 @@ export async function chamarMetodoInstancia(
     );
     for (let indice = argumentosComPadroes.length; indice < paramDefsMetodo.length; indice++) {
         const padrao = paramDefsMetodo[indice]?.valorPadrao;
-        argumentosComPadroes.push(padrao?.aceitar ? padrao : new Literal(acesso.hashArquivo, acesso.linha, padrao ?? null));
+        argumentosComPadroes.push(
+            padrao?.aceitar
+                ? substituirParametrosAnteriores(padrao, paramDefsMetodo, argumentosComPadroes)
+                : new Literal(acesso.hashArquivo, acesso.linha, padrao ?? null)
+        );
     }
     for (const [indiceArgumento, argumentoOriginal] of argumentosComPadroes.entries()) {
         const tipoParamDeclarado = paramDefsMetodo[indiceArgumento]?.tipoDado;
@@ -575,6 +612,7 @@ export async function chamarMetodoInstancia(
         const argumento = tipoParamDeclarado
             ? this.resolverArgumentoChamada(argumentoOriginal, tipoParamDeclarado)
             : argumentoOriginal;
+        this.verificarLiteralParametroVetor(paramDefsMetodo[indiceArgumento], argumento);
         this.tiparLiteralVetor(argumento, tipoParamDeclarado);
         const argResolvido = await argumento.aceitar(this);
         const escalar = this.converterArgumentoParaEscalar(
@@ -591,7 +629,8 @@ export async function chamarMetodoInstancia(
         const vetorTipado = this.vetorParaTipo(
             argResolvido,
             this.resolverTipoConstruto(argumento as ConstrutoInterface),
-            tipoParamDeclarado
+            tipoParamDeclarado,
+            paramDefsMetodo[indiceArgumento]?.nome?.lexema
         );
         if (vetorTipado) {
             args.push(vetorTipado);

@@ -13,7 +13,7 @@ import {
 import type { CompiladorLLVM } from './compilador-llvm';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
-import { declaradoComoVetorSemElemento } from './vetores-sem-elemento';
+import { declaradoComoVetorSemElemento } from './vetores/vetores-sem-elemento';
 import { tipoEhVetor, tipoElementoVetor } from './ajudantes';
 
 /**

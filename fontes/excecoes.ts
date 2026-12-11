@@ -136,6 +136,48 @@ export function mensagemDeExcecao(this: CompiladorLLVM, objeto: llvm.Value, nome
     return this.montador.CreateLoad(this.montador.getPtrTy(), campo, 'mensagem_excecao');
 }
 
+/**
+ * Texto para escrever o valor de uma variável `Excecao` (a de um `pegue` sem tipo), que pode
+ * guardar um objeto de qualquer classe lançado por `falhar`: a mensagem, se a classe real herda
+ * de Excecao; senão, a representação do objeto (`paraTexto()` ou a padrão).
+ */
+export function textoDeObjetoLancado(this: CompiladorLLVM, objeto: llvm.Value): llvm.Value {
+    const ptr = this.montador.getPtrTy();
+    const i32 = this.montador.getInt32Ty();
+    const funcaoAtual = this.montador.GetInsertBlock().getParent();
+    const blocoExcecao = llvm.BasicBlock.Create(this.contexto, 'lancado_excecao', funcaoAtual);
+    const blocoOutro = llvm.BasicBlock.Create(this.contexto, 'lancado_objeto', funcaoAtual);
+    const blocoJuncao = llvm.BasicBlock.Create(this.contexto, 'lancado_texto', funcaoAtual);
+    // Todas as classes Delégua têm o id de tipo no campo 0.
+    const idTipo = this.montador.CreateLoad(i32, objeto, 'id_tipo_lancado');
+    let ehExcecao: llvm.Value = ConstantInt.get(this.contexto, new APInt(1, 0)) as unknown as llvm.Value;
+    for (const id of this.idsDescendentes(NOME_CLASSE_EXCECAO)) {
+        const igual = this.montador.CreateICmpEQ(idTipo, ConstantInt.get(this.contexto, new APInt(32, id)), 'eh_excecao');
+        ehExcecao = this.montador.CreateOr(ehExcecao, igual, 'herda_excecao');
+    }
+    this.montador.CreateCondBr(ehExcecao, blocoExcecao, blocoOutro);
+
+    this.montador.SetInsertPoint(blocoExcecao);
+    const mensagem = this.mensagemDeExcecao(objeto, NOME_CLASSE_EXCECAO);
+    const fimExcecao = this.montador.GetInsertBlock();
+    this.montador.CreateBr(blocoJuncao);
+
+    this.montador.SetInsertPoint(blocoOutro);
+    const representacao = this.montador.CreateCall(
+        this.obterFuncaoRuntime('delegua_qualquer_para_texto', ptr, [ptr]),
+        [objeto],
+        'texto_objeto_lancado'
+    );
+    const fimOutro = this.montador.GetInsertBlock();
+    this.montador.CreateBr(blocoJuncao);
+
+    this.montador.SetInsertPoint(blocoJuncao);
+    const texto = this.montador.CreatePHI(ptr, 2, 'texto_lancado');
+    texto.addIncoming(mensagem, fimExcecao);
+    texto.addIncoming(representacao, fimOutro);
+    return texto;
+}
+
 /** Nova instância de Excecao com a mensagem (char*). */
 export function criarObjetoExcecao(this: CompiladorLLVM, mensagem: llvm.Value): llvm.Value {
     const tipoStruct = this.registroClasses.get(NOME_CLASSE_EXCECAO);
@@ -163,6 +205,18 @@ function funcaoLancar(compilador: CompiladorLLVM): llvm.FunctionCallee {
     return funcao;
 }
 
+/**
+ * Lança uma exceção com mensagem conhecida em tempo de compilação (ex.: elemento certamente
+ * incompatível com o tipo de um vetor). A exceção é capturável por `tente`, como no núcleo.
+ */
+export function lancarMensagemFixa(this: CompiladorLLVM, mensagem: string): void {
+    const ptr = this.montador.getPtrTy();
+    this.montador.CreateCall(funcaoLancar(this), [
+        llvm.Constant.getNullValue(ptr) as unknown as llvm.Value,
+        this.montador.CreateGlobalStringPtr(mensagem, 'mensagem_excecao', 0, this.modulo),
+    ]);
+}
+
 /** `falhar <expressão>`. */
 export async function compilarFalhar(this: CompiladorLLVM, expressao: Falhar): Promise<void> {
     const valor = expressao.explicacao;
@@ -176,9 +230,14 @@ export async function compilarFalhar(this: CompiladorLLVM, expressao: Falhar): P
     if (tipo && this.registroClasses.has(tipo) && !this.estruturasEstrangeiras.has(tipo)) {
         const resolvido = await valor.aceitar(this);
         objeto = resolvido instanceof VariavelEscopo ? this.carregarPtrClasseSePreciso(resolvido) : (resolvido as llvm.Value);
+        // Objeto de outra classe: a mensagem (se ninguém pegar) é a representação do objeto.
         mensagem = this.herdaDeExcecao(tipo)
             ? this.mensagemDeExcecao(objeto, tipo)
-            : this.literalTextoArc(`<objeto ${tipo}>`);
+            : this.montador.CreateCall(
+                  this.obterFuncaoRuntime('delegua_qualquer_para_texto', ptr, [ptr]),
+                  [objeto],
+                  'mensagem_objeto'
+              );
     } else {
         // Qualquer outro valor vira a mensagem de uma Excecao (como no núcleo de Delégua).
         mensagem = await this.chamarFuncaoTexto([valor]);

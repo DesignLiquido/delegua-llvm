@@ -88,10 +88,6 @@ describe('Compilador LLVM - visitantes', () => {
             await expect(compilador.visitarExpressaoSustar({} as any)).resolves.toBeUndefined();
         });
 
-        it('AcessoIntervaloVariavel retorna sem erro', async () => {
-            await expect(compilador.visitarExpressaoAcessoIntervaloVariavel({} as any)).resolves.toBeUndefined();
-        });
-
         it('Ajuda como construto retorna sem erro', async () => {
             await expect(compilador.visitarExpressaoAjuda({} as any)).resolves.toBeUndefined();
         });
@@ -104,8 +100,8 @@ describe('Compilador LLVM - visitantes', () => {
             await expect(compilador.visitarExpressaoFimPara({} as any)).resolves.toBeUndefined();
         });
 
-        it('TuplaN retorna sem erro', async () => {
-            await expect(compilador.visitarExpressaoTuplaN({} as any)).resolves.toBeUndefined();
+        it('TuplaN sem contexto LLVM retorna os elementos resolvidos', async () => {
+            await expect(compilador.visitarExpressaoTuplaN({} as any)).resolves.toEqual([]);
         });
 
         it('Separador retorna sem erro', async () => {

@@ -44,7 +44,7 @@ export function emitirArcLiberar(this: CompiladorLLVM, valor: llvm.Value): void 
 }
 
 /**
- * Descritor ARC (`ArcDescritor { nome, destrutor, visitar_filhos }`) de uma classe Delégua,
+ * Descritor ARC (`ArcDescritor { nome, destrutor, visitar_filhos, para_texto }`) de uma classe Delégua,
  * criado na primeira instanciação, quando o layout (inclusive campos herdados) já é conhecido.
  * O destrutor gerado `__destrutor_<Classe>(ptr)` libera cada campo gerenciado.
  */
@@ -123,7 +123,20 @@ export function obterDescritorArcClasse(this: CompiladorLLVM, nomeClasse: string
         visitante = funcaoVisitar;
     }
 
-    const tipoDescritor = llvm.StructType.get(this.contexto, [ptr, ptr, ptr]);
+    // Representação textual do objeto: função auxiliar `__para_texto_<Classe>`, cujo corpo é
+    // gerado no fim (preencherParaTextoClasses), quando os métodos já existem. Chama o
+    // `paraTexto()` da classe (ou de um ancestral) ou, sem ele, devolve a representação do
+    // interpretador (`<[ Classe métodos=[...] propriedades=[...] ]>`).
+    const funcaoParaTexto = llvm.Function.Create(
+        llvm.FunctionType.get(ptr, [ptr], false),
+        llvm.GlobalValue.LinkageTypes.InternalLinkage,
+        `__para_texto_${nomeClasse}`,
+        this.modulo
+    );
+    this.funcoesParaTextoClasse.set(nomeClasse, funcaoParaTexto);
+    const paraTexto: llvm.Constant = funcaoParaTexto;
+
+    const tipoDescritor = llvm.StructType.get(this.contexto, [ptr, ptr, ptr, ptr]);
     const descritor = new llvm.GlobalVariable(
         this.modulo,
         tipoDescritor,
@@ -133,11 +146,22 @@ export function obterDescritorArcClasse(this: CompiladorLLVM, nomeClasse: string
             this.literalTextoArc(nomeClasse) as unknown as llvm.Constant,
             destrutor,
             visitante,
+            paraTexto,
         ]),
         `__arc_desc_${nomeClasse}`
     );
     this.descritoresArcClasse.set(nomeClasse, descritor);
     return descritor;
+}
+
+/** A classe ou um ancestral declara o método. */
+export function classeDefineMetodo(this: CompiladorLLVM, nomeClasse: string, metodo: string): boolean {
+    let atual: string | undefined = nomeClasse;
+    while (atual) {
+        if (this.metodosClasse.get(atual)?.has(metodo)) return true;
+        atual = this.superClasses.get(atual);
+    }
+    return false;
 }
 
 // Novo objeto ARC (+1, memória zerada) com o descritor da classe.

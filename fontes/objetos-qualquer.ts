@@ -2,6 +2,7 @@ import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 
 import type { CompiladorLLVM } from './compilador-llvm';
 import { tipoEhPonteiro, tipoEhVetor } from './ajudantes';
+import { VariavelEscopo } from './variavel-escopo';
 
 /**
  * Instâncias de classe guardadas em `qualquer` (Etapa 3 de planos/PLANO-QUALQUER.md): `x.campo`,
@@ -222,6 +223,56 @@ export async function preencherAcessosQualquer(this: CompiladorLLVM): Promise<vo
     }
 }
 
+/**
+ * Corpos de `__para_texto_<Classe>` (descritor ARC, campo `para_texto`): chamam o `paraTexto()`
+ * da classe e devolvem o resultado como texto próprio (+1), para `escreva` e a interpolação.
+ */
+export function preencherParaTextoClasses(this: CompiladorLLVM): void {
+    const ptr = this.montador.getPtrTy();
+    for (const [nomeClasse, funcao] of this.funcoesParaTextoClasse) {
+        this.montador.SetCurrentDebugLocation(new llvm.DebugLoc());
+        this.montador.SetInsertPoint(llvm.BasicBlock.Create(this.contexto, 'entrada', funcao));
+        const implementacao = this.resolverImplementacaoMetodo(nomeClasse, 'paraTexto');
+        // Sem implementação compilada ou com parâmetros: a representação padrão.
+        if (!implementacao || implementacao.arg_size() !== 1) {
+            this.montador.CreateRet(this.literalTextoArc(representacaoPadraoObjeto.call(this, nomeClasse)));
+            continue;
+        }
+        const resultado = this.montador.CreateCall(implementacao, [funcao.getArg(0)]);
+        if (implementacao.getReturnType().isVoidTy()) {
+            this.montador.CreateRet(this.literalTextoArc('nulo'));
+            continue;
+        }
+        const classeDona = classeQueDefine.call(this, nomeClasse, 'paraTexto');
+        const tipoRetorno = this.metodosClasse.get(classeDona)?.get('paraTexto');
+        const valor = comoQualquerProprio.call(this, resultado, this.retornoPonteiroEhProprio(tipoRetorno));
+        const texto = this.montador.CreateCall(
+            this.obterFuncaoRuntime('delegua_qualquer_para_texto', ptr, [ptr]),
+            [valor],
+            'para_texto'
+        );
+        this.emitirArcLiberar(valor);
+        this.montador.CreateRet(texto);
+    }
+}
+
+/**
+ * Representação de um objeto sem `paraTexto()`, como no interpretador: os métodos declarados na
+ * própria classe e as propriedades (herdadas primeiro), por exemplo
+ * `<[ Ponto métodos=[construtor, distancia] propriedades=[x, y] ]>`.
+ */
+function representacaoPadraoObjeto(this: CompiladorLLVM, nomeClasse: string): string {
+    // Os métodos herdados também estão no mapa da classe; os próprios têm função `<Classe>_<método>`.
+    const metodos = [...(this.metodosClasse.get(nomeClasse)?.keys() ?? [])].filter(
+        (metodo) => !!this.modulo.getFunction(`${nomeClasse}_${metodo}`)
+    );
+    const propriedades = [...(this.indicesPropriedades.get(nomeClasse)?.entries() ?? [])]
+        .filter(([nome]) => !nome.startsWith('__'))
+        .sort(([, a], [, b]) => a - b)
+        .map(([nome]) => nome);
+    return `<[ ${nomeClasse} métodos=[${metodos.join(', ')}] propriedades=[${propriedades.join(', ')}] ]>`;
+}
+
 /** Vetor (+1) com os argumentos de um parâmetro variádico, a partir da posição `inicio`. */
 export function vetorDeArgumentos(
     this: CompiladorLLVM,
@@ -285,6 +336,9 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
     // não têm quadro ARC.
     const caixasCriadas: llvm.Value[] = [];
     const tipoVetor = llvm.ArrayType.get(ptr, Math.max(quantidadeArgumentos, 1));
+    // Valores (`qualquer`) dos parâmetros anteriores, visíveis nos valores padrão
+    // (`metodo(a, b = a * 2)`).
+    const escopoParametrosAnteriores = new Map<string, VariavelEscopo>();
     for (let i = 1; i < implementacao.arg_size(); i++) {
         const parametro = parametros[i - 1];
         const tipoLlvm = implementacao.getArg(i).getType();
@@ -313,7 +367,13 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
             // Omitido: valor padrão do parâmetro, ou nulo.
             const padrao = parametro?.valorPadrao;
             if (padrao?.aceitar) {
-                const bruto = await padrao.aceitar(this);
+                this.pilhaVariaveisEscopo.empilhar(escopoParametrosAnteriores);
+                let bruto: any;
+                try {
+                    bruto = await padrao.aceitar(this);
+                } finally {
+                    this.pilhaVariaveisEscopo.removerUltimo();
+                }
                 valor = this.operandoComoQualquer(bruto, this.resolverTipoConstruto(padrao));
                 const brutoEhEscalar =
                     typeof (bruto as any)?.getType === 'function' && !tipoEhPonteiro((bruto as llvm.Value).getType());
@@ -322,7 +382,12 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
                 valor = llvm.Constant.getNullValue(ptr) as unknown as llvm.Value;
             }
         }
-        const vetorTipado = this.vetorParaTipo(valor, 'qualquer', parametro?.tipoDado);
+        if (parametro?.nome?.lexema) {
+            const slot = this.criarAllocaNoBlocoEntrada(ptr, `parametro_${parametro.nome.lexema}`);
+            this.montador.CreateStore(valor, slot);
+            escopoParametrosAnteriores.set(parametro.nome.lexema, new VariavelEscopo(slot, undefined, 'qualquer'));
+        }
+        const vetorTipado = this.vetorParaTipo(valor, 'qualquer', parametro?.tipoDado, parametro?.nome?.lexema);
         if (vetorTipado) caixasCriadas.push(vetorTipado);
         argumentos.push(argumentoParaParametro.call(this, vetorTipado ?? valor, parametro?.tipoDado, tipoLlvm));
     }
