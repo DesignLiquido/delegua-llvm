@@ -5531,7 +5531,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         this.finalizarQuadrosArc();
 
         if (llvm.verifyFunction(funcaoInicio)) {
-            console.error(`Falha ao verificar função de entrada '${nomeFuncao}'.`);
+            console.error(
+                comoExecutavel
+                    ? 'Falha ao verificar função de início.'
+                    : `Falha ao verificar função de entrada '${nomeFuncao}'.`
+            );
             return;
         }
     }
