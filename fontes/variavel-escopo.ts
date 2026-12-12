@@ -1,4 +1,5 @@
 import { ConstrutoInterface, Declaracao } from '@designliquido/delegua';
+import { anotadoComoTexto } from './ajudantes/tipos-delegua';
 
 export class VariavelEscopo {
     variavelLlvm: llvm.Value;
@@ -31,7 +32,7 @@ export class VariavelEscopo {
         tipo: string = parametro.tipoDado ?? 'qualquer'
     ): VariavelEscopo {
         const variavel = new VariavelEscopo(variavelLlvm, undefined, tipo);
-        variavel.converteCaractere = tipo === 'texto' && !parametro.declaradoComoCaractere;
+        variavel.converteCaractere = anotadoComoTexto(tipo, parametro);
         return variavel;
     }
 }

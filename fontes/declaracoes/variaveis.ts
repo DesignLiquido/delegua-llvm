@@ -2,7 +2,7 @@ import { Const, ConstMultiplo, Literal, Se, Var, VarMultiplo, Vetor, ImportarCom
 import llvm from '@designliquido/llvm-bindings';
 import { VariavelEscopo } from '../variavel-escopo';
 import { declaradoComoVetorSemElemento } from '../vetores/vetores-sem-elemento';
-import { tipoEhInteiroDelegua, tipoEhVetor, tipoElementoVetor, ehValorLlvm, tipoEhPonteiro } from '../ajudantes';
+import { anotadoComoTexto, podeSerCaractere, tipoEhInteiroDelegua, tipoEhVetor, tipoElementoVetor, ehValorLlvm, tipoEhPonteiro } from '../ajudantes';
 import type { CompiladorLLVM } from '../compilador-llvm';
 
 /**
@@ -229,6 +229,11 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
             valorOuReferenciaVariavel = this.embalarComoQualquer(valorOuReferenciaVariavel as llvm.Value);
         }
     }
+    // `var v: texto = 'a'`: o caractere vira texto, como no interpretador.
+    const converteCaractere = declaracao.tipoExplicito && anotadoComoTexto(tipoVariavel, declaracao);
+    if (converteCaractere && podeSerCaractere(declaracao.inicializador) && ehValorLlvm(valorOuReferenciaVariavel)) {
+        valorOuReferenciaVariavel = this.textoSemCaractere(valorOuReferenciaVariavel as llvm.Value);
+    }
     this.armazenarVariavelArc(inicializacaoVariavel, valorOuReferenciaVariavel, tipoVariavel);
     this.emitirDeclaracaoVariavelDebug(
         inicializacaoVariavel,
@@ -239,6 +244,7 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
 
     const topoDaPilha = this.pilhaVariaveisEscopo.topoDaPilha();
     const variavelEscopo = new VariavelEscopo(inicializacaoVariavel, declaracao, tipoVariavel);
+    variavelEscopo.converteCaractere = converteCaractere;
     topoDaPilha.set(declaracao.simbolo.lexema, variavelEscopo);
 
     return Promise.resolve();
@@ -265,6 +271,15 @@ export async function compilarDeclaracaoConst(this: CompiladorLLVM, declaracao: 
         valor = this.montador.CreateFPToSI(valor, llvm.Type.getInt64Ty(this.contexto), 'double_para_longo');
     }
 
+    // `const c: texto = 'a'`: o caractere vira texto, como no interpretador.
+    if (
+        declaracao.tipoExplicito &&
+        anotadoComoTexto(tipoVariavel, declaracao) &&
+        podeSerCaractere(declaracao.inicializador) &&
+        ehValorLlvm(valor)
+    ) {
+        valor = this.textoSemCaractere(valor);
+    }
     this.armazenarVariavelArc(aloc, valor, tipoVariavel);
     this.emitirDeclaracaoVariavelDebug(aloc, declaracao.simbolo.lexema, tipoVariavel, linhaConst);
 

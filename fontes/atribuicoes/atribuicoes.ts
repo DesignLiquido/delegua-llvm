@@ -3,7 +3,7 @@ import { ConstrutoInterface, SimboloInterface } from '@designliquido/delegua/int
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { VariavelEscopo } from '../variavel-escopo';
 import { ErroCompilador } from '../erros/erro-compilador';
-import { tipoEhInteiroDelegua, tipoEhDicionario, ehValorLlvm, tipoEhPonteiro } from '../ajudantes';
+import { podeSerCaractere, tipoEhInteiroDelegua, tipoEhDicionario, ehValorLlvm, tipoEhPonteiro } from '../ajudantes';
 import type { CompiladorLLVM } from '../compilador-llvm';
 
 /**
@@ -295,7 +295,12 @@ export async function compilarExpressaoDeAtribuicao(this: CompiladorLLVM, expres
                 return Promise.resolve(valorResolvido);
             }
         }
-        this.armazenarEmVariavel(alvoResolvido, valorLlvm, expressao.alvo.tipo, tipoValor);
+        // Variável ou parâmetro anotado `texto`: o caractere vira texto, como no interpretador.
+        const valorGuardado =
+            alvoResolvido.converteCaractere && podeSerCaractere(expressao.valor) && ehValorLlvm(valorLlvm)
+                ? this.textoSemCaractere(valorLlvm)
+                : valorLlvm;
+        this.armazenarEmVariavel(alvoResolvido, valorGuardado, expressao.alvo.tipo, tipoValor);
         return Promise.resolve(valorResolvido);
     }
 

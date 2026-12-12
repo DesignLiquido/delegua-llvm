@@ -297,6 +297,10 @@ export async function emitirSaidaDeTentes(this: CompiladorLLVM, restantes: numbe
  * `finalmente` pode reatribuir a variável de origem ou soltar os temporários da instrução.
  */
 export async function emitirRetorno(this: CompiladorLLVM, valor: llvm.Value | undefined, reter: boolean): Promise<void> {
+    // Retorno anotado `texto`: um `caractere` devolvido vira texto (temporário assumido abaixo).
+    if (reter && valor && this.quadroArcAtual()?.retornoTexto) {
+        valor = this.textoSemCaractere(valor);
+    }
     let valorRetorno = valor;
     let slot: llvm.Value | undefined;
     const guardar = valor !== undefined && this.saidaTemFinalmente(0);

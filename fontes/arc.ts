@@ -206,6 +206,8 @@ export interface QuadroArc {
     // Instrução morta no início do corpo (depois das allocas): ponto onde o quadro de limpeza
     // é montado e empilhado ao finalizar, se o programa usar exceções (Fase 3).
     ancora: llvm.Instruction | null;
+    // Retorno anotado `texto`: um `caractere` devolvido vira texto (emitirRetorno).
+    retornoTexto?: boolean;
 }
 
 // Abre o quadro da função cujo corpo começa a ser emitido. As funções são compiladas de forma
@@ -279,6 +281,22 @@ export function armazenarParametroArc(
     if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
     const ptr = this.montador.getPtrTy();
     this.montador.CreateCall(funcaoArc(this, 'delegua_arc_atribuir_texto', [ptr, ptr]), [slot, valor]);
+}
+
+/**
+ * Valor a guardar onde a anotação é `texto` (variável, atribuição, retorno): um `caractere` vira
+ * uma cópia como texto. O resultado (+1) é um temporário, que quem guarda o valor assume: o
+ * gancho de CreateCall (instalarRastreamentoArc) já o registra, como todo `delegua_*` que
+ * devolve ponteiro.
+ */
+export function textoSemCaractere(this: CompiladorLLVM, valor: llvm.Value): llvm.Value {
+    if (!this.quadroArcAtual() || !valor || !tipoEhPonteiro(valor.getType())) return valor;
+    const ptr = this.montador.getPtrTy();
+    return this.montador.CreateCall(
+        this.obterFuncaoRuntime('delegua_texto_sem_caractere', ptr, [ptr]),
+        [valor],
+        'texto_sem_caractere'
+    );
 }
 
 // Verdadeiro se `slot` é uma variável local dona de referência na função atual, ou um global
@@ -611,6 +629,7 @@ declare module './compilador-llvm' {
         liberarTemporariosInstrucaoArc: typeof liberarTemporariosInstrucaoArc;
         armazenarVariavelArc: typeof armazenarVariavelArc;
         armazenarParametroArc: typeof armazenarParametroArc;
+        textoSemCaractere: typeof textoSemCaractere;
         slotEhDonoArc: typeof slotEhDonoArc;
         armazenarCampoArc: typeof armazenarCampoArc;
         consumirTemporarioArc: typeof consumirTemporarioArc;
@@ -641,6 +660,7 @@ export const membrosArc = {
     liberarTemporariosInstrucaoArc,
     armazenarVariavelArc,
     armazenarParametroArc,
+    textoSemCaractere,
     slotEhDonoArc,
     armazenarCampoArc,
     consumirTemporarioArc,

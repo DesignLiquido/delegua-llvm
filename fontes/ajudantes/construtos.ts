@@ -1,7 +1,7 @@
 /**
  * Ajudantes puros para inspecionar construtos da AST do Delégua.
  */
-import { FuncaoConstruto, Unario, Variavel } from '@designliquido/delegua';
+import { Binario, FuncaoConstruto, Leia, Literal, Unario, Variavel } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 
 /** Verdadeiro se `incrementar` for o unário pós/pré-incremento (`i++` ou `++i`) de `nomeVariavel`. */
@@ -61,4 +61,13 @@ export function substituirParametrosAnteriores(
         return copia ?? no;
     };
     return copiar(valorPadrao) as ConstrutoInterface;
+}
+
+/**
+ * Falso se o valor de `construto` certamente não é um `caractere` (literal entre aspas duplas,
+ * `leia`, operação binária): guardá-lo onde a anotação é `texto` dispensa a conversão.
+ */
+export function podeSerCaractere(construto: unknown): boolean {
+    if (construto instanceof Literal) return (construto as { delimitadorTexto?: string }).delimitadorTexto === "'";
+    return !(construto instanceof Leia || construto instanceof Binario);
 }

@@ -76,6 +76,14 @@ export function normalizarParaTipoInteiro(tipoBase: string): { tipoInteiro: stri
 const padraoTipoReal = /(?<![\p{L}\p{N}_])(real|decimal|caractere|tupla)(?![\p{L}\p{N}_])/gu;
 const SUBSTITUTOS_TIPO_REAL: { [nome: string]: string } = { caractere: 'texto', tupla: 'qualquer' };
 
+/**
+ * Anotação `texto` (e não `caractere`, também normalizado para `texto`): um `caractere` guardado
+ * ali (parâmetro, variável, retorno) vira texto, como no interpretador.
+ */
+export function anotadoComoTexto(tipo: string | undefined, no: object): boolean {
+    return tipo === 'texto' && !(no as { declaradoComoCaractere?: boolean })?.declaradoComoCaractere;
+}
+
 export function normalizarTipoReal(tipo: string): string {
     return tipo.replace(padraoTipoReal, (nome) => SUBSTITUTOS_TIPO_REAL[nome] ?? 'número');
 }
@@ -101,9 +109,9 @@ export function normalizarTiposReais(raiz: unknown): void {
             if (typeof valor === 'string') {
                 if (chave.startsWith('tipo') && padraoTipoReal.test(valor)) {
                     padraoTipoReal.lastIndex = 0;
-                    // Parâmetro `caractere`: continua aceitando o caractere como está (ver
-                    // VariavelEscopo.converteCaractere), ao contrário do parâmetro `texto`.
-                    if (chave === 'tipoDado' && valor === 'caractere') {
+                    // Anotação `caractere` (parâmetro, variável, retorno): guarda o caractere como
+                    // está, ao contrário da anotação `texto` (ver anotadoComoTexto).
+                    if (valor === 'caractere') {
                         (atual as Record<string, unknown>).declaradoComoCaractere = true;
                     }
                     (atual as Record<string, unknown>)[chave] = normalizarTipoReal(valor);

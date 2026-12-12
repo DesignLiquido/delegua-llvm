@@ -96,4 +96,59 @@ descreverComClang('Compilador - caractere (execução)', () => {
             'texto',
         ]);
     });
+
+    it('caractere guardado em variável, constante ou retorno anotados texto vira texto', async () => {
+        const linhas = await compilarEExecutar('caractere-variavel-retorno-texto', [
+            "var v: texto = 'a'",
+            'escreva(tipo de v, [v])',
+            "var semTipo = 'a'",
+            "semTipo = 'c'",
+            'escreva(tipo de semTipo)',
+            'var w: texto = "x"',
+            "w = 'b'",
+            'escreva(tipo de w)',
+            "var k: caractere = 'k'",
+            'escreva(tipo de k)',
+            "const ct: texto = 'z'",
+            'escreva(tipo de ct)',
+            "funcao f(): texto { retorna 'c' }",
+            'escreva(tipo de f())',
+            "funcao g() { retorna 'c' }",
+            'escreva(tipo de g())',
+            "funcao h(): caractere { retorna 'h' }",
+            'escreva(tipo de h())',
+            'funcao comTente(c): texto {',
+            '    tente { retorna c } finalmente { escreva("fim") }',
+            '}',
+            "escreva(tipo de comTente('t'))",
+            'classe K {',
+            "    nome(): texto { retorna 'n' }",
+            '}',
+            'escreva(tipo de K().nome())',
+            "var anonima = funcao(): texto { retorna 'e' }",
+            'escreva(tipo de anonima())',
+            'funcao local() {',
+            "    var x: texto = 'l'",
+            "    x = 'm'",
+            '    escreva(tipo de x)',
+            '}',
+            'local()',
+        ]);
+
+        expect(linhas).toEqual([
+            'texto ["a"]',
+            'caractere',
+            'texto',
+            'caractere',
+            'texto',
+            'texto',
+            'caractere',
+            'caractere',
+            'fim',
+            'texto',
+            'texto',
+            'texto',
+            'texto',
+        ]);
+    });
 });

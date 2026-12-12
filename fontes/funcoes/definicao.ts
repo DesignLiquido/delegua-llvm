@@ -2,7 +2,7 @@ import { Binario, FuncaoConstruto, FuncaoDeclaracao, Literal, Para, Retorna, Vet
 import llvm from '@designliquido/llvm-bindings';
 import { VariavelEscopo } from '../variavel-escopo';
 import { ErroCompilador } from '../erros/erro-compilador';
-import { tipoEhVetor, tipoEhPonteiro } from '../ajudantes';
+import { anotadoComoTexto, tipoEhVetor, tipoEhPonteiro } from '../ajudantes';
 import type { CompiladorLLVM } from '../compilador-llvm';
 
 /**
@@ -124,6 +124,8 @@ export async function compilarCorpoFuncao(
     const blocoEscopo = llvm.BasicBlock.Create(this.contexto, 'entry', objetoLlvmFuncao);
     this.montador.SetInsertPoint(blocoEscopo);
     this.iniciarQuadroArc();
+    this.quadroArcAtual().retornoTexto =
+        funcaoConstruto.tipoExplicito && anotadoComoTexto(funcaoConstruto.tipo, funcaoConstruto);
     // Emite alloca + store + llvm.dbg.declare para cada parâmetro formal.
     // A alloca substitui a referência direta ao argumento LLVM no escopo de variáveis,
     // permitindo ao LLDB/CodeLLDB inspecionar parâmetros nas janelas de variáveis e watch.

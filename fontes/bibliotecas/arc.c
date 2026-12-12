@@ -640,6 +640,12 @@ void delegua_arc_atribuir_texto(void** slot, void* novo) {
     delegua_arc_liberar(antigo);
 }
 
+void* delegua_texto_sem_caractere(void* p) {
+    if (delegua_eh_caractere(p)) return delegua_arc_texto_copiar((const char*)p);
+    delegua_arc_reter(p);
+    return p;
+}
+
 int delegua_arc_eh_gerenciado(const void* p) {
     return cabecalho_valido(p) != NULL;
 }

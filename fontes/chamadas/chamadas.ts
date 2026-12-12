@@ -419,7 +419,7 @@ export async function compilarLambda(
     const mapaVariaveis: Map<string, VariavelEscopo> = new Map();
     for (const [i, param] of construto.parametros.entries()) {
         const argLlvm = funcaoLlvm.getArg(i);
-        mapaVariaveis.set(param.nome.lexema, new VariavelEscopo(argLlvm, undefined, tiposParamStr[i]));
+        mapaVariaveis.set(param.nome.lexema, VariavelEscopo.deParametro(argLlvm, param, tiposParamStr[i]));
     }
 
     // Salva e restaura ponto de inserção e tipo de retorno corrente.
