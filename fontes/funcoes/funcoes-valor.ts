@@ -576,10 +576,17 @@ export function erroChamadaInvalida(linha?: number): ErroCompilador {
     return erro;
 }
 
+export async function compilarExpressaoDeleguaFuncao(this: CompiladorLLVM, expressao: FuncaoConstruto): Promise<any> {
+    // Função anônima usada como valor (ver visitarExpressaoFuncaoConstruto).
+    if (!this.montador || !this.modulo) return Promise.resolve(expressao);
+    return this.criarValorFuncaoAnonima(expressao);
+}
+
 // Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
 // (Object.assign no fim de compilador-llvm.ts).
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
+        visitarExpressaoDeleguaFuncao: typeof compilarExpressaoDeleguaFuncao;
         chamarValorFuncao: typeof chamarValorFuncao;
         criarAllocaNuloTrampolim: typeof criarAllocaNuloTrampolim;
         criarValorFuncaoAnonima: typeof criarValorFuncaoAnonima;
@@ -592,6 +599,7 @@ declare module '../compilador-llvm' {
 }
 
 export const membrosFuncoesValor = {
+    visitarExpressaoDeleguaFuncao: compilarExpressaoDeleguaFuncao,
     chamarValorFuncao,
     criarAllocaNuloTrampolim,
     criarValorFuncaoAnonima,

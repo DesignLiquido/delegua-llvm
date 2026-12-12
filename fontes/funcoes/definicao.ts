@@ -312,6 +312,7 @@ declare module '../compilador-llvm' {
         visitarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
         declararPrototipoFuncao: typeof declararPrototipoFuncao;
         compilarCorpoFuncao: typeof compilarCorpoFuncao;
+        visitarCorpoFuncao: typeof compilarCorpoFuncao;
         inferirTipoRetornoCorpo: typeof inferirTipoRetornoCorpo;
         compilarExpressaoRetornar: typeof compilarExpressaoRetornar;
         visitarExpressaoRetornar: typeof compilarExpressaoRetornar;
@@ -325,6 +326,7 @@ export const membrosDefinicao = {
     visitarDeclaracaoDefinicaoFuncao: compilarDeclaracaoDefinicaoFuncao,
     declararPrototipoFuncao,
     compilarCorpoFuncao,
+    visitarCorpoFuncao: compilarCorpoFuncao,
     inferirTipoRetornoCorpo,
     compilarExpressaoRetornar,
     visitarExpressaoRetornar: compilarExpressaoRetornar,

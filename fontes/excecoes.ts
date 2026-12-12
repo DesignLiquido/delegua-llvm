@@ -486,10 +486,24 @@ export async function compilarTente(this: CompiladorLLVM, declaracao: Tente): Pr
     this.montador.SetInsertPoint(blocoApos);
 }
 
+export async function compilarDeclaracaoTente(this: CompiladorLLVM, declaracao: Tente): Promise<any> {
+    this.definirLocalizacaoDebug(declaracao.linha ?? 0, 0);
+    await this.compilarTente(declaracao);
+    return Promise.resolve();
+}
+
+export async function compilarExpressaoFalhar(this: CompiladorLLVM, expressao: Falhar): Promise<any> {
+    this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
+    await this.compilarFalhar(expressao);
+    return Promise.resolve();
+}
+
 // Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
 // (Object.assign no fim de compilador-llvm.ts).
 declare module './compilador-llvm' {
     interface CompiladorLLVM {
+        visitarExpressaoFalhar: typeof compilarExpressaoFalhar;
+        visitarDeclaracaoTente: typeof compilarDeclaracaoTente;
         registrarClasseExcecao: typeof registrarClasseExcecao;
         herdaDeExcecao: typeof herdaDeExcecao;
         idsDescendentes: typeof idsDescendentes;
@@ -506,6 +520,8 @@ declare module './compilador-llvm' {
 }
 
 export const membrosExcecoes = {
+    visitarExpressaoFalhar: compilarExpressaoFalhar,
+    visitarDeclaracaoTente: compilarDeclaracaoTente,
     registrarClasseExcecao,
     herdaDeExcecao,
     idsDescendentes,

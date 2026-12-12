@@ -1,18 +1,13 @@
 import {
     Lexador,
     AvaliadorSintatico,
-    Bloco,
     CabecalhoPrograma,
     Comentario,
-    Expressao,
     ExpressaoRegular,
-    Falhar,
     FimPara,
-    FuncaoConstruto,
     FuncaoDeclaracao,
     InicioAlgoritmo,
     Isto,
-    Tente,
     Declaracao,
     Separador,
     AjudaComoConstruto,
@@ -102,6 +97,12 @@ import { membrosConstrutosSecundarios } from './expressoes/construtos-secundario
 import { FORMATOS_PRINTF, FORMATOS_SCANF, NOMES_BLOCOS } from './ajudantes/constantes-compilacao';
 
 export class CompiladorLLVM implements VisitanteDeleguaInterface {
+    // Biblioteca de `classe estrangeira` que indica funções C das fontes nativas do próprio pacote
+    // (não vira flag -l do ligador), e tabelas de retorno dos métodos embutidos
+    // (ajudantes/metodos-embutidos.ts), mantidas como estáticos por compatibilidade.
+    static readonly BIBLIOTECA_NATIVA_PACOTE = 'nativo';
+    static readonly TIPOS_RETORNO_METODOS_TEXTO = TIPOS_RETORNO_METODOS_TEXTO;
+    static readonly TIPOS_RETORNO_METODOS_DICIONARIO = TIPOS_RETORNO_METODOS_DICIONARIO;
 
     lexador: Lexador;
     avaliadorSintatico: AvaliadorSintatico;
@@ -198,6 +199,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     protected tipoRetornoFuncaoAtual: string | null = null;
     // Contador para gerar nomes únicos de lambdas.
     protected contadorLambda: number = 0;
+    // Contador para nomes únicos das variáveis temporárias criadas pelo compilador.
+    protected contadorTemporarias = 0;
     // Cache de ponteiros de elementos de vetores para evitar loads redundantes do struct %Vetor.
     // Invalidado em mudanças de bloco básico e chamadas que podem realocar.
     protected cachePointerVetor: Map<string, llvm.Value> = new Map();
@@ -320,12 +323,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoDeExpressao(declaracao: Expressao): Promise<any> {
-        this.definirLocalizacaoDebug(declaracao.linha ?? 0, 0);
-        await declaracao.expressao.aceitar(this);
-        return Promise.resolve();
-    }
-
     async visitarDeclaracaoAjuda(_: Ajuda): Promise<any> {
         // Sistema de ajuda em tempo de execução não tem mapeamento em IR.
         return Promise.resolve();
@@ -346,21 +343,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
-        this.definirLocalizacaoDebug(declaracao.linha ?? 0, 0);
-        await this.compilarTente(declaracao);
-        return Promise.resolve();
-    }
-
-    /** Contador para nomes únicos das variáveis temporárias criadas pelo compilador. */
-    protected contadorTemporarias = 0;
-
-    async visitarExpressaoDeleguaFuncao(expressao: FuncaoConstruto): Promise<any> {
-        // Função anônima usada como valor (ver visitarExpressaoFuncaoConstruto).
-        if (!this.montador || !this.modulo) return Promise.resolve(expressao);
-        return this.criarValorFuncaoAnonima(expressao);
-    }
-
     async visitarExpressaoAjuda(_: AjudaComoConstruto): Promise<any> {
         // Sistema de ajuda em tempo de execução não tem mapeamento em IR.
         return Promise.resolve();
@@ -369,12 +351,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     async visitarExpressaoExpressaoRegular(expressao: ExpressaoRegular): Promise<RegExp> {
         // Retorna RegExp nativo (não integrado ao IR).
         return Promise.resolve(new RegExp(expressao.valor));
-    }
-
-    async visitarExpressaoFalhar(expressao: Falhar): Promise<any> {
-        this.definirLocalizacaoDebug(expressao.linha ?? 0, 0);
-        await this.compilarFalhar(expressao);
-        return Promise.resolve();
     }
 
     async visitarExpressaoFimPara(_: FimPara): Promise<any> {
@@ -390,19 +366,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     async visitarExpressaoSeparador(_: Separador): Promise<any> {
         return Promise.resolve();
     }
-
-    protected async visitarCorpoFuncao(
-        funcaoConstruto: FuncaoConstruto,
-        objetoLlvmFuncao: llvm.Function,
-        parametrosDebug?: Array<{ arg: llvm.Value; nome: string; tipo: string; argNo: number; linha: number }>
-    ) {
-        return this.compilarCorpoFuncao(funcaoConstruto, objetoLlvmFuncao, parametrosDebug);
-    }
-
-    static readonly BIBLIOTECA_NATIVA_PACOTE = 'nativo';
-
-    static readonly TIPOS_RETORNO_METODOS_TEXTO = TIPOS_RETORNO_METODOS_TEXTO;
-    static readonly TIPOS_RETORNO_METODOS_DICIONARIO = TIPOS_RETORNO_METODOS_DICIONARIO;
 
     protected resolverOperando(operando: llvm.Value | VariavelEscopo, tipo: string): OperandoInterface {
         // VariavelEscopo: carrega o valor da memória se necessário.
@@ -470,13 +433,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
 
         return { valor: valorLlvm, tipo: tipo };
-    }
-
-    async visitarExpressaoBloco(declaracao: Bloco): Promise<any> {
-        for (const instrucao of declaracao.declaracoes) {
-            await instrucao.aceitar(this);
-        }
-        return Promise.resolve();
     }
 
     visitarExpressaoComentario(_: ComentarioComoConstruto): Promise<any> | void {

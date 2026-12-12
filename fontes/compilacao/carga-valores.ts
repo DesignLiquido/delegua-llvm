@@ -1,4 +1,4 @@
-import { Se, Declaracao } from '@designliquido/delegua';
+import { Bloco, Declaracao, Expressao, Se } from '@designliquido/delegua';
 import { ConstrutoInterface } from '@designliquido/delegua/interfaces';
 import llvm, { APFloat, APInt, ConstantFP, ConstantInt } from '@designliquido/llvm-bindings';
 import { VariavelEscopo } from '../variavel-escopo';
@@ -216,10 +216,25 @@ export function carregarPtrClasseSePreciso(this: CompiladorLLVM, objVar: Variave
     return llvmVal;
 }
 
+export async function compilarDeclaracaoDeExpressao(this: CompiladorLLVM, declaracao: Expressao): Promise<any> {
+    this.definirLocalizacaoDebug(declaracao.linha ?? 0, 0);
+    await declaracao.expressao.aceitar(this);
+    return Promise.resolve();
+}
+
+export async function compilarExpressaoBloco(this: CompiladorLLVM, declaracao: Bloco): Promise<any> {
+    for (const instrucao of declaracao.declaracoes) {
+        await instrucao.aceitar(this);
+    }
+    return Promise.resolve();
+}
+
 // Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
 // (Object.assign no fim de compilador-llvm.ts).
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
+        visitarExpressaoBloco: typeof compilarExpressaoBloco;
+        visitarDeclaracaoDeExpressao: typeof compilarDeclaracaoDeExpressao;
         extrairNomeValorLlvm: typeof extrairNomeValorLlvm;
         garantirCondicaoI1: typeof garantirCondicaoI1;
         aceitarListaDeclaracoes: typeof aceitarListaDeclaracoes;
@@ -236,6 +251,8 @@ declare module '../compilador-llvm' {
 }
 
 export const membrosCargaValores = {
+    visitarExpressaoBloco: compilarExpressaoBloco,
+    visitarDeclaracaoDeExpressao: compilarDeclaracaoDeExpressao,
     extrairNomeValorLlvm,
     garantirCondicaoI1,
     aceitarListaDeclaracoes,
