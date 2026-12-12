@@ -106,24 +106,30 @@ function codigoDisposicao(compilador: CompiladorLLVM, tipoElemento: string): num
 }
 
 /**
- * Vetor guardado num `qualquer` (ou num vetor de `qualquer`) para um destino `T[]`: se a disposição
- * dos elementos for outra, é um vetor novo com os elementos convertidos. Devolve undefined quando
- * não há o que converter (o tipo da origem já é conhecido).
+ * Vetor guardado num `qualquer` (ou num vetor de `qualquer`, ou de outra disposição conhecida) para
+ * um destino `T[]`: se a disposição dos elementos for outra, é um vetor novo com os elementos
+ * convertidos. Devolve undefined quando não há o que converter. `aoConverter` recebe o vetor de
+ * origem e o resultado (ex.: para devolver os elementos depois de uma chamada).
  */
 export function vetorParaTipo(
     this: CompiladorLLVM,
     valor: llvm.Value | VariavelEscopo,
     tipoOrigem: string | undefined,
     tipoDestino: string | undefined,
-    nomeDestino?: string
+    nomeDestino?: string,
+    aoConverter?: (original: llvm.Value, convertido: llvm.Value) => void
 ): llvm.Value | undefined {
     if (!tipoEhVetor(tipoDestino)) return undefined;
     const elementoDestino = tipoElementoVetor(tipoDestino);
     if (!elementoDestino || /^qualquer\b/.test(elementoDestino)) return undefined;
-    const origemEhVetorQualquer = tipoEhVetor(tipoOrigem) && /^qualquer\b/.test(tipoElementoVetor(tipoOrigem) ?? '');
-    if (tipoOrigem !== 'qualquer' && !origemEhVetorQualquer) return undefined;
     const codigo = codigoDisposicao(this, elementoDestino);
     if (codigo < 0) return undefined;
+    const elementoOrigem = tipoEhVetor(tipoOrigem) ? tipoElementoVetor(tipoOrigem) : undefined;
+    const origemEhVetorQualquer = /^qualquer\b/.test(elementoOrigem ?? '');
+    // Vetor de outra disposição conhecida (ex.: `número[]`, de `var v = [1, 2]`, num `inteiro[]`).
+    const codigoOrigem = elementoOrigem && !origemEhVetorQualquer ? codigoDisposicao(this, elementoOrigem) : -1;
+    const origemDeOutraDisposicao = codigoOrigem >= 0 && codigoOrigem !== codigo;
+    if (tipoOrigem !== 'qualquer' && !origemEhVetorQualquer && !origemDeOutraDisposicao) return undefined;
     if (valor instanceof VariavelEscopo ? !valor.variavelLlvm : !tipoEhPonteiro(valor?.getType?.())) return undefined;
 
     const ptr = this.montador.getPtrTy();
@@ -145,11 +151,13 @@ export function vetorParaTipo(
             ]
         );
     }
-    return this.montador.CreateCall(
+    const convertido = this.montador.CreateCall(
         this.obterFuncaoRuntime('delegua_qualquer_para_vetor', ptr, [ptr, this.montador.getInt32Ty()]),
         [vetor, ConstantInt.get(this.contexto, new APInt(32, codigo))],
         'vetor_tipado'
     );
+    aoConverter?.(vetor, convertido);
+    return convertido;
 }
 
 // Categoria de um tipo elementar nas verificações de tipos compostos: os números são todos
@@ -290,6 +298,17 @@ export function tipoVetorInferido(
     return elemento && /^qualquer\b/.test(elemento) ? inferido : tipo;
 }
 
+/**
+ * Depois de uma chamada: devolve a cada vetor de origem os elementos do vetor convertido que a
+ * função recebeu (ver `aoConverter` em vetorParaTipo), para que as mudanças apareçam para quem chamou.
+ */
+export function restaurarVetoresConvertidos(this: CompiladorLLVM, pares: [llvm.Value, llvm.Value][]): void {
+    if (pares.length === 0) return;
+    const ptr = this.montador.getPtrTy();
+    const funcao = this.obterFuncaoRuntime('delegua_vetor_restaurar', llvm.Type.getVoidTy(this.contexto), [ptr, ptr]);
+    for (const [original, convertido] of pares) this.montador.CreateCall(funcao, [original, convertido]);
+}
+
 /** Vetor de qualquer disposição como vetor de `qualquer` (+1). */
 export function vetorComoQualquer(this: CompiladorLLVM, vetor: llvm.Value): llvm.Value {
     const ptr = this.montador.getPtrTy();
@@ -305,6 +324,7 @@ export function vetorComoQualquer(this: CompiladorLLVM, vetor: llvm.Value): llvm
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         vetorComoQualquer: typeof vetorComoQualquer;
+        restaurarVetoresConvertidos: typeof restaurarVetoresConvertidos;
         funcaoPodeSerChamadaDireto: typeof funcaoPodeSerChamadaDireto;
         tipoVetorInferido: typeof tipoVetorInferido;
         vetorParaTipo: typeof vetorParaTipo;
@@ -316,6 +336,7 @@ declare module '../compilador-llvm' {
 
 export const membrosVetoresTipados = {
     vetorComoQualquer,
+    restaurarVetoresConvertidos,
     funcaoPodeSerChamadaDireto,
     tipoVetorInferido,
     vetorParaTipo,

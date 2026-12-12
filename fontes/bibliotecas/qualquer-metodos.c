@@ -310,6 +310,7 @@ static void* metodo_tupla(const char* nome, Vetor* t, int32_t quantidade, void**
     (void)quantidade;
     (void)argumentos;
     if (strcmp(nome, "tamanho") == 0) return delegua_qualquer_de_inteiro(t->tamanho);
+    if (strcmp(nome, "paraTexto") == 0) return delegua_qualquer_para_texto(t);
     char mensagem[256];
     snprintf(mensagem, sizeof mensagem, "Método '%s' não existe para valores do tipo tupla.", nome);
     falhar(mensagem);
@@ -462,6 +463,30 @@ void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao) {
         delegua_arc_liberar(elemento);
     }
     return convertido;
+}
+
+void delegua_vetor_restaurar(void* original, void* convertido) {
+    if (!original || !convertido || original == convertido) return;
+    if (delegua_qualquer_tipo(original) != DELEGUA_TIPO_VETOR || delegua_qualquer_tipo(convertido) != DELEGUA_TIPO_VETOR)
+        return;
+    if (delegua_eh_tupla(original)) return;
+    Vetor* o = (Vetor*)original;
+    Vetor* c = (Vetor*)convertido;
+    char zero[sizeof(double)] = {0};
+    while (o->tamanho > c->tamanho) delegua_vetor_remover_ultimo(o);
+    while (o->tamanho < c->tamanho) delegua_vetor_adicionar(o, zero, o->tam_elem);
+    for (int i = 0; i < c->tamanho; i++) {
+        void* elemento = elemento_vetor(c, i);
+        char* destino = (char*)o->ptr + (size_t)i * (size_t)o->tam_elem;
+        if (o->gerenciado) {
+            void* antigo = *(void**)destino;
+            *(void**)destino = elemento;
+            delegua_arc_liberar(antigo);
+            continue;
+        }
+        gravar_elemento(o, destino, elemento);
+        delegua_arc_liberar(elemento);
+    }
 }
 
 void* delegua_qualquer_intervalo(void* alvo, int32_t tem_inicio, int32_t inicio, int32_t tem_fim, int32_t fim,

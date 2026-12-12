@@ -91,6 +91,10 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
 // for a dele, ou um novo com os elementos convertidos. Disposição: 0 ponteiros gerenciados,
 // 1 inteiro, 2 número, 3 lógico, 4 longo. `nulo` continua nulo; lança exceção se não for vetor.
 void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao);
+// Depois da chamada que recebeu `convertido` (vetor de `delegua_qualquer_para_vetor` passado a um
+// parâmetro `T[]`): devolve os elementos a `original`, na disposição dele, para que as mudanças
+// feitas pela função apareçam para quem chamou. Nada faz se os dois forem o mesmo vetor.
+void delegua_vetor_restaurar(void* original, void* convertido);
 
 // `alvo[inicio:fim:passo]` (Delégua 1.30) num texto, vetor (de qualquer disposição) ou tupla,
 // com o algoritmo do interpretador: limites negativos contam do fim; sem limite, o início e o

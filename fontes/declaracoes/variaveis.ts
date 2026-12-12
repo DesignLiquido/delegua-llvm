@@ -1,4 +1,4 @@
-import { Const, ConstMultiplo, Literal, Se, Var, VarMultiplo, Vetor, ImportarComoConstruto } from '@designliquido/delegua';
+import { Chamada, Const, ConstMultiplo, Dicionario, Literal, Se, Var, VarMultiplo, Vetor, ImportarComoConstruto } from '@designliquido/delegua';
 import llvm from '@designliquido/llvm-bindings';
 import { VariavelEscopo } from '../variavel-escopo';
 import { declaradoComoVetorSemElemento } from '../vetores/vetores-sem-elemento';
@@ -9,6 +9,68 @@ import type { CompiladorLLVM } from '../compilador-llvm';
  * Declarações de variáveis e constantes (`var`, `const`, e as de vários nomes).
  * Implementado como mixin de CompiladorLLVM.
  */
+
+// Categoria dos tipos escalares anotados, como no núcleo (tiposCompativeis): os números são
+// compatíveis entre si (`var i: inteiro = 2.7` vale 2).
+const CATEGORIAS_ESCALARES: { [tipo: string]: string } = {
+    inteiro: 'número',
+    número: 'número',
+    numero: 'número',
+    longo: 'número',
+    real: 'número',
+    decimal: 'número',
+    lógico: 'lógico',
+    logico: 'lógico',
+    texto: 'texto',
+    caractere: 'texto',
+};
+
+/**
+ * Tipo do valor de um inicializador que o compilador conhece com certeza, como o núcleo o
+ * descreve (`texto`, `caractere`, `número`, `lógico`, `vetor`, `dicionário` ou o nome da
+ * classe). Undefined quando só se sabe em tempo de execução (variáveis, chamadas de função, nulo).
+ */
+function tipoCertoDoInicializador(compilador: CompiladorLLVM, construto: unknown): string | undefined {
+    if (construto instanceof Literal) {
+        const valor = construto.valor;
+        if (typeof valor === 'string') return (construto as any).delimitadorTexto === "'" ? 'caractere' : 'texto';
+        if (typeof valor === 'number') return 'número';
+        if (typeof valor === 'boolean') return 'lógico';
+        return undefined;
+    }
+    if (construto instanceof Vetor) return 'vetor';
+    if (construto instanceof Dicionario) return 'dicionário';
+    // Instanciação (`P()`): a chamada de uma classe declarada.
+    const nomeChamado = construto instanceof Chamada ? (construto.entidadeChamada as any)?.simbolo?.lexema : undefined;
+    if (nomeChamado && compilador.ehTipoObjeto(nomeChamado)) return nomeChamado;
+    return undefined;
+}
+
+/**
+ * Variável ou constante de tipo escalar anotado (`inteiro`, `texto`, `lógico`...) cujo inicializador
+ * certamente não cabe no tipo: a mensagem que o núcleo lança em tempo de execução (issue #1546).
+ */
+function descreverIncompatibilidadeEscalar(
+    compilador: CompiladorLLVM,
+    declaracao: Var | Const,
+    descricao: 'Variável' | 'Constante'
+): string | undefined {
+    if (!declaracao.tipoExplicito) return undefined;
+    const anotacao: string = (declaracao as any).anotacaoOriginal ?? declaracao.tipo;
+    const categoriaAnotada = CATEGORIAS_ESCALARES[anotacao];
+    if (!categoriaAnotada) return undefined;
+    const tipoValor = tipoCertoDoInicializador(compilador, declaracao.inicializador);
+    if (!tipoValor) return undefined;
+    // `caractere` aceita um texto de uma letra (issue #1537).
+    const textoDeUmaLetra =
+        tipoValor === 'texto' && [...String((declaracao.inicializador as Literal).valor)].length === 1;
+    const compativel =
+        anotacao === 'caractere'
+            ? tipoValor === 'caractere' || textoDeUmaLetra
+            : CATEGORIAS_ESCALARES[tipoValor] === categoriaAnotada;
+    if (compativel) return undefined;
+    return `${descricao} '${declaracao.simbolo.lexema}' é do tipo '${anotacao}' e não pode receber um valor do tipo '${tipoValor}'.`;
+}
 
 export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Var): Promise<any> {
     // Se a variável não tem tipo, o tipo do inicializador deve ser verificado.
@@ -25,7 +87,7 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
     ) {
         tipoVariavel = 'qualquer';
     }
-    if (tipoVariavel === 'qualquer' && !declaradoComoVetorSemElemento(declaracao)) {
+    if (tipoVariavel === 'qualquer' && declaracao.inicializador && !declaradoComoVetorSemElemento(declaracao)) {
         // 'nulo' não é um tipo útil para travar a variável: uma var `qualquer`
         // inicializada com nulo quase sempre é reatribuída depois a um valor real.
         const tipoInferidoInicializador = this.resolverTipoConstruto(declaracao.inicializador);
@@ -43,6 +105,8 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
     }
     tipoVariavel = this.tipoVetorInferido(declaracao, tipoVariavel);
     this.definirLocalizacaoDebug(declaracao.simbolo.linha ?? 0, 0);
+    const incompatibilidadeEscalar = descreverIncompatibilidadeEscalar(this, declaracao, 'Variável');
+    if (incompatibilidadeEscalar) this.lancarMensagemFixa(incompatibilidadeEscalar);
 
     // Importação de módulo: var mod = importar('nome') → armazena sentinela sem alloca.
     if (declaracao.inicializador?.constructor === ImportarComoConstruto) {
@@ -53,6 +117,21 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
             declaracao.simbolo.lexema,
             sentinela instanceof VariavelEscopo ? sentinela : new VariavelEscopo(null, undefined, 'qualquer')
         );
+        return Promise.resolve();
+    }
+
+    // Sem inicializador (`var x: inteiro`): nulo; escalares nativos não o representam e valem zero.
+    if (!declaracao.inicializador) {
+        const tipoLlvmSemValor =
+            this.ehTipoObjeto(tipoVariavel) || tipoEhVetor(tipoVariavel)
+                ? this.montador.getPtrTy()
+                : this.obterTipoLlvm(tipoVariavel);
+        const allocaSemValor = this.criarAllocaNoBlocoEntrada(tipoLlvmSemValor, declaracao.simbolo.lexema, true);
+        this.armazenarVariavelArc(allocaSemValor, llvm.Constant.getNullValue(tipoLlvmSemValor), tipoVariavel);
+        const variavelSemValor = new VariavelEscopo(allocaSemValor, declaracao, tipoVariavel);
+        variavelSemValor.tipoExplicito = !!declaracao.tipoExplicito;
+        variavelSemValor.converteCaractere = declaracao.tipoExplicito && anotadoComoTexto(tipoVariavel, declaracao);
+        this.pilhaVariaveisEscopo.topoDaPilha().set(declaracao.simbolo.lexema, variavelSemValor);
         return Promise.resolve();
     }
 
@@ -257,6 +336,8 @@ export async function compilarDeclaracaoConst(this: CompiladorLLVM, declaracao: 
     const tipoLlvm = this.obterTipoLlvm(tipoVariavel);
     const linhaConst = (declaracao.simbolo as any).linha ?? 0;
     this.definirLocalizacaoDebug(linhaConst, 0);
+    const incompatibilidadeEscalar = descreverIncompatibilidadeEscalar(this, declaracao, 'Constante');
+    if (incompatibilidadeEscalar) this.lancarMensagemFixa(incompatibilidadeEscalar);
     const aloc = this.criarAllocaNoBlocoEntrada(tipoLlvm, declaracao.simbolo.lexema, true);
     let valor = await declaracao.inicializador.aceitar(this);
 

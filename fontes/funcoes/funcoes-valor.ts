@@ -508,6 +508,8 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
         const primeiro = comAmbiente ? 1 : 0;
         // Vetores criados aqui (variádicos, ou convertidos para `T[]`; +1), soltos depois da chamada.
         const proprios: llvm.Value[] = [];
+        // Vetores convertidos para a disposição de um parâmetro `T[]` (original, convertido).
+        const vetoresARestaurar: [llvm.Value, llvm.Value][] = [];
         for (let i = primeiro; i < alvo.arg_size(); i++) {
             const indice = i - primeiro;
             const tipoLlvm = alvo.getArg(i).getType();
@@ -542,13 +544,16 @@ export function preencherTrampolins(this: CompiladorLLVM): void {
                 argumentos.push(valor);
                 continue;
             }
-            const vetorTipado = this.vetorParaTipo(valor, 'qualquer', tipoDelegua);
+            const vetorTipado = this.vetorParaTipo(valor, 'qualquer', tipoDelegua, undefined, (original, convertido) =>
+                vetoresARestaurar.push([original, convertido])
+            );
             if (vetorTipado) proprios.push(vetorTipado);
             argumentos.push(argumentoParaParametro.call(this, vetorTipado ?? valor, tipoDelegua, tipoLlvm));
         }
         const encerrarLimpeza = abrirQuadroLimpeza.call(this, proprios);
         const resultado = this.montador.CreateCall(alvo, argumentos);
         encerrarLimpeza();
+        this.restaurarVetoresConvertidos(vetoresARestaurar);
         for (const proprio of proprios) this.emitirArcLiberar(proprio);
         if (alvo.getReturnType().isVoidTy()) {
             this.montador.CreateRet(nulo);

@@ -256,9 +256,13 @@ export async function chamarMetodoTexto(
 
         case 'encontrarUltimo':
         case 'encontrarÚltimo': {
+            // encontrarUltimo(subtexto, indiceFim?) → inteiro (-1 se não encontrar)
             const sub = await this.carregarArgumentoTexto(argumentos[0]);
-            const funcao = this.obterFuncaoRuntime('delegua_texto_encontrar_ultimo', i32, [ptr, ptr]);
-            return this.montador.CreateCall(funcao, [strPtr, sub]);
+            const limite = argumentos[1]
+                ? await this.carregarArgumentoInteiro(argumentos[1])
+                : ConstantInt.get(this.contexto, new APInt(32, 0x7fffffff));
+            const funcao = this.obterFuncaoRuntime('delegua_texto_encontrar_ultimo', i32, [ptr, ptr, i32]);
+            return this.montador.CreateCall(funcao, [strPtr, sub, limite]);
         }
 
         case 'comecaCom':

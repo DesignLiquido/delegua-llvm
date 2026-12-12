@@ -335,6 +335,8 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
     // Caixas criadas aqui para valores padrão (+1): soltas depois da chamada, pois as auxiliares
     // não têm quadro ARC.
     const caixasCriadas: llvm.Value[] = [];
+    // Vetores convertidos para a disposição de um parâmetro `T[]` (original, convertido).
+    const vetoresARestaurar: [llvm.Value, llvm.Value][] = [];
     const tipoVetor = llvm.ArrayType.get(ptr, Math.max(quantidadeArgumentos, 1));
     // Valores (`qualquer`) dos parâmetros anteriores, visíveis nos valores padrão
     // (`metodo(a, b = a * 2)`).
@@ -387,13 +389,20 @@ async function emitirChamadaMetodo(this: CompiladorLLVM, acesso: AcessoQualquer,
             this.montador.CreateStore(valor, slot);
             escopoParametrosAnteriores.set(parametro.nome.lexema, new VariavelEscopo(slot, undefined, 'qualquer'));
         }
-        const vetorTipado = this.vetorParaTipo(valor, 'qualquer', parametro?.tipoDado, parametro?.nome?.lexema);
+        const vetorTipado = this.vetorParaTipo(
+            valor,
+            'qualquer',
+            parametro?.tipoDado,
+            parametro?.nome?.lexema,
+            (original, convertido) => vetoresARestaurar.push([original, convertido])
+        );
         if (vetorTipado) caixasCriadas.push(vetorTipado);
         argumentos.push(argumentoParaParametro.call(this, vetorTipado ?? valor, parametro?.tipoDado, tipoLlvm));
     }
     const encerrarLimpeza = abrirQuadroLimpeza.call(this, caixasCriadas);
     const resultado = this.montador.CreateCall(implementacao, argumentos);
     encerrarLimpeza();
+    this.restaurarVetoresConvertidos(vetoresARestaurar);
     for (const caixa of caixasCriadas) this.emitirArcLiberar(caixa);
     if (implementacao.getReturnType().isVoidTy()) {
         this.montador.CreateRet(llvm.Constant.getNullValue(ptr) as unknown as llvm.Value);
