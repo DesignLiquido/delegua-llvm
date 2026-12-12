@@ -37,8 +37,8 @@ char* delegua_texto_caractere_em(const char* s, int indice);
 
 // Índice (em bytes) da primeira ocorrência de `sub` a partir de `inicio`, ou -1.
 int   delegua_texto_encontrar(const char* s, const char* sub, int inicio);
-// Índice (em bytes) da última ocorrência de `sub`, ou -1.
-int   delegua_texto_encontrar_ultimo(const char* s, const char* sub);
+// Índice (em caracteres) da última ocorrência de `sub` que começa até `limite`, ou -1.
+int   delegua_texto_encontrar_ultimo(const char* s, const char* sub, int limite);
 
 int   delegua_texto_comeca_com(const char* s, const char* prefixo);
 int   delegua_texto_termina_com(const char* s, const char* sufixo);

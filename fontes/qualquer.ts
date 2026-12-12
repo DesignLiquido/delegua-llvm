@@ -355,6 +355,7 @@ const TIPOS_METODOS_QUALQUER: { [metodo: string]: string } = {
     subtexto: 'texto',
     substituir: 'texto',
     juntar: 'texto',
+    paraTexto: 'texto',
     indiceDe: 'inteiro',
     encontrar: 'inteiro',
     dividir: 'texto[]',

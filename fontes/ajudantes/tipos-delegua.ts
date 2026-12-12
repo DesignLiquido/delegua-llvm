@@ -84,13 +84,19 @@ export function anotadoComoTexto(tipo: string | undefined, no: object): boolean 
     return tipo === 'texto' && !(no as { declaradoComoCaractere?: boolean })?.declaradoComoCaractere;
 }
 
+// `dicionario<texto, inteiro>` (Delégua 1.30): o compilador não verifica as chaves e os valores
+// de dicionários tipados; vale `dicionário`. Aceita um nível de tipos aninhados nos parâmetros.
+const padraoDicionarioTipado = /(?<![\p{L}\p{N}_])dicion[aá]rio<(?:[^<>]|<[^<>]*>)*>/gu;
+
 export function normalizarTipoReal(tipo: string): string {
-    return tipo.replace(padraoTipoReal, (nome) => SUBSTITUTOS_TIPO_REAL[nome] ?? 'número');
+    return tipo
+        .replace(padraoDicionarioTipado, 'dicionário')
+        .replace(padraoTipoReal, (nome) => SUBSTITUTOS_TIPO_REAL[nome] ?? 'número');
 }
 
 /**
  * Percorre a árvore sintática (declarações e construtos) e troca `real`/`decimal` por
- * `número`, e `caractere` por `texto`, em todas as propriedades de tipo (`tipo`, `tipoDado`, `tipoRetorno`...).
+ * `número`, `caractere` por `texto` e `dicionario<K, V>` por `dicionário`, em todas as propriedades de tipo (`tipo`, `tipoDado`, `tipoRetorno`...).
  * Só propriedades cujo nome começa com "tipo" são alteradas; tipos de símbolo do lexador
  * são maiúsculos e não são afetados.
  */
@@ -107,13 +113,17 @@ export function normalizarTiposReais(raiz: unknown): void {
         }
         for (const [chave, valor] of Object.entries(atual as Record<string, unknown>)) {
             if (typeof valor === 'string') {
-                if (chave.startsWith('tipo') && padraoTipoReal.test(valor)) {
+                padraoDicionarioTipado.lastIndex = 0;
+                if (chave.startsWith('tipo') && (padraoTipoReal.test(valor) || padraoDicionarioTipado.test(valor))) {
                     padraoTipoReal.lastIndex = 0;
+                    padraoDicionarioTipado.lastIndex = 0;
                     // Anotação `caractere` (parâmetro, variável, retorno): guarda o caractere como
                     // está, ao contrário da anotação `texto` (ver anotadoComoTexto).
                     if (valor === 'caractere') {
                         (atual as Record<string, unknown>).declaradoComoCaractere = true;
                     }
+                    // A anotação como escrita (`real`, `caractere`), para as mensagens de erro.
+                    if (chave === 'tipo') (atual as Record<string, unknown>).anotacaoOriginal = valor;
                     (atual as Record<string, unknown>)[chave] = normalizarTipoReal(valor);
                 }
                 padraoTipoReal.lastIndex = 0;

@@ -126,6 +126,8 @@ export async function instanciarClasse(
     }
     if (funcaoConstrutor) {
         const args: llvm.Value[] = [objetoAlloc];
+        // Vetores convertidos para a disposição de um parâmetro `T[]` (original, convertido).
+        const vetoresARestaurar: [llvm.Value, llvm.Value][] = [];
         const paramDefsConstrutor = this.parametrosMetodosClasse.get(classeDoConstrutor)?.get('construtor') ?? [];
         const totalParamsConstrutor = funcaoConstrutor.arg_size() - 1;
         // Construtos efetivamente passados a cada parâmetro (argumentos e valores padrão
@@ -179,7 +181,8 @@ export async function instanciarClasse(
                       argResolvido,
                       this.resolverTipoConstruto(noArgumento),
                       paramDefsConstrutor[i]?.tipoDado,
-                      paramDefsConstrutor[i]?.nome?.lexema
+                      paramDefsConstrutor[i]?.nome?.lexema,
+                      (original, convertido) => vetoresARestaurar.push([original, convertido])
                   )
                 : undefined;
             if (vetorTipado) {
@@ -277,6 +280,7 @@ export async function instanciarClasse(
             args.push(valor);
         }
         this.montador.CreateCall(funcaoConstrutor, args);
+        this.restaurarVetoresConvertidos(vetoresARestaurar);
     }
 
     return objetoAlloc;
@@ -589,6 +593,8 @@ export async function chamarMetodoInstancia(
     }
     const paramDefsMetodo = this.parametrosMetodosClasse.get(classeDoMetodo)?.get(nomeMetodo) ?? [];
     const args: llvm.Value[] = [objetoPtr];
+    // Vetores convertidos para a disposição de um parâmetro `T[]` (original, convertido).
+    const vetoresARestaurar: [llvm.Value, llvm.Value][] = [];
     // Argumentos omitidos: valor padrão do parâmetro (`metodo(n = 5)`), ou nulo.
     // Parâmetro variádico (`metodo(...resto)`): os argumentos excedentes num vetor.
     const argumentosComPadroes: ConstrutoInterface[] = this.agruparArgumentosVariadicos(
@@ -630,7 +636,8 @@ export async function chamarMetodoInstancia(
             argResolvido,
             this.resolverTipoConstruto(argumento as ConstrutoInterface),
             tipoParamDeclarado,
-            paramDefsMetodo[indiceArgumento]?.nome?.lexema
+            paramDefsMetodo[indiceArgumento]?.nome?.lexema,
+            (original, convertido) => vetoresARestaurar.push([original, convertido])
         );
         if (vetorTipado) {
             args.push(vetorTipado);
@@ -817,7 +824,9 @@ export async function chamarMetodoInstancia(
         }
     }
 
-    return this.montador.CreateCall(funcaoLlvm, args);
+    const resultadoMetodo = this.montador.CreateCall(funcaoLlvm, args);
+    this.restaurarVetoresConvertidos(vetoresARestaurar);
+    return resultadoMetodo;
 }
 
 // Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo

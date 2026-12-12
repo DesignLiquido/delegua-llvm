@@ -63,20 +63,32 @@ export async function compilarIntervaloTempoExecucao(
     );
 }
 
-export async function compilarExpressaoTupla(this: CompiladorLLVM, expressao: Tupla): Promise<any> {
-    const expressaoTipada = expressao as unknown as TuplaDialeto;
-    const itens = expressaoTipada.valores || expressaoTipada.elementos || [];
-    const tuplaResolvida: any[] = [];
+// Elementos de uma tupla de tamanho fixo (`Dupla`, `Trio` etc.), na ordem.
+const PROPRIEDADES_TUPLA = [
+    'primeiro',
+    'segundo',
+    'terceiro',
+    'quarto',
+    'quinto',
+    'sexto',
+    'setimo',
+    'oitavo',
+    'nono',
+    'decimo',
+];
 
-    for (const item of itens) {
-        if (item?.aceitar) {
-            tuplaResolvida.push(await item.aceitar(this));
-        } else {
-            tuplaResolvida.push(item);
+// Tupla de tamanho fixo da sintaxe `[(1, "a")]` (Dupla, Trio...): a mesma tupla de `(1, "a")`.
+export async function compilarExpressaoTupla(this: CompiladorLLVM, expressao: Tupla): Promise<any> {
+    const expressaoTipada = expressao as unknown as TuplaDialeto & { [propriedade: string]: unknown };
+    let itens = expressaoTipada.valores || expressaoTipada.elementos;
+    if (!itens) {
+        itens = [];
+        for (const propriedade of PROPRIEDADES_TUPLA) {
+            if (!(propriedade in expressaoTipada)) break;
+            itens.push(expressaoTipada[propriedade] as ConstrutoInterface);
         }
     }
-
-    return Promise.resolve(tuplaResolvida);
+    return this.compilarExpressaoTuplaN(new TuplaN(expressao.hashArquivo, expressao.linha, itens));
 }
 
 // Tupla (Delégua 1.30): um vetor de `qualquer` cujo descritor ARC é trocado para o de tupla

@@ -184,4 +184,32 @@ descrever('Vetores como referências no heap - execução', () => {
         ]);
     }, 300000);
 
+    it('parâmetro T[] recebe vetor de outra disposição e devolve as mudanças a quem chamou', async () => {
+        const linhas = await compilarEExecutar('vetores-outra-disposicao', [
+            'var w = [1, 2]',
+            'funcao f(u: inteiro[]) { escreva(u[0]); u[0]++; u.adicionar(7) }',
+            'f(w)',
+            'escreva(w)',
+            'funcao media(v: número[]): número { retorna (v[0] + v[1]) / 2 }',
+            'var inteiros: inteiro[] = [3, 4]',
+            'escreva(media(inteiros))',
+            'funcao g(d: dicionario<texto, inteiro>): dicionario<texto, inteiro> { retorna d }',
+            'escreva(g({"a": 1})["a"])',
+            'funcao h(d: dicionário<texto, inteiro[]>) { escreva(d["k"]) }',
+            'h({"k": [5]})',
+            'classe C {',
+            '    construtor(u: inteiro[]) { u[1] = 9 }',
+            '    dobrar(u: inteiro[]) { u[0] = u[0] * 2 }',
+            '}',
+            'var c = C(w)',
+            'c.dobrar(w)',
+            'escreva(w)',
+            'var anonima = funcao(u: inteiro[]) { u[0] = u[0] + 1 }',
+            'funcao aplicar(g, v) { g(v) }',
+            'aplicar(anonima, w)',
+            'escreva(w)',
+        ]);
+
+        expect(linhas).toEqual(['1', '[2, 2, 7]', '3.5', '1', '[5]', '[4, 9, 7]', '[5, 9, 7]']);
+    }, 300000);
 });

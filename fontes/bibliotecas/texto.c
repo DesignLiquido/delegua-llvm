@@ -334,22 +334,30 @@ int delegua_texto_encontrar(const char* s, const char* sub, int inicio) {
     return resultado;
 }
 
-int delegua_texto_encontrar_ultimo(const char* s, const char* sub) {
+int delegua_texto_encontrar_ultimo(const char* s, const char* sub, int limite) {
+    // `limite` e o resultado em caracteres: a ocorrência deve começar em `limite` ou antes
+    // (como `lastIndexOf` do JavaScript; negativo vale 0).
     if (!s || !sub) return -1;
     size_t tamSub = strlen(sub);
     size_t tam = strlen(s);
     if (tamSub > tam) return -1;
-    for (size_t i = tam - tamSub + 1; i-- > 0;) {
+    IndiceTexto temporario;
+    const IndiceTexto* indice = obter_indice(s, &temporario);
+    if (limite < 0) limite = 0;
+    size_t ultimo = tam - tamSub;
+    if (limite < indice->caracteres) {
+        size_t byteLimite = (size_t)byte_do_caractere(indice, limite);
+        if (byteLimite < ultimo) ultimo = byteLimite;
+    }
+    int resultado = -1;
+    for (size_t i = ultimo + 1; i-- > 0;) {
         if (memcmp(s + i, sub, tamSub) == 0) {
-            // Resultado em caracteres.
-            IndiceTexto temporario;
-            const IndiceTexto* indice = obter_indice(s, &temporario);
-            int resultado = caractere_do_byte(indice, (int32_t)i);
-            soltar_indice(indice, &temporario);
-            return resultado;
+            resultado = caractere_do_byte(indice, (int32_t)i);
+            break;
         }
     }
-    return -1;
+    soltar_indice(indice, &temporario);
+    return resultado;
 }
 
 int delegua_texto_comeca_com(const char* s, const char* prefixo) {

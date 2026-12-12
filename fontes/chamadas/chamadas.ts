@@ -174,6 +174,8 @@ export async function compilarExpressaoDeChamada(this: CompiladorLLVM, expressao
         (expressao.entidadeChamada as Variavel).simbolo.lexema
     );
     const argumentos: llvm.Value[] = [];
+    // Vetores convertidos para a disposição de um parâmetro `T[]` (original, convertido).
+    const vetoresARestaurar: [llvm.Value, llvm.Value][] = [];
 
     if (variavelEscopoCorrespondente.construtoVariavel) {
         const construtoCorrespondente = (
@@ -268,12 +270,15 @@ export async function compilarExpressaoDeChamada(this: CompiladorLLVM, expressao
             }
             if (tipoEhVetor(tipoParamDeclarado)) {
                 // Parâmetro vetor recebe ptr para o %Vetor (ver declararPrototipoFuncao).
+                // Vetor convertido para a disposição do parâmetro: os elementos voltam ao
+                // original depois da chamada (a função pode modificá-los).
                 argumentos.push(
                     this.vetorParaTipo(
                         argumentoResolvido,
                         this.resolverTipoConstruto(argumentoAjustado),
                         tipoParamDeclarado,
-                        nomeParametro
+                        nomeParametro,
+                        (original, convertido) => vetoresARestaurar.push([original, convertido])
                     ) ?? this.ponteiroParaVetor(argumentoResolvido)
                 );
                 continue;
@@ -328,7 +333,9 @@ export async function compilarExpressaoDeChamada(this: CompiladorLLVM, expressao
         }
     }
 
-    return this.montador.CreateCall(entidadeChamadaResolvida.variavelLlvm, argumentos);
+    const resultadoChamada = this.montador.CreateCall(entidadeChamadaResolvida.variavelLlvm, argumentos);
+    this.restaurarVetoresConvertidos(vetoresARestaurar);
+    return resultadoChamada;
 }
 
 /**

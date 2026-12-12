@@ -53,7 +53,8 @@ describe('Compilador - métodos de texto adicionais', () => {
             'escreva(c)',
         ]);
         expect(ir).toMatch(/call i32 @delegua_texto_encontrar\(ptr .*, ptr .*, i32 1\)/);
-        expect(ir).toContain('call i32 @delegua_texto_encontrar_ultimo(');
+        // Sem `indiceFim`, o limite é o maior inteiro.
+        expect(ir).toMatch(/call i32 @delegua_texto_encontrar_ultimo\(ptr .*, ptr .*, i32 2147483647\)/);
         expect(ir).toContain('call ptr @delegua_texto_concatenar(');
         // Tipos inferidos: i e j inteiros (%d), c texto (%s).
         expect(ir).toContain('c"%d\\0A\\00"');

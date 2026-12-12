@@ -33,4 +33,27 @@ descreverComClang('Compilador - tuplas (execução)', () => {
             "A tupla possui 3 elementos e não tem o elemento 'quarto'.",
         ]);
     });
+
+    it('paraTexto() de tuplas; [(...)] é tupla, e [(...), (...)] é vetor de tuplas', async () => {
+        const linhas = await compilarEExecutar('tuplas-para-texto', [
+            'var t = (1, "a")',
+            'escreva(t.paraTexto())',
+            'var d = [(1, "a", verdadeiro)]',
+            'escreva(d.paraTexto(), d.segundo, tipo de d)',
+            'var q: qualquer = t',
+            'escreva(q.paraTexto())',
+            'escreva([(1, 2), (3, 4)])',
+            'escreva([(1, 2),])',
+            'escreva([(1 + 2)])',
+        ]);
+
+        expect(linhas).toEqual([
+            '(1, "a")',
+            '(1, "a", verdadeiro) a tupla',
+            '(1, "a")',
+            '[(1, 2), (3, 4)]',
+            '[(1, 2)]',
+            '[3]',
+        ]);
+    });
 });
