@@ -627,3 +627,34 @@ export const membrosArc = {
     reterRetornoArc,
     finalizarQuadrosArc,
 };
+
+/**
+ * Fim de instrução: libera os temporários ARC da instrução (Fase 2.3). Envolve os visitantes
+ * das instruções simples; instruções compostas (se, enquanto, para...) não entram aqui: as
+ * instruções internas liberam os temporários pendentes, inclusive os da condição.
+ * Chamado uma vez, no fim de compilador-llvm.ts, depois da instalação dos mixins.
+ */
+export function instalarFimDeInstrucaoArc(classe: typeof CompiladorLLVM): void {
+    for (const nomeVisitante of [
+        'visitarDeclaracaoDeExpressao',
+        'visitarDeclaracaoVar',
+        'visitarDeclaracaoConst',
+        'visitarDeclaracaoVarMultiplo',
+        'visitarDeclaracaoConstMultiplo',
+        'visitarDeclaracaoEscreva',
+        'visitarDeclaracaoEscrevaMesmaLinha',
+    ] as const) {
+        const original = classe.prototype[nomeVisitante] as (...argumentos: unknown[]) => Promise<unknown>;
+        (classe.prototype as any)[nomeVisitante] = async function (this: CompiladorLLVM, ...argumentos: unknown[]) {
+            // O quadro de entrada é o mesmo da saída (funções aninhadas abrem e fecham o seu dentro).
+            this.entrarInstrucaoArc();
+            try {
+                const resultado = await original.apply(this, argumentos);
+                this.liberarTemporariosInstrucaoArc();
+                return resultado;
+            } finally {
+                this.sairInstrucaoArc();
+            }
+        };
+    }
+}

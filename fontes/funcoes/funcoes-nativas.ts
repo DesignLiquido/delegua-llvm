@@ -387,6 +387,49 @@ export function criarFuncaoNativa(this: CompiladorLLVM, modulosImportados?: Set<
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         criarFuncaoNativa: typeof criarFuncaoNativa;
+        // Funções C do tempo de execução declaradas em criarFuncaoNativa().
+        funcaoEscreva: llvm.FunctionCallee;
+        funcaoLeia: llvm.FunctionCallee;
+        funcaoInteiro: llvm.FunctionCallee;
+        funcaoLongo: llvm.FunctionCallee;
+        funcaoNumero: llvm.FunctionCallee;
+        funcaoTextoMaiusculo: llvm.FunctionCallee;
+        funcaoTextoMinusculo: llvm.FunctionCallee;
+        funcaoTextoInclui: llvm.FunctionCallee;
+        funcaoTextoSubtexto: llvm.FunctionCallee;
+        funcaoTextoSubstituir: llvm.FunctionCallee;
+        funcaoAleatorio: llvm.FunctionCallee;
+        funcaoAleatorioEntre: llvm.FunctionCallee;
+        funcaoTextoDeInteiro: llvm.FunctionCallee;
+        funcaoTextoDeNumero: llvm.FunctionCallee;
+        funcaoFormatar: llvm.FunctionCallee;
+        funcaoVetorCriar: llvm.FunctionCallee;
+        funcaoVetorAdicionar: llvm.FunctionCallee;
+        funcaoVetorDefinirIndice: llvm.FunctionCallee;
+        funcaoVetorRemoverUltimo: llvm.FunctionCallee;
+        funcaoVetorRemoverPrimeiro: llvm.FunctionCallee;
+        funcaoVetorInverter: llvm.FunctionCallee;
+        funcaoVetorOrdenar: llvm.FunctionCallee;
+        funcaoVetorFatiar: llvm.FunctionCallee;
+        funcaoVetorJuntarInteiro: llvm.FunctionCallee;
+        funcaoVetorJuntarNumero: llvm.FunctionCallee;
+        funcaoVetorJuntarTexto: llvm.FunctionCallee;
+        funcaoVetorFiltrarInteiro: llvm.FunctionCallee;
+        funcaoVetorFiltrarNumero: llvm.FunctionCallee;
+        funcaoVetorMapearInteiro: llvm.FunctionCallee;
+        funcaoVetorMapearNumero: llvm.FunctionCallee;
+        funcaoVetorMapearTexto: llvm.FunctionCallee;
+        funcaoVetorTamanho: llvm.FunctionCallee;
+        funcaoVetorIncluiTexto: llvm.FunctionCallee;
+        funcaoDicionarioCriar: llvm.FunctionCallee;
+        funcaoDicionarioDefinir: llvm.FunctionCallee;
+        funcaoDicionarioObter: llvm.FunctionCallee;
+        funcaoDicionarioContem: llvm.FunctionCallee;
+        funcaoDicionarioTamanho: llvm.FunctionCallee;
+        funcaoPotencia: llvm.FunctionCallee;
+        funcaoStrlen: llvm.FunctionCallee;
+        funcaoStrcmp: llvm.FunctionCallee;
+        funcaoMalloc: llvm.FunctionCallee;
     }
 }
 

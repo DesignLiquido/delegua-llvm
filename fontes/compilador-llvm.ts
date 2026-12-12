@@ -125,7 +125,7 @@ import { membrosQualquer } from './qualquer';
 import { membrosGlobais } from './globais';
 import { membrosObjetosQualquer } from './objetos-qualquer';
 import { membrosFuncoesValor } from './funcoes/funcoes-valor';
-import { membrosArc } from './arc';
+import { instalarFimDeInstrucaoArc, membrosArc } from './arc';
 import { membrosFuncoesNativas } from './funcoes/funcoes-nativas';
 import { membrosAtribuicoes } from './atribuicoes/atribuicoes';
 import { membrosIndices } from './vetores/indices';
@@ -153,6 +153,10 @@ import { membrosTipos } from './compilacao/tipos';
 import { membrosCargaValores } from './compilacao/carga-valores';
 import { membrosPonteirosEIndices } from './vetores/ponteiros-e-indices';
 
+import { membrosConstrutosSecundarios } from './expressoes/construtos-secundarios';
+
+import { FORMATOS_PRINTF, FORMATOS_SCANF, NOMES_BLOCOS } from './ajudantes/constantes-compilacao';
+
 export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     lexador: Lexador;
@@ -168,48 +172,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     alvo: AlvoCompilacao | undefined;
 
     pilhaVariaveisEscopo: PilhaVariaveisEscopo;
-    funcaoEscreva: llvm.FunctionCallee;
-    funcaoLeia: llvm.FunctionCallee;
-    funcaoInteiro: llvm.FunctionCallee;
-    funcaoLongo: llvm.FunctionCallee;
-    funcaoNumero: llvm.FunctionCallee;
-    funcaoTextoMaiusculo: llvm.FunctionCallee;
-    funcaoTextoMinusculo: llvm.FunctionCallee;
-    funcaoTextoInclui: llvm.FunctionCallee;
-    funcaoTextoSubtexto: llvm.FunctionCallee;
-    funcaoTextoSubstituir: llvm.FunctionCallee;
-    funcaoAleatorio: llvm.FunctionCallee;
-    funcaoAleatorioEntre: llvm.FunctionCallee;
-    funcaoTextoDeInteiro: llvm.FunctionCallee;
-    funcaoTextoDeNumero: llvm.FunctionCallee;
-    funcaoFormatar: llvm.FunctionCallee;
-    funcaoVetorCriar: llvm.FunctionCallee;
-    funcaoVetorAdicionar: llvm.FunctionCallee;
-    funcaoVetorDefinirIndice: llvm.FunctionCallee;
-    funcaoVetorRemoverUltimo: llvm.FunctionCallee;
-    funcaoVetorRemoverPrimeiro: llvm.FunctionCallee;
-    funcaoVetorInverter: llvm.FunctionCallee;
-    funcaoVetorOrdenar: llvm.FunctionCallee;
-    funcaoVetorFatiar: llvm.FunctionCallee;
-    funcaoVetorJuntarInteiro: llvm.FunctionCallee;
-    funcaoVetorJuntarNumero: llvm.FunctionCallee;
-    funcaoVetorJuntarTexto: llvm.FunctionCallee;
-    funcaoVetorFiltrarInteiro: llvm.FunctionCallee;
-    funcaoVetorFiltrarNumero: llvm.FunctionCallee;
-    funcaoVetorMapearInteiro: llvm.FunctionCallee;
-    funcaoVetorMapearNumero: llvm.FunctionCallee;
-    funcaoVetorMapearTexto: llvm.FunctionCallee;
-    funcaoVetorTamanho: llvm.FunctionCallee;
-    funcaoVetorIncluiTexto: llvm.FunctionCallee;
-    funcaoDicionarioCriar: llvm.FunctionCallee;
-    funcaoDicionarioDefinir: llvm.FunctionCallee;
-    funcaoDicionarioObter: llvm.FunctionCallee;
-    funcaoDicionarioContem: llvm.FunctionCallee;
-    funcaoDicionarioTamanho: llvm.FunctionCallee;
-    funcaoPotencia: llvm.FunctionCallee;
-    funcaoStrlen: llvm.FunctionCallee;
-    funcaoStrcmp: llvm.FunctionCallee;
-    funcaoMalloc: llvm.FunctionCallee;
 
     protected registroClasses: Map<string, llvm.StructType> = new Map();
     protected indicesPropriedades: Map<string, Map<string, number>> = new Map();
@@ -333,58 +295,11 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // DIFile da função sendo compilada no momento (trocado em criarSubprogramaDebug).
     protected arquivoDebugFuncaoAtual: llvm.DIFile | null = null;
 
-    printfFormatos: Map<string, string> = new Map<string, string>([
-        ['inteiro', '%d'],
-        ['longo', '%lld'],
-        ['número', '%g'],
-        ['texto', '%s'],
-        // Escrito como texto: `verdadeiro` ou `falso` (ver textoDeLogico).
-        ['lógico', '%s'],
-        ['logico', '%s'],
-    ]);
-
-    scanfFormatos: Map<string, string> = new Map<string, string>([
-        ['inteiro', '%d'],
-        ['longo', '%lld'],
-        ['número', '%lf'],
-        ['texto', '%s'],
-    ]);
-
+    // Tabelas constantes (ajudantes/constantes-compilacao.ts) e formatos de `scanf` já emitidos.
+    printfFormatos = FORMATOS_PRINTF;
+    scanfFormatos = FORMATOS_SCANF;
     scanfFormatosCarregados: Map<string, llvm.Constant> = new Map<string, llvm.Constant>();
-
-    protected readonly NOMES_BLOCOS = {
-        ESCOLHA_APOS: 'escolha_apos',
-        ESCOLHA_CASO: 'escolha_caso',
-        ESCOLHA_CORPO: 'escolha_corpo',
-        ESCOLHA_PADRAO: 'escolha_padrao',
-        SE_ENTAO: 'se_entao',
-        SE_SENAO: 'se_senao',
-        SE_APOS: 'se_apos',
-        PARA_CABECA: 'para_cabeca',
-        PARA_CORPO: 'para_corpo',
-        PARA_INCREMENTO: 'para_incremento',
-        PARA_APOS: 'para_apos',
-        LOAD_ESCOLHA: 'load_escolha',
-        LOAD_CONDICAO_SE: 'load_condicao_se',
-        LOAD_CONDICAO_PARA: 'load_condicao_para',
-        LOAD_OPERANDO: 'load_operando',
-        CASO_OU: 'caso_ou',
-        TENTE_CORPO: 'tente_corpo',
-        TENTE_SENAO: 'tente_senao',
-        TENTE_APOS: 'tente_apos',
-        PEGUE_LANDING: 'pegue_landing',
-        PEGUE_CORPO: 'pegue_corpo',
-        FINALMENTE_CORPO: 'finalmente_corpo',
-        TENTE_APOS_FINAL: 'tente_apos_final',
-    };
-
-    // Métodos de registro de módulos (implementados via mixin em registro-modulos/).
-
-    // Exceções (implementado via mixin em excecoes.ts).
-
-    // vetor.ordenar(funcao) (implementado via mixin em ordenacao.ts).
-
-    // FFI (implementado via mixin em ffi/compilacao-ffi.ts).
+    protected readonly NOMES_BLOCOS = NOMES_BLOCOS;
 
     constructor() {
         this.lexador = new Lexador();
@@ -396,14 +311,13 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
      * Pequenos utilitários usados em várias visitas.
      */
 
-    // Retorna verdadeiro se o incremento do laço garante que a variável
-    // de nome `nomeVariavel` nunca decresce (ex.: i++, i += 1).
+    // Caminho absoluto do arquivo-fonte de um símbolo (pelo hash do arquivo), para a depuração.
     protected arquivoDeSimbolo(simbolo: any): string | undefined {
         const hash = simbolo?.hashArquivo as number | undefined;
         return hash !== undefined ? this.mapaHashParaCaminho.get(hash) : undefined;
     }
 
-    // Guarda um valor em uma VariavelEscopo (ou faz nothing se o destino não for ponteiro).
+    // Guarda um valor em uma VariavelEscopo (ou não faz nada se o destino não for ponteiro).
     // Faz conversões simples entre inteiro/número se necessário.
     protected armazenarEmVariavel(
         destino: VariavelEscopo | llvm.Value,
@@ -504,12 +418,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarDeclaracaoExtensao(declaracao: Extensao): Promise<any> {
-        const membrosOuMetodos = (declaracao as any).membros ?? declaracao.metodos;
-        if (Array.isArray(membrosOuMetodos)) {
-            await this.aceitarListaDeclaracoes(membrosOuMetodos);
-        }
-
-        return Promise.resolve();
+        return this.compilarDeclaracaoExtensao(declaracao);
     }
 
     async visitarDeclaracaoImportar(declaracao: Importar): Promise<any> {
@@ -536,9 +445,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarDeclaracaoTendoComo(declaracao: TendoComo): Promise<any> {
-        // Semântica de "tendo como" (ex.: try-with-resources) não implementada; percorre corpo.
-        await this.aceitarListaDeclaracoes(declaracao.corpo?.declaracoes);
-        return Promise.resolve();
+        return this.compilarDeclaracaoTendoComo(declaracao);
     }
 
     async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
@@ -583,15 +490,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoArgumentoReferenciaFuncao(expressao: ArgumentoReferenciaFuncao): Promise<any> {
-        const alvo = (expressao as unknown as { valor?: ConstrutoInterface; argumento?: ConstrutoInterface; referencia?: ConstrutoInterface })
-            .valor ??
-            (expressao as unknown as { valor?: ConstrutoInterface; argumento?: ConstrutoInterface; referencia?: ConstrutoInterface }).argumento ??
-            (expressao as unknown as { valor?: ConstrutoInterface; argumento?: ConstrutoInterface; referencia?: ConstrutoInterface }).referencia;
-        if (alvo?.aceitar) {
-            return await alvo.aceitar(this);
-        }
-
-        return Promise.resolve(alvo);
+        return this.compilarExpressaoArgumentoReferenciaFuncao(expressao);
     }
 
     async visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> {
@@ -630,10 +529,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoEnquanto(expressao: EnquantoComoConstruto): Promise<any> {
-        // Trivial: delega ao corpo e condição.
-        await expressao.condicao.aceitar(this);
-        await this.aceitarListaDeclaracoes(expressao.corpo?.declaracoes);
-        return Promise.resolve();
+        return this.compilarExpressaoEnquanto(expressao);
     }
 
     async visitarExpressaoExpressaoRegular(expressao: ExpressaoRegular): Promise<RegExp> {
@@ -648,9 +544,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoFazer(expressao: FazerComoConstruto): Promise<any> {
-        await this.aceitarListaDeclaracoes(expressao.caminhoFazer?.declaracoes);
-        await expressao.condicaoEnquanto.aceitar(this);
-        return Promise.resolve();
+        return this.compilarExpressaoFazer(expressao);
     }
 
     async visitarExpressaoFimPara(_: FimPara): Promise<any> {
@@ -659,17 +553,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoFormatacaoEscrita(declaracao: FormatacaoEscrita): Promise<any> {
-        const declaracaoTipada = declaracao as unknown as { expressao?: ConstrutoInterface; valor?: ConstrutoInterface; casasDecimais?: number };
-        const expressaoBase = declaracaoTipada.expressao ?? declaracaoTipada.valor;
-        const valorResolvido = expressaoBase?.aceitar ? await expressaoBase.aceitar(this) : expressaoBase;
-
-        // Semântica conservadora: em caminhos sem IR, aplica formatação textual simples.
-        const casasDecimais = declaracaoTipada.casasDecimais;
-        if (typeof valorResolvido === 'number' && Number.isInteger(casasDecimais) && casasDecimais >= 0) {
-            return Promise.resolve(valorResolvido.toFixed(casasDecimais));
-        }
-
-        return Promise.resolve(valorResolvido);
+        return this.compilarExpressaoFormatacaoEscrita(declaracao);
     }
 
     async visitarExpressaoFuncaoConstruto(expressao: FuncaoConstruto): Promise<any> {
@@ -686,16 +570,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoLeia(expressao: Leia): Promise<llvm.Value> {
-        const mensagemPrompt = expressao.argumentos[0];
-        const mensagemResolvida = mensagemPrompt
-            ? await mensagemPrompt.aceitar(this)
-            : this.montador.CreateGlobalStringPtr('', 'leia_prompt_vazio', 0, this.modulo);
-
-        const tipoLeitura = expressao.tipo || 'texto';
-        const formatoLeia = this.buscarFormatoLeia(tipoLeitura);
-        const result = this.montador.CreateCall(this.funcaoLeia, [mensagemResolvida, formatoLeia]);
-
-        return result;
+        return this.compilarExpressaoLeia(expressao);
     }
 
     async visitarExpressaoListaCompreensao(listaCompreensao: ListaCompreensao): Promise<any> {
@@ -707,33 +582,15 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     }
 
     async visitarExpressaoPara(expressao: ParaComoConstruto): Promise<any> {
-        // Fallback: processa inicializadores, condição e corpo.
-        for (const init of [].concat(expressao.inicializador || [])) {
-            await init.aceitar(this);
-        }
-        await expressao.condicao?.aceitar(this);
-        await this.aceitarListaDeclaracoes(expressao.corpo?.declaracoes);
-        return Promise.resolve();
+        return this.compilarExpressaoPara(expressao);
     }
 
     async visitarExpressaoParaCada(expressao: ParaCadaComoConstruto): Promise<any> {
-        const iteravel = (expressao as any).vetorOuDicionario ?? (expressao as any).iteravel;
-
-        await this.executarCorpoParaCada(
-            expressao.variavelIteracao,
-            iteravel,
-            expressao.corpo?.declaracoes || []
-        );
-        return Promise.resolve();
+        return this.compilarExpressaoParaCada(expressao);
     }
 
     async visitarExpressaoReferenciaFuncao(expressao: ReferenciaFuncao): Promise<any> {
-        // Retorna a VariavelEscopo correspondente à referência (se existir).
-        try {
-            return this.pilhaVariaveisEscopo.obterValor(expressao.simboloFuncao.lexema);
-        } catch {
-            return undefined;
-        }
+        return this.compilarExpressaoReferenciaFuncao(expressao);
     }
 
     async visitarExpressaoRetornar(declaracao: Retorna): Promise<any> {
@@ -1033,30 +890,8 @@ Object.assign(
     membrosTipos,
     membrosCargaValores,
     membrosPonteirosEIndices,
+    membrosConstrutosSecundarios,
 );
 
-// Fim de instrução: libera os temporários ARC da instrução (ver arc.ts, Fase 2.3). Instruções
-// compostas (se, enquanto, para...) não entram aqui: as instruções internas liberam os
-// temporários pendentes, inclusive os da condição.
-for (const nomeVisitante of [
-    'visitarDeclaracaoDeExpressao',
-    'visitarDeclaracaoVar',
-    'visitarDeclaracaoConst',
-    'visitarDeclaracaoVarMultiplo',
-    'visitarDeclaracaoConstMultiplo',
-    'visitarDeclaracaoEscreva',
-    'visitarDeclaracaoEscrevaMesmaLinha',
-] as const) {
-    const original = CompiladorLLVM.prototype[nomeVisitante] as (...argumentos: unknown[]) => Promise<unknown>;
-    (CompiladorLLVM.prototype as any)[nomeVisitante] = async function (this: CompiladorLLVM, ...argumentos: unknown[]) {
-        // O quadro de entrada é o mesmo da saída (funções aninhadas abrem e fecham o seu dentro).
-        this.entrarInstrucaoArc();
-        try {
-            const resultado = await original.apply(this, argumentos);
-            this.liberarTemporariosInstrucaoArc();
-            return resultado;
-        } finally {
-            this.sairInstrucaoArc();
-        }
-    };
-}
+// Fim de instrução ARC: envolve os visitantes das instruções simples (ver arc.ts).
+instalarFimDeInstrucaoArc(CompiladorLLVM);
