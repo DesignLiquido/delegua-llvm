@@ -13,7 +13,7 @@ import {
 import type { CompiladorLLVM } from './compilador-llvm';
 import { ErroCompilador } from './erros/erro-compilador';
 import { VariavelEscopo } from './variavel-escopo';
-import { declaradoComoVetorSemElemento } from './vetores-sem-elemento';
+import { declaradoComoVetorSemElemento } from './vetores/vetores-sem-elemento';
 import { tipoEhVetor, tipoElementoVetor } from './ajudantes';
 
 /**
@@ -243,3 +243,25 @@ export function liberarGlobaisNivelSuperior(this: CompiladorLLVM): void {
         this.montador.CreateStore(nulo, global);
     }
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        declararGlobaisNivelSuperior: typeof declararGlobaisNivelSuperior;
+        concluirGlobalNivelSuperior: typeof concluirGlobalNivelSuperior;
+        liberarGlobaisNivelSuperior: typeof liberarGlobaisNivelSuperior;
+        prepararGlobalNivelSuperior: typeof prepararGlobalNivelSuperior;
+        registrarUsoGlobal: typeof registrarUsoGlobal;
+        slotGlobalEmDeclaracao: typeof slotGlobalEmDeclaracao;
+    }
+}
+
+export const membrosGlobais = {
+    declararGlobaisNivelSuperior,
+    concluirGlobalNivelSuperior,
+    liberarGlobaisNivelSuperior,
+    prepararGlobalNivelSuperior,
+    registrarUsoGlobal,
+    slotGlobalEmDeclaracao,
+};

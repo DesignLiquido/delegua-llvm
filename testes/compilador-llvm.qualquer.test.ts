@@ -48,6 +48,21 @@ describe('Compilador - qualquer etiquetado (IR)', () => {
         expect(resultado).toContain('call ptr @delegua_vetor_criar(i32 2, i32 8, i32 1)');
         expect(resultado).toContain('call ptr @delegua_qualquer_de_numero(double 2');
     });
+
+    it('`fatiar` sobre valor sem tipo não é tomado como texto', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'funcao f(v) {',
+            '    var copia = v.fatiar(0)',
+            '    copia.ordenar()',
+            '    retorna copia',
+            '}',
+            'escreva(f([2, 1]))',
+        ]);
+
+        expect(resultado).toBeTruthy();
+    });
+
 });
 
 // Precisa do clang para ligar o executável.
@@ -121,7 +136,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'escreva(metades(3))',
         ]);
 
-        expect(linhas).toEqual(['[a, 2]', '[0, 0.5, 1]']);
+        expect(linhas).toEqual(['["a", 2]', '[0, 0.5, 1]']);
     });
 
     it('métodos e índices em valores sem tipo (texto, vetor e dicionário)', async () => {
@@ -170,7 +185,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '7',
             'ABC',
             '{texto: abc, posicao: 3}',
-            '[x, b, 3]',
+            '["x", "b", 3]',
             'verdadeiro falso',
             '2',
         ]);
@@ -329,7 +344,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'escreva(texto(normal("a")), texto(normal(" ")))',
         ]);
 
-        expect(linhas).toEqual(['[[seno, [-1], -0.84], [x, [2], 1]]', 'verdadeiro', '2', 'ab', 'verdadeiro falso']);
+        expect(linhas).toEqual(['[["seno", [-1], -0.84], ["x", [2], 1]]', 'verdadeiro', '2', 'ab', 'verdadeiro falso']);
     });
 
     it('ordenar, fatiar, filtrarPor e mapear em vetores sem tipo', async () => {
@@ -358,8 +373,8 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[1, 3, 5, 8] [5, 3, 8, 1]',
             '[8] [10, 6, 16, 2]',
             '[9, 4, 2]',
-            '[a, bb, ccc]',
-            '[abacaxi, pera, uva]',
+            '["a", "bb", "ccc"]',
+            '["abacaxi", "pera", "uva"]',
             '[10, 20]',
         ]);
     });
@@ -512,8 +527,8 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'filtrar',
             'ordenar [30, 20, 10]',
             'inteiros',
-            'textos [a1, b2]',
-            'intercalação [p1, q2, r3, s4]',
+            'textos ["a1", "b2"]',
+            'intercalação ["p1", "q2", "r3", "s4"]',
         ]);
     });
 
@@ -543,7 +558,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual([
             'x1!? x1! x1012 x1f x1',
-            '[n9] [k1!, k2!] [k1, k2]',
+            '["n9"] ["k1!", "k2!"] ["k1", "k2"]',
             '7 5',
             'x1c x1m novoc x1c x1',
         ]);
@@ -615,7 +630,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '9 4.5 ab1',
             '6 3 ab1!',
             '8 cd',
-            '[6, 2] [ax1] 3',
+            '[6, 2] ["ax1"] 3',
         ]);
     });
 
@@ -731,12 +746,12 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual([
             '10 3 2.5 [1, 2, 3, 4]',
-            '2 a [a, b]',
+            '2 a ["a", "b"]',
             '1 7 [7]',
-            '1 a [a]',
-            '[verdadeiro, x]',
-            '[1, y]',
-            '[1, z] 2',
+            '1 a ["a"]',
+            '[verdadeiro, "x"]',
+            '[1, "y"]',
+            '[1, "z"] 2',
         ]);
     });
 
@@ -899,12 +914,12 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual([
             'a 0 []',
-            'b 2 [1, dois]',
+            'b 2 [1, "dois"]',
             'pego',
             'z 1 [[1]]',
             '[[1]]',
-            '[] [1, a2]',
-            'p [q, r]',
+            '[] [1, "a2"]',
+            'p ["q", "r"]',
             'vp',
         ]);
     });
@@ -996,7 +1011,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
         expect(linhas).toEqual([
             'Ana tem 30 e 4; 3; 100% 7',
             'eu Ana 31',
-            '[1, a]-x-X-5-[2]',
+            '[1, "a"]-x-X-5-[2]',
             'captura {a: {b: 7}}',
         ]);
     });
@@ -1048,9 +1063,9 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[1, 2, 3]',
             '[5, 10]',
             '[2]',
-            '[za, zb] [b]',
+            '["za", "zb"] ["b"]',
             '[3, 6]',
-            'n2 [n1, n2] [1, 2]',
+            'n2 ["n1", "n2"] [1, 2]',
             '[2, 4] [2] [3, 6]',
             '[11]',
         ]);
@@ -1092,7 +1107,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '3 3',
             '2 2',
             '6 15',
-            '[a, b]',
+            '["a", "b"]',
             'Valor do tipo número não é um vetor.',
         ]);
     });
@@ -1170,13 +1185,14 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             'k += [7]',
             'escreva(k, k[4], i + a)',
             'escreva({"a": 1, "b": 2} + {"b": 3, "c": 4})',
-            'escreva(nulo + 1, 1 + nulo, "" + nulo, nulo + "x", nulo + nulo, [1] + "x", [1] + 2)',
+            // Aritmética com nulo é erro desde Delégua 1.30; com texto, concatena.
+            'escreva("" + nulo, nulo + "x", [1] + "x", [1] + 2)',
             'var z: texto = nulo',
             'escreva(z, z + "x", "${z}")',
             'z += "y"',
             'escreva(z)',
             'funcao f(p, q) { retorna p + q }',
-            'escreva(f([1], [2]), f([1], ["a"]), f({"a": 1}, {"a": "n" + texto(2)}), f(nulo, 1), f([1], 2), f(1, 2))',
+            'escreva(f([1], [2]), f([1], ["a"]), f({"a": 1}, {"a": "n" + texto(2)}), f([1], 2), f(1, 2))',
             'funcao g(p: inteiro[], d: dicionário) {',
             '    var s = p + p',
             '    var m = d + {"z": 1}',
@@ -1199,13 +1215,13 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
 
         expect(linhas).toEqual([
             '[1, 9] [1, 2] 2 2',
-            '[x1, y] x1 [1, x] [1]',
+            '["x1", "y"] x1 [1, "x"] [1]',
             '[1, 2, 1, 2, 7] 7 [1, 2, 1, 9]',
             '{a: 1, b: 3, c: 4}',
-            'nulo1 1nulo nulo nulox nulonulo [1]x [1]2',
+            'nulo nulox [1]x [1]2',
             'nulo nulox nulo',
             'nuloy',
-            '[1, 2] [1, a] {a: n2} nulo1 [1]2 3',
+            '[1, 2] [1, "a"] {a: n2} [1]2 3',
             '5',
             '6',
             '5',
@@ -1315,7 +1331,7 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
         ]);
 
         expect(linhas).toEqual([
-            '[1.5] [t] [1, a] {z: 1}',
+            '[1.5] ["t"] [1, "a"] {z: 1}',
             '[1.5]',
             '[4, 5] fim',
         ]);
@@ -1354,4 +1370,24 @@ descrever('Compilador - qualquer etiquetado (execução)', () => {
             '[8, 6000000000, 7] 8',
         ]);
     });
+
+    it('nulo em operação aritmética ou comparação de ordem lança', async () => {
+        const linhas = await compilarEExecutar('nulo-aritmetica', [
+            'funcao soma(a, b) { retorna a + b }',
+            'funcao menor(a, b) { retorna a < b }',
+            'tente { escreva(soma(nulo, 1)) } pegue (erro) { escreva(erro) }',
+            'escreva(soma("x", nulo))',
+            'tente { escreva(menor(nulo, 1)) } pegue (erro) { escreva(erro) }',
+            'var y = nulo',
+            'tente { y++ } pegue (erro) { escreva(erro) }',
+        ]);
+
+        expect(linhas).toEqual([
+            "Operando nulo em operação aritmética '+'.",
+            'xnulo',
+            "Operando nulo em comparação '<'.",
+            "Operando nulo em operação aritmética '++'.",
+        ]);
+    });
+
 });

@@ -60,7 +60,13 @@ int32_t delegua_qualquer_para_logico(const void* valor);
 char* delegua_qualquer_para_texto(const void* valor);
 
 // Operação aritmética (+1). `+` com texto de um dos lados concatena.
+// Lança "Operando nulo em operação aritmética '<lexema>'." se o valor for nulo (`++`/`--`).
+void delegua_qualquer_verificar_operando_aritmetico(const void* valor, const char* lexema);
 void* delegua_qualquer_operar(int32_t operador, const void* esquerdo, const void* direito);
+
+// Novo vetor (+1) com os elementos de `a` seguidos dos de `b` (`vetor.concatenar()`, `a + b`).
+// Vetores de disposições diferentes resultam num vetor de `qualquer`.
+void* delegua_vetor_concatenar(const void* a, const void* b);
 // Comparação: 1 ou 0.
 int32_t delegua_qualquer_comparar(int32_t operador, const void* esquerdo, const void* direito);
 // Menos unário (+1).
@@ -85,6 +91,22 @@ void* delegua_qualquer_metodo(const char* nome, void* alvo, int32_t quantidade, 
 // for a dele, ou um novo com os elementos convertidos. Disposição: 0 ponteiros gerenciados,
 // 1 inteiro, 2 número, 3 lógico, 4 longo. `nulo` continua nulo; lança exceção se não for vetor.
 void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao);
+
+// `alvo[inicio:fim:passo]` (Delégua 1.30) num texto, vetor (de qualquer disposição) ou tupla,
+// com o algoritmo do interpretador: limites negativos contam do fim; sem limite, o início e o
+// fim dependem do sinal do passo; posições fora do texto/vetor são puladas. Passo zero e alvos
+// de outros tipos lançam exceção. Devolve um valor novo (+1) do mesmo tipo do alvo.
+void* delegua_qualquer_intervalo(void* alvo, int32_t tem_inicio, int32_t inicio, int32_t tem_fim, int32_t fim,
+                                 int32_t passo);
+
+// Tipos compostos (Delégua 1.30): verifica, sem converter, um vetor (guardado num `qualquer`)
+// gravado numa variável ou parâmetro `T[]`, e lança a mesma mensagem do núcleo apontando o
+// primeiro elemento incompatível ("Elementos de 'v' devem ser do tipo 'inteiro', e não 'texto'
+// (posição 1)."). Vetores aninhados (`T[][]`) são percorridos. `nulo` e elementos de tipos que o
+// tempo de execução não distingue (classes) são aceitos.
+void delegua_qualquer_verificar_vetor_tipado(void* valor, const char* tipo_elemento, const char* nome);
+// O mesmo para um único elemento (`v[i] = x`), sem a posição na mensagem.
+void delegua_qualquer_verificar_elemento_tipado(void* valor, const char* tipo_elemento, const char* nome);
 
 // Argumentos de um parâmetro variádico, a partir de `inicio`, como vetor de `qualquer` (+1).
 void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade);

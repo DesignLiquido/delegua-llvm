@@ -104,7 +104,7 @@ descrever('Compilador - variáveis de nível superior (execução)', () => {
             'escreva(descrever())',
         ]);
 
-        expect(saida).toEqual(['12.56', '2', '[a, b, c, d]', 'olá 1', 'oi 1']);
+        expect(saida).toEqual(['12.56', '2', '["a", "b", "c", "d"]', 'olá 1', 'oi 1']);
         expect(erros).toMatch(/vivas=0/);
     });
 

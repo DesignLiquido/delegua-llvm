@@ -4,3 +4,4 @@ export * from './tipos-delegua';
 export * from './valores-llvm';
 export * from './literais';
 export * from './construtos';
+export * from './metodos-embutidos';

@@ -97,6 +97,11 @@ static void* metodo_texto(const char* nome, const char* s, int32_t quantidade, v
         int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : delegua_texto_tamanho(s);
         return delegua_texto_subtexto(s, inicio, fim);
     }
+    if (nome_eh(nome, "fatiar", NULL)) {
+        int32_t inicio = quantidade > 0 ? delegua_qualquer_para_inteiro(argumentos[0]) : 0;
+        int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : 0x7fffffff;
+        return delegua_texto_fatiar(s, inicio, fim);
+    }
 
     int proprio = 0;
     char* a = texto_argumento(argumento(quantidade, argumentos, 0), &proprio);
@@ -105,6 +110,8 @@ static void* metodo_texto(const char* nome, const char* s, int32_t quantidade, v
         resultado = delegua_qualquer_de_logico(delegua_texto_inclui(s, a));
     } else if (nome_eh(nome, "comecaCom", "começaCom")) {
         resultado = delegua_qualquer_de_logico(delegua_texto_comeca_com(s, a));
+    } else if (nome_eh(nome, "concatenar", NULL)) {
+        resultado = delegua_texto_concatenar(s, a);
     } else if (nome_eh(nome, "terminaCom", NULL)) {
         resultado = delegua_qualquer_de_logico(delegua_texto_termina_com(s, a));
     } else if (nome_eh(nome, "dividir", NULL)) {
@@ -282,8 +289,52 @@ static void* mapear_vetor(Vetor* v, void* funcao) {
     return saida;
 }
 
+static const char* NOMES_ELEMENTOS_TUPLA[][2] = {
+    {"primeiro", NULL}, {"segundo", NULL}, {"terceiro", NULL}, {"quarto", NULL}, {"quinto", NULL},
+    {"sexto", NULL},    {"setimo", "sétimo"}, {"oitavo", NULL}, {"nono", NULL},  {"decimo", "décimo"},
+};
+
+// Posição (0 a 9) de `primeiro`...`décimo`, ou -1.
+static int posicao_elemento_tupla(const char* nome) {
+    for (int i = 0; i < 10; i++) {
+        if (nome_eh(nome, NOMES_ELEMENTOS_TUPLA[i][0], NOMES_ELEMENTOS_TUPLA[i][1])) return i;
+    }
+    return -1;
+}
+
+static void falhar_tupla_imutavel(void) {
+    falhar("Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.");
+}
+
+static void* metodo_tupla(const char* nome, Vetor* t, int32_t quantidade, void** argumentos) {
+    (void)quantidade;
+    (void)argumentos;
+    if (strcmp(nome, "tamanho") == 0) return delegua_qualquer_de_inteiro(t->tamanho);
+    char mensagem[256];
+    snprintf(mensagem, sizeof mensagem, "Método '%s' não existe para valores do tipo tupla.", nome);
+    falhar(mensagem);
+    return NULL;
+}
+
 static void* metodo_vetor(const char* nome, Vetor* v, int32_t quantidade, void** argumentos) {
+    if (delegua_eh_tupla(v)) return metodo_tupla(nome, v, quantidade, argumentos);
     if (nome_eh(nome, "ordenar", NULL)) return ordenar_vetor(v, argumento(quantidade, argumentos, 0));
+    if (nome_eh(nome, "concatenar", NULL)) {
+        // Aceita vários vetores: `v.concatenar(a, b, c)`.
+        delegua_arc_reter(v);
+        void* resultado = v;
+        for (int32_t i = 0; i < quantidade; i++) {
+            if (delegua_qualquer_tipo(argumentos[i]) != DELEGUA_TIPO_VETOR) {
+                delegua_arc_liberar(resultado);
+                falhar("O método concatenar() de vetor aceita apenas vetores.");
+                return NULL;
+            }
+            void* proximo = delegua_vetor_concatenar(resultado, argumentos[i]);
+            delegua_arc_liberar(resultado);
+            resultado = proximo;
+        }
+        return resultado;
+    }
     if (nome_eh(nome, "fatiar", NULL)) {
         int32_t inicio = delegua_qualquer_para_inteiro(argumento(quantidade, argumentos, 0));
         int32_t fim = quantidade > 1 ? delegua_qualquer_para_inteiro(argumentos[1]) : 0x7fffffff;
@@ -413,6 +464,183 @@ void* delegua_qualquer_para_vetor(void* valor, int32_t disposicao) {
     return convertido;
 }
 
+void* delegua_qualquer_intervalo(void* alvo, int32_t tem_inicio, int32_t inicio, int32_t tem_fim, int32_t fim,
+                                 int32_t passo) {
+    int32_t tipo = delegua_qualquer_tipo(alvo);
+    int eh_texto = eh_textual(tipo);
+    if (!eh_texto && tipo != DELEGUA_TIPO_VETOR) {
+        falhar("Acesso por intervalo só é suportado em vetores, textos e tuplas.");
+        return NULL;
+    }
+    if (passo == 0) {
+        falhar("O passo do fatiamento não pode ser zero.");
+        return NULL;
+    }
+    int32_t tamanho = eh_texto ? delegua_texto_tamanho((const char*)alvo) : ((const Vetor*)alvo)->tamanho;
+    if (!tem_inicio) inicio = passo > 0 ? 0 : tamanho - 1;
+    else if (inicio < 0) inicio += tamanho;
+    if (!tem_fim) fim = passo > 0 ? tamanho : -1;
+    else if (fim < 0) fim += tamanho;
+
+    // Posições escolhidas, na ordem do passo (só as que existem).
+    int32_t quantidade = 0;
+    for (int64_t i = inicio; passo > 0 ? i < fim : i > fim; i += passo) {
+        if (i >= 0 && i < tamanho) quantidade++;
+    }
+    int32_t* posicoes = (int32_t*)malloc(sizeof(int32_t) * (size_t)(quantidade > 0 ? quantidade : 1));
+    int32_t n = 0;
+    for (int64_t i = inicio; passo > 0 ? i < fim : i > fim; i += passo) {
+        if (i >= 0 && i < tamanho) posicoes[n++] = (int32_t)i;
+    }
+
+    void* resultado;
+    if (eh_texto) {
+        // Os caracteres escolhidos, concatenados (cada um com 1 a 4 bytes em UTF-8).
+        size_t capacidade = 16, comprimento = 0;
+        char* bytes = (char*)malloc(capacidade);
+        for (int32_t k = 0; k < n; k++) {
+            char* caractere = delegua_texto_caractere_em((const char*)alvo, posicoes[k]);
+            size_t tam = strlen(caractere);
+            while (comprimento + tam + 1 > capacidade) capacidade *= 2;
+            bytes = (char*)realloc(bytes, capacidade);
+            memcpy(bytes + comprimento, caractere, tam);
+            comprimento += tam;
+            delegua_arc_liberar(caractere);
+        }
+        resultado = delegua_arc_texto_copiar_trecho(bytes, comprimento);
+        free(bytes);
+    } else {
+        Vetor* v = (Vetor*)alvo;
+        Vetor* saida = delegua_vetor_criar(n, v->tam_elem, delegua_vetor_elementos(v));
+        for (int32_t k = 0; k < n; k++) {
+            memcpy((char*)saida->ptr + (size_t)k * (size_t)v->tam_elem,
+                   (const char*)v->ptr + (size_t)posicoes[k] * (size_t)v->tam_elem, (size_t)v->tam_elem);
+            if (saida->gerenciado) delegua_arc_reter(((void**)saida->ptr)[k]);
+        }
+        // A fatia de uma tupla é uma tupla.
+        if (delegua_eh_tupla(v)) delegua_tupla_marcar(saida);
+        resultado = saida;
+    }
+    free(posicoes);
+    return resultado;
+}
+
+// Descrição do tipo de um valor nas mensagens de tipos compostos (descreverTipoValor do núcleo):
+// números são `número`; um vetor é `T[]` se todos os elementos têm a mesma descrição, senão `vetor`.
+static void descrever_tipo_valor(const void* valor, char* saida, size_t tamanho) {
+    int32_t tipo = delegua_qualquer_tipo(valor);
+    switch (tipo) {
+        case DELEGUA_TIPO_NULO: snprintf(saida, tamanho, "nulo"); return;
+        case DELEGUA_TIPO_NUMERO:
+        case DELEGUA_TIPO_INTEIRO: snprintf(saida, tamanho, "número"); return;
+        case DELEGUA_TIPO_LONGO: snprintf(saida, tamanho, "longo"); return;
+        case DELEGUA_TIPO_TEXTO:
+        case DELEGUA_TIPO_DESCONHECIDO: snprintf(saida, tamanho, "texto"); return;
+        case DELEGUA_TIPO_LOGICO: snprintf(saida, tamanho, "lógico"); return;
+        case DELEGUA_TIPO_DICIONARIO: snprintf(saida, tamanho, "dicionário"); return;
+        case DELEGUA_TIPO_VETOR: {
+            const Vetor* v = (const Vetor*)valor;
+            char primeiro[96] = "";
+            char atual[96];
+            int iguais = v->tamanho > 0;
+            for (int i = 0; i < v->tamanho && iguais; i++) {
+                void* elemento = elemento_vetor(v, i);
+                descrever_tipo_valor(elemento, i == 0 ? primeiro : atual, sizeof atual);
+                delegua_arc_liberar(elemento);
+                if (i > 0 && strcmp(primeiro, atual) != 0) iguais = 0;
+            }
+            if (iguais) snprintf(saida, tamanho, "%s[]", primeiro);
+            else snprintf(saida, tamanho, "vetor");
+            return;
+        }
+        default: snprintf(saida, tamanho, "objeto"); return;
+    }
+}
+
+static int tipo_vetor(const char* tipo, size_t* comprimento_elemento) {
+    size_t n = strlen(tipo);
+    if (n > 2 && strcmp(tipo + n - 2, "[]") == 0) {
+        *comprimento_elemento = n - 2;
+        return 1;
+    }
+    return 0;
+}
+
+// `valor` cabe num elemento do tipo `tipo` (valorCompativelComTipo do núcleo, para os tipos que
+// o tempo de execução distingue).
+static int elemento_compativel(const char* tipo, const void* valor) {
+    int32_t etiqueta = delegua_qualquer_tipo(valor);
+    if (etiqueta == DELEGUA_TIPO_NULO || strcmp(tipo, "qualquer") == 0) return 1;
+    size_t comprimento;
+    if (tipo_vetor(tipo, &comprimento)) {
+        if (etiqueta != DELEGUA_TIPO_VETOR) return 0;
+        char interno[96];
+        snprintf(interno, sizeof interno, "%.*s", (int)comprimento, tipo);
+        const Vetor* v = (const Vetor*)valor;
+        for (int i = 0; i < v->tamanho; i++) {
+            void* elemento = elemento_vetor(v, i);
+            int compativel = elemento_compativel(interno, elemento);
+            delegua_arc_liberar(elemento);
+            if (!compativel) return 0;
+        }
+        return 1;
+    }
+    if (nome_eh(tipo, "inteiro", NULL) || nome_eh(tipo, "número", "numero") || nome_eh(tipo, "longo", NULL)) {
+        return etiqueta == DELEGUA_TIPO_INTEIRO || etiqueta == DELEGUA_TIPO_NUMERO || etiqueta == DELEGUA_TIPO_LONGO;
+    }
+    if (nome_eh(tipo, "texto", NULL)) return eh_textual(etiqueta);
+    if (nome_eh(tipo, "lógico", "logico")) return etiqueta == DELEGUA_TIPO_LOGICO;
+    return 1;
+}
+
+// Primeiro elemento incompatível de `v` (descreverIncompatibilidadeTipoComposto do núcleo):
+// escreve a mensagem e devolve 1, ou devolve 0.
+static int descrever_incompatibilidade(const char* nome, const char* tipo_elemento, const Vetor* v,
+                                       char* mensagem, size_t tamanho) {
+    for (int i = 0; i < v->tamanho; i++) {
+        void* elemento = elemento_vetor(v, i);
+        int encontrado = 0;
+        if (!elemento_compativel(tipo_elemento, elemento)) {
+            size_t comprimento;
+            if (delegua_qualquer_tipo(elemento) == DELEGUA_TIPO_VETOR && tipo_vetor(tipo_elemento, &comprimento)) {
+                char nome_interno[160];
+                char tipo_interno[96];
+                snprintf(nome_interno, sizeof nome_interno, "%s[%d]", nome, i);
+                snprintf(tipo_interno, sizeof tipo_interno, "%.*s", (int)comprimento, tipo_elemento);
+                encontrado = descrever_incompatibilidade(nome_interno, tipo_interno, (const Vetor*)elemento, mensagem, tamanho);
+            }
+            if (!encontrado) {
+                char descricao[96];
+                descrever_tipo_valor(elemento, descricao, sizeof descricao);
+                snprintf(mensagem, tamanho, "Elementos de '%s' devem ser do tipo '%s', e não '%s' (posição %d).",
+                         nome, tipo_elemento, descricao, i);
+                encontrado = 1;
+            }
+        }
+        delegua_arc_liberar(elemento);
+        if (encontrado) return 1;
+    }
+    return 0;
+}
+
+void delegua_qualquer_verificar_vetor_tipado(void* valor, const char* tipo_elemento, const char* nome) {
+    if (delegua_qualquer_tipo(valor) != DELEGUA_TIPO_VETOR) return;
+    char mensagem[512];
+    if (descrever_incompatibilidade(nome, tipo_elemento, (const Vetor*)valor, mensagem, sizeof mensagem)) {
+        falhar(mensagem);
+    }
+}
+
+void delegua_qualquer_verificar_elemento_tipado(void* valor, const char* tipo_elemento, const char* nome) {
+    if (elemento_compativel(tipo_elemento, valor)) return;
+    char descricao[96];
+    char mensagem[512];
+    descrever_tipo_valor(valor, descricao, sizeof descricao);
+    snprintf(mensagem, sizeof mensagem, "Elementos de '%s' devem ser do tipo '%s', e não '%s'.", nome, tipo_elemento,
+             descricao);
+    falhar(mensagem);
+}
+
 void* delegua_qualquer_vetor_de_argumentos(void** argumentos, int32_t inicio, int32_t quantidade) {
     int32_t total = quantidade > inicio ? quantidade - inicio : 0;
     Vetor* vetor = delegua_vetor_criar(total, (int)sizeof(void*), 1);
@@ -456,7 +684,10 @@ void* delegua_qualquer_indice_obter(void* alvo, const void* indice) {
         Vetor* v = (Vetor*)alvo;
         int32_t i = delegua_qualquer_para_inteiro(indice);
         if (i < 0) i += v->tamanho;
-        if (i < 0 || i >= v->tamanho) return NULL;
+        if (i < 0 || i >= v->tamanho) {
+            falhar("Índice do vetor fora do intervalo.");
+            return NULL;
+        }
         return elemento_vetor(v, i);
     }
     if (tipo == DELEGUA_TIPO_DICIONARIO) {
@@ -478,9 +709,16 @@ void delegua_qualquer_indice_definir(void* alvo, const void* indice, void* valor
     int32_t tipo = delegua_qualquer_tipo(alvo);
     if (tipo == DELEGUA_TIPO_VETOR) {
         Vetor* v = (Vetor*)alvo;
+        if (delegua_eh_tupla(v)) {
+            falhar_tupla_imutavel();
+            return;
+        }
         int32_t i = delegua_qualquer_para_inteiro(indice);
         if (i < 0) i += v->tamanho;
-        if (i < 0) return;
+        if (i < 0 || i > v->tamanho) {
+            falhar("Índice do vetor fora do intervalo.");
+            return;
+        }
         void* anterior = v->gerenciado && i < v->tamanho ? ((void**)v->ptr)[i] : NULL;
         char* destino = (char*)delegua_vetor_definir_indice(v, i, v->tam_elem);
         if (!destino) return;
@@ -512,6 +750,18 @@ static void falhar_propriedade(const char* nome, int32_t tipo) {
 
 void* delegua_qualquer_propriedade_obter(void* alvo, const char* nome) {
     int32_t tipo = delegua_qualquer_tipo(alvo);
+    // `t.primeiro`...`t.décimo` em qualquer tupla, como `t[0]`...`t[9]` (Delégua 1.30).
+    if (tipo == DELEGUA_TIPO_VETOR && delegua_eh_tupla(alvo)) {
+        Vetor* t = (Vetor*)alvo;
+        int posicao = posicao_elemento_tupla(nome);
+        if (posicao < 0 || posicao >= t->tamanho) {
+            char mensagem[256];
+            snprintf(mensagem, sizeof mensagem, "A tupla possui %d elementos e não tem o elemento '%s'.", t->tamanho, nome);
+            falhar(mensagem);
+            return NULL;
+        }
+        return elemento_vetor(t, posicao);
+    }
     if (tipo == DELEGUA_TIPO_DICIONARIO) {
         void* valor = delegua_dicionario_obter((Dicionario*)alvo, nome);
         delegua_arc_reter(valor);

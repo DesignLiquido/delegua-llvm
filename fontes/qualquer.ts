@@ -369,6 +369,7 @@ const TIPOS_METODOS_QUALQUER: { [metodo: string]: string } = {
     inverter: 'qualquer',
     ordenar: 'qualquer',
     fatiar: 'qualquer',
+    concatenar: 'qualquer',
     filtrarPor: 'qualquer',
     mapear: 'qualquer',
 };
@@ -471,3 +472,37 @@ export function veracidadeQualquer(this: CompiladorLLVM, valor: llvm.Value): llv
         'qualquer_verdadeiro'
     );
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        ajustarQualquerAoTipoLlvm: typeof ajustarQualquerAoTipoLlvm;
+        converterArgumentoParaEscalar: typeof converterArgumentoParaEscalar;
+        chamarMetodoQualquer: typeof chamarMetodoQualquer;
+        definirIndiceQualquer: typeof definirIndiceQualquer;
+        obterIndiceQualquer: typeof obterIndiceQualquer;
+        converterQualquerPara: typeof converterQualquerPara;
+        ehOperandoQualquer: typeof ehOperandoQualquer;
+        embalarComoQualquer: typeof embalarComoQualquer;
+        obterDescritorQualquer: typeof obterDescritorQualquer;
+        operandoComoQualquer: typeof operandoComoQualquer;
+        operarQualquer: typeof operarQualquer;
+        veracidadeQualquer: typeof veracidadeQualquer;
+    }
+}
+
+export const membrosQualquer = {
+    ajustarQualquerAoTipoLlvm,
+    converterArgumentoParaEscalar,
+    chamarMetodoQualquer,
+    definirIndiceQualquer,
+    obterIndiceQualquer,
+    converterQualquerPara,
+    ehOperandoQualquer,
+    embalarComoQualquer,
+    obterDescritorQualquer,
+    operandoComoQualquer,
+    operarQualquer,
+    veracidadeQualquer,
+};

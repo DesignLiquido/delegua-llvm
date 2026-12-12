@@ -37,11 +37,20 @@ Vetor* delegua_vetor_mapear_texto(Vetor* v, char* (*fn)(char**));
 // Adiciona um elemento ao final do vetor. Retorna o novo tamanho.
 int delegua_vetor_adicionar(Vetor* v, void* elem, int tam_elem);
 
-// Escreve um elemento na posição `indice`, crescendo (realocando) o vetor se
-// `indice >= tamanho` atual — posições intermediárias deixadas "para trás" são
-// zeradas. Retorna um ponteiro para a posição de memória do elemento (para o
-// chamador copiar o valor nela), ou NULL em caso de erro.
+// Escreve um elemento na posição `indice`, com as regras da leitura (Delégua 1.30): índices
+// negativos contam a partir do fim, e uma posição inexistente lança "Índice do vetor fora do
+// intervalo.". A posição logo após o último elemento (`v[v.tamanho()] = x`) acrescenta, como no
+// interpretador autoaplicável (delegua-delegua). Retorna um ponteiro para a posição de memória
+// do elemento (para o chamador copiar o valor nela).
 void* delegua_vetor_definir_indice(Vetor* v, int indice, int tam_elem);
+
+// Tuplas (Delégua 1.30): vetores de `qualquer` com o descritor de tupla, imutáveis e escritos
+// entre parênteses. `delegua_tupla_marcar` transforma um vetor recém-criado em tupla.
+void delegua_tupla_marcar(Vetor* v);
+int delegua_eh_tupla(const void* v);
+
+// Lança "Índice do vetor fora do intervalo." (leitura por índice inexistente). Não retorna.
+void delegua_vetor_indice_fora_do_intervalo(void);
 
 // Remove o último elemento. Retorna o novo tamanho (-1 se já vazio).
 int delegua_vetor_remover_ultimo(Vetor* v);

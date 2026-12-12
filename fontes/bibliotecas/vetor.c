@@ -1,6 +1,7 @@
 #include "vetor.h"
 #include "numeros.h"
 #include "arc.h"
+#include "excecoes.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -85,6 +86,16 @@ static void vetor_visitar_filhos(void* payload, void (*visitante)(void*, void*),
 
 // Exportado para identificar `qualquer` em tempo de execução (qualquer.c).
 const ArcDescritor delegua_descritor_vetor = {"Vetor", vetor_destruir, vetor_visitar_filhos};
+// Tupla: o mesmo conteúdo de um vetor de `qualquer`, imutável e escrito entre parênteses.
+const ArcDescritor delegua_descritor_tupla = {"Tupla", vetor_destruir, vetor_visitar_filhos};
+
+void delegua_tupla_marcar(Vetor* v) {
+    if (v) delegua_arc_definir_descritor(v, &delegua_descritor_tupla);
+}
+
+int delegua_eh_tupla(const void* v) {
+    return v && delegua_arc_descritor(v, NULL) == &delegua_descritor_tupla;
+}
 
 // Elementos gerenciados só fazem sentido com tamanho de ponteiro.
 static int ehGerenciado(const Vetor* v) {
@@ -141,14 +152,23 @@ int delegua_vetor_adicionar(Vetor* v, void* elem, int tam_elem) {
     return novo_tam;
 }
 
+void delegua_vetor_indice_fora_do_intervalo(void) {
+    delegua_excecao_lancar(NULL, "Índice do vetor fora do intervalo.");
+}
+
 void* delegua_vetor_definir_indice(Vetor* v, int indice, int tam_elem) {
-    if (!v || indice < 0 || tam_elem <= 0) {
+    if (!v || tam_elem <= 0) {
         fprintf(stderr, "[DELEGUA ERRO] delegua_vetor_definir_indice: argumento invalido"
-                        " (v=%p, indice=%d, tam_elem=%d)\n", (void*)v, indice, tam_elem);
+                        " (v=%p, tam_elem=%d)\n", (void*)v, tam_elem);
         fflush(stderr);
         return NULL;
     }
-    if (indice >= v->tamanho) {
+    if (indice < 0) indice += v->tamanho;
+    if (indice < 0 || indice > v->tamanho) {
+        delegua_vetor_indice_fora_do_intervalo();
+        return NULL;
+    }
+    if (indice == v->tamanho) {
         int novo_tam = indice + 1;
         if (!vetor_garantir_capacidade(v, novo_tam, tam_elem)) {
             fprintf(stderr, "[DELEGUA ERRO] delegua_vetor_definir_indice: falha ao realocar"
@@ -156,9 +176,7 @@ void* delegua_vetor_definir_indice(Vetor* v, int indice, int tam_elem) {
             fflush(stderr);
             return NULL;
         }
-        /* Zera os "buracos" deixados entre o tamanho antigo e o novo índice. */
-        memset((char*)v->ptr + (size_t)v->tamanho * (size_t)tam_elem, 0,
-               (size_t)(novo_tam - v->tamanho) * (size_t)tam_elem);
+        memset((char*)v->ptr + (size_t)indice * (size_t)tam_elem, 0, (size_t)tam_elem);
         v->tamanho = novo_tam;
     }
     return (char*)v->ptr + (size_t)indice * (size_t)tam_elem;
@@ -256,6 +274,9 @@ void delegua_vetor_ordenar_com_funcao(Vetor* v, int tam_elem, int (*comparar)(co
 
 Vetor* delegua_vetor_fatiar(Vetor* v, int inicio, int fim, int tam_elem) {
     if (!v) return delegua_vetor_criar(0, tam_elem, DELEGUA_ELEMENTOS_VALORES);
+    // Limites negativos contam a partir do fim, como em `fatiar` e `v[a:b]` no interpretador.
+    if (inicio < 0) inicio += v->tamanho;
+    if (fim < 0) fim += v->tamanho;
     if (inicio < 0) inicio = 0;
     if (fim > v->tamanho) fim = v->tamanho;
     if (inicio >= fim) {

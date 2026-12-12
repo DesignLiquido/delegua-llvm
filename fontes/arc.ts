@@ -1,6 +1,7 @@
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { tipoEhPonteiro } from './ajudantes';
 import type { CompiladorLLVM } from './compilador-llvm';
+import type { VariavelEscopo } from './variavel-escopo';
 
 /**
  * Emissão de operações ARC (ver bibliotecas/arc.h) no IR gerado. Implementado como mixin de
@@ -44,7 +45,7 @@ export function emitirArcLiberar(this: CompiladorLLVM, valor: llvm.Value): void 
 }
 
 /**
- * Descritor ARC (`ArcDescritor { nome, destrutor, visitar_filhos }`) de uma classe Delégua,
+ * Descritor ARC (`ArcDescritor { nome, destrutor, visitar_filhos, para_texto }`) de uma classe Delégua,
  * criado na primeira instanciação, quando o layout (inclusive campos herdados) já é conhecido.
  * O destrutor gerado `__destrutor_<Classe>(ptr)` libera cada campo gerenciado.
  */
@@ -123,7 +124,20 @@ export function obterDescritorArcClasse(this: CompiladorLLVM, nomeClasse: string
         visitante = funcaoVisitar;
     }
 
-    const tipoDescritor = llvm.StructType.get(this.contexto, [ptr, ptr, ptr]);
+    // Representação textual do objeto: função auxiliar `__para_texto_<Classe>`, cujo corpo é
+    // gerado no fim (preencherParaTextoClasses), quando os métodos já existem. Chama o
+    // `paraTexto()` da classe (ou de um ancestral) ou, sem ele, devolve a representação do
+    // interpretador (`<[ Classe métodos=[...] propriedades=[...] ]>`).
+    const funcaoParaTexto = llvm.Function.Create(
+        llvm.FunctionType.get(ptr, [ptr], false),
+        llvm.GlobalValue.LinkageTypes.InternalLinkage,
+        `__para_texto_${nomeClasse}`,
+        this.modulo
+    );
+    this.funcoesParaTextoClasse.set(nomeClasse, funcaoParaTexto);
+    const paraTexto: llvm.Constant = funcaoParaTexto;
+
+    const tipoDescritor = llvm.StructType.get(this.contexto, [ptr, ptr, ptr, ptr]);
     const descritor = new llvm.GlobalVariable(
         this.modulo,
         tipoDescritor,
@@ -133,11 +147,22 @@ export function obterDescritorArcClasse(this: CompiladorLLVM, nomeClasse: string
             this.literalTextoArc(nomeClasse) as unknown as llvm.Constant,
             destrutor,
             visitante,
+            paraTexto,
         ]),
         `__arc_desc_${nomeClasse}`
     );
     this.descritoresArcClasse.set(nomeClasse, descritor);
     return descritor;
+}
+
+/** A classe ou um ancestral declara o método. */
+export function classeDefineMetodo(this: CompiladorLLVM, nomeClasse: string, metodo: string): boolean {
+    let atual: string | undefined = nomeClasse;
+    while (atual) {
+        if (this.metodosClasse.get(atual)?.has(metodo)) return true;
+        atual = this.superClasses.get(atual);
+    }
+    return false;
 }
 
 // Novo objeto ARC (+1, memória zerada) com o descritor da classe.
@@ -181,6 +206,8 @@ export interface QuadroArc {
     // Instrução morta no início do corpo (depois das allocas): ponto onde o quadro de limpeza
     // é montado e empilhado ao finalizar, se o programa usar exceções (Fase 3).
     ancora: llvm.Instruction | null;
+    // Retorno anotado `texto`: um `caractere` devolvido vira texto (emitirRetorno).
+    retornoTexto?: boolean;
 }
 
 // Abre o quadro da função cujo corpo começa a ser emitido. As funções são compiladas de forma
@@ -233,6 +260,43 @@ export function armazenarVariavelArc(this: CompiladorLLVM, slot: llvm.Value, val
     // (o ponto de entrada o libera ao terminar; ver globais.ts).
     if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
     this.atribuirDonoArc(slot, valor);
+}
+
+/**
+ * Grava o valor recebido por um parâmetro no seu slot local dono. Parâmetro `texto` que recebe
+ * um `caractere` guarda uma cópia como texto, como o interpretador (o tipo só é conhecido em
+ * tempo de execução: `caractere` é normalizado para `texto` na compilação).
+ */
+export function armazenarParametroArc(
+    this: CompiladorLLVM,
+    slot: llvm.Value,
+    valor: llvm.Value,
+    parametro: VariavelEscopo
+): void {
+    const quadro = this.quadroArcAtual();
+    if (!parametro.converteCaractere || !quadro || !tipoEhPonteiro(valor.getType())) {
+        this.armazenarVariavelArc(slot, valor, parametro.tipo ?? 'qualquer');
+        return;
+    }
+    if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
+    const ptr = this.montador.getPtrTy();
+    this.montador.CreateCall(funcaoArc(this, 'delegua_arc_atribuir_texto', [ptr, ptr]), [slot, valor]);
+}
+
+/**
+ * Valor a guardar onde a anotação é `texto` (variável, atribuição, retorno): um `caractere` vira
+ * uma cópia como texto. O resultado (+1) é um temporário, que quem guarda o valor assume: o
+ * gancho de CreateCall (instalarRastreamentoArc) já o registra, como todo `delegua_*` que
+ * devolve ponteiro.
+ */
+export function textoSemCaractere(this: CompiladorLLVM, valor: llvm.Value): llvm.Value {
+    if (!this.quadroArcAtual() || !valor || !tipoEhPonteiro(valor.getType())) return valor;
+    const ptr = this.montador.getPtrTy();
+    return this.montador.CreateCall(
+        this.obterFuncaoRuntime('delegua_texto_sem_caractere', ptr, [ptr]),
+        [valor],
+        'texto_sem_caractere'
+    );
 }
 
 // Verdadeiro se `slot` é uma variável local dona de referência na função atual, ou um global
@@ -542,4 +606,99 @@ export function atribuirDonoArc(this: CompiladorLLVM, slot: llvm.Value, valor: l
         return;
     }
     this.emitirArcAtribuir(slot, valor);
+}
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        tipoGerenciadoArc: typeof tipoGerenciadoArc;
+        emitirArcReter: typeof emitirArcReter;
+        emitirArcLiberar: typeof emitirArcLiberar;
+        emitirArcAtribuir: typeof emitirArcAtribuir;
+        obterDescritorArcClasse: typeof obterDescritorArcClasse;
+        alocarObjetoArc: typeof alocarObjetoArc;
+        iniciarQuadroArc: typeof iniciarQuadroArc;
+        quadroArcAtual: typeof quadroArcAtual;
+        registrarRetornoArc: typeof registrarRetornoArc;
+        encerrarQuadroArc: typeof encerrarQuadroArc;
+        retornoPonteiroEhProprio: typeof retornoPonteiroEhProprio;
+        registrarFuncaoDeleguaArc: typeof registrarFuncaoDeleguaArc;
+        instalarRastreamentoArc: typeof instalarRastreamentoArc;
+        registrarTemporarioArc: typeof registrarTemporarioArc;
+        liberarTemporariosInstrucaoArc: typeof liberarTemporariosInstrucaoArc;
+        armazenarVariavelArc: typeof armazenarVariavelArc;
+        armazenarParametroArc: typeof armazenarParametroArc;
+        textoSemCaractere: typeof textoSemCaractere;
+        slotEhDonoArc: typeof slotEhDonoArc;
+        armazenarCampoArc: typeof armazenarCampoArc;
+        consumirTemporarioArc: typeof consumirTemporarioArc;
+        entrarInstrucaoArc: typeof entrarInstrucaoArc;
+        sairInstrucaoArc: typeof sairInstrucaoArc;
+        liberarTodosTemporariosArc: typeof liberarTodosTemporariosArc;
+        atribuirDonoArc: typeof atribuirDonoArc;
+        reterRetornoArc: typeof reterRetornoArc;
+        finalizarQuadrosArc: typeof finalizarQuadrosArc;
+    }
+}
+
+export const membrosArc = {
+    tipoGerenciadoArc,
+    emitirArcReter,
+    emitirArcLiberar,
+    emitirArcAtribuir,
+    obterDescritorArcClasse,
+    alocarObjetoArc,
+    iniciarQuadroArc,
+    quadroArcAtual,
+    registrarRetornoArc,
+    encerrarQuadroArc,
+    retornoPonteiroEhProprio,
+    registrarFuncaoDeleguaArc,
+    instalarRastreamentoArc,
+    registrarTemporarioArc,
+    liberarTemporariosInstrucaoArc,
+    armazenarVariavelArc,
+    armazenarParametroArc,
+    textoSemCaractere,
+    slotEhDonoArc,
+    armazenarCampoArc,
+    consumirTemporarioArc,
+    entrarInstrucaoArc,
+    sairInstrucaoArc,
+    liberarTodosTemporariosArc,
+    atribuirDonoArc,
+    reterRetornoArc,
+    finalizarQuadrosArc,
+};
+
+/**
+ * Fim de instrução: libera os temporários ARC da instrução (Fase 2.3). Envolve os visitantes
+ * das instruções simples; instruções compostas (se, enquanto, para...) não entram aqui: as
+ * instruções internas liberam os temporários pendentes, inclusive os da condição.
+ * Chamado uma vez, no fim de compilador-llvm.ts, depois da instalação dos mixins.
+ */
+export function instalarFimDeInstrucaoArc(classe: typeof CompiladorLLVM): void {
+    for (const nomeVisitante of [
+        'visitarDeclaracaoDeExpressao',
+        'visitarDeclaracaoVar',
+        'visitarDeclaracaoConst',
+        'visitarDeclaracaoVarMultiplo',
+        'visitarDeclaracaoConstMultiplo',
+        'visitarDeclaracaoEscreva',
+        'visitarDeclaracaoEscrevaMesmaLinha',
+    ] as const) {
+        const original = classe.prototype[nomeVisitante] as (...argumentos: unknown[]) => Promise<unknown>;
+        (classe.prototype as any)[nomeVisitante] = async function (this: CompiladorLLVM, ...argumentos: unknown[]) {
+            // O quadro de entrada é o mesmo da saída (funções aninhadas abrem e fecham o seu dentro).
+            this.entrarInstrucaoArc();
+            try {
+                const resultado = await original.apply(this, argumentos);
+                this.liberarTemporariosInstrucaoArc();
+                return resultado;
+            } finally {
+                this.sairInstrucaoArc();
+            }
+        };
+    }
 }

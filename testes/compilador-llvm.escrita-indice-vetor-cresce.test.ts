@@ -13,8 +13,9 @@ import { CompiladorLLVM } from '../fontes/compilador-llvm';
 // (ver docs/estagios/estagio-0.md nesse repositório).
 //
 // Corrigido adicionando `delegua_vetor_definir_indice` (bibliotecas/vetor.c),
-// que realoca e zera os "buracos" quando `indice >= tamanho`, e usando-a no
-// lugar do GEP cru no caminho de escrita por índice.
+// usada no lugar do GEP cru no caminho de escrita por índice. Desde Delégua 1.30,
+// ela segue as regras da leitura: só acrescenta quando `indice == tamanho`
+// (empilhar), e lança "Índice do vetor fora do intervalo." além disso.
 describe('Compilador - Escrita por índice em vetor cresce o buffer', () => {
     it('chama delegua_vetor_definir_indice em vez de um GEP cru sobre o ponteiro de elementos', async () => {
         const compilador = new CompiladorLLVM();

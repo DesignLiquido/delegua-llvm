@@ -24,8 +24,14 @@ const ARC_MAGIA = 0xa4c0de1a;
  * literal tem cabeçalho ARC válido (rc < 0: reter/liberar não fazem nada) e continua sendo um
  * `char*` comum para printf e FFI. Deduplicado por conteúdo no módulo.
  */
-export function literalTextoArc(this: CompiladorLLVM, valor: string): llvm.Value {
-    const existente = this.cacheLiteraisTextoArc.get(valor);
+export function literalTextoArc(
+    this: CompiladorLLVM,
+    valor: string,
+    descritor: 'delegua_descritor_texto' | 'delegua_descritor_caractere' = 'delegua_descritor_texto'
+): llvm.Value {
+    // Caracteres (`'a'`) e textos (`"a"`) iguais são globais diferentes: o descritor os distingue.
+    const chaveCache = descritor === 'delegua_descritor_texto' ? valor : `\u0000caractere:${valor}`;
+    const existente = this.cacheLiteraisTextoArc.get(chaveCache);
     if (existente) return existente;
 
     const i32 = llvm.Type.getInt32Ty(this.contexto);
@@ -36,7 +42,7 @@ export function literalTextoArc(this: CompiladorLLVM, valor: string): llvm.Value
         ConstantInt.get(this.contexto, new APInt(32, -1, true)),
         ConstantInt.get(this.contexto, new APInt(32, ARC_MAGIA)),
         // Descritor de texto: identifica o literal quando guardado como `qualquer`.
-        this.obterDescritorQualquer('delegua_descritor_texto') as unknown as llvm.Constant,
+        this.obterDescritorQualquer(descritor) as unknown as llvm.Constant,
         bytes,
     ]);
     const global = new llvm.GlobalVariable(
@@ -55,7 +61,7 @@ export function literalTextoArc(this: CompiladorLLVM, valor: string): llvm.Value
         [zero, ConstantInt.get(this.contexto, new APInt(32, 3)), zero],
         'texto_arc'
     );
-    this.cacheLiteraisTextoArc.set(valor, endereco);
+    this.cacheLiteraisTextoArc.set(chaveCache, endereco);
     return endereco;
 }
 
@@ -234,6 +240,18 @@ export async function chamarMetodoTexto(
                 : ConstantInt.get(this.contexto, new APInt(32, 0));
             const funcao = this.obterFuncaoRuntime('delegua_texto_encontrar', i32, [ptr, ptr, i32]);
             return this.montador.CreateCall(funcao, [strPtr, sub, inicio]);
+        }
+
+        case 'fatiar': {
+            // fatiar(inicio, fim?) → texto; limites negativos contam a partir do fim.
+            const inicio = argumentos[0]
+                ? await this.carregarArgumentoInteiro(argumentos[0])
+                : ConstantInt.get(this.contexto, new APInt(32, 0));
+            const fim = argumentos[1]
+                ? await this.carregarArgumentoInteiro(argumentos[1])
+                : ConstantInt.get(this.contexto, new APInt(32, 0x7fffffff));
+            const funcao = this.obterFuncaoRuntime('delegua_texto_fatiar', ptr, [ptr, i32, i32]);
+            return this.montador.CreateCall(funcao, [strPtr, inicio, fim], 'texto_fatia');
         }
 
         case 'encontrarUltimo':
@@ -467,3 +485,39 @@ export function caractereDeTexto(this: CompiladorLLVM, textoPtr: llvm.Value, ind
     const funcao = this.obterFuncaoRuntime('delegua_texto_caractere_em', ptr, [ptr, this.montador.getInt32Ty()]);
     return this.montador.CreateCall(funcao, [textoPtr, indice], 'texto_caractere');
 }
+
+// Membros deste arquivo em CompiladorLLVM: tipos (abaixo) e instalação no protótipo
+// (Object.assign no fim de compilador-llvm.ts).
+declare module './compilador-llvm' {
+    interface CompiladorLLVM {
+        obterLiteralTextoSeguro: typeof obterLiteralTextoSeguro;
+        literalTextoArc: typeof literalTextoArc;
+        garantirPonteiroTextoNaoNulo: typeof garantirPonteiroTextoNaoNulo;
+        textoDeLogico: typeof textoDeLogico;
+        textoParaExibir: typeof textoParaExibir;
+        normalizarOperandoParaTextoSeguro: typeof normalizarOperandoParaTextoSeguro;
+        chamarMetodoTexto: typeof chamarMetodoTexto;
+        chamarFuncaoTexto: typeof chamarFuncaoTexto;
+        caractereDeTexto: typeof caractereDeTexto;
+        tamanhoDeTexto: typeof tamanhoDeTexto;
+        parsearTemplateString: typeof parsearTemplateString;
+        resolverTextoInterpolado: typeof resolverTextoInterpolado;
+        buscarFormatoLeia: typeof buscarFormatoLeia;
+    }
+}
+
+export const membrosTexto = {
+    obterLiteralTextoSeguro,
+    literalTextoArc,
+    garantirPonteiroTextoNaoNulo,
+    textoDeLogico,
+    textoParaExibir,
+    normalizarOperandoParaTextoSeguro,
+    chamarMetodoTexto,
+    chamarFuncaoTexto,
+    caractereDeTexto,
+    tamanhoDeTexto,
+    parsearTemplateString,
+    resolverTextoInterpolado,
+    buscarFormatoLeia,
+};

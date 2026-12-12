@@ -134,7 +134,7 @@ static void rastro_relatar(void) {
         ArcCabecalho* c = rastro[i].cabecalho;
         const char* nome = c->tipo && c->tipo->nome ? c->tipo->nome : "?";
         fprintf(stderr, "[DELEGUA ARC] viva #%lld %s rc=%d", (long long)rastro[i].ordem, nome, (int)c->rc);
-        if (c->tipo == &delegua_descritor_texto) fprintf(stderr, " \"%.60s\"", (const char*)payload_de(c));
+        if (c->tipo == &delegua_descritor_texto || c->tipo == &delegua_descritor_caractere) fprintf(stderr, " \"%.60s\"", (const char*)payload_de(c));
         fprintf(stderr, "\n");
     }
     if (vivas > limite) fprintf(stderr, "[DELEGUA ARC] ... e mais %lld\n", (long long)(vivas - limite));
@@ -168,10 +168,16 @@ static ArcCabecalho* cabecalho_valido(const void* p) {
 }
 
 const ArcDescritor delegua_descritor_texto = {"texto", NULL, NULL};
+const ArcDescritor delegua_descritor_caractere = {"caractere", NULL, NULL};
 const ArcDescritor delegua_descritor_numero = {"número", NULL, NULL};
 const ArcDescritor delegua_descritor_inteiro = {"inteiro", NULL, NULL};
 const ArcDescritor delegua_descritor_longo = {"longo", NULL, NULL};
 const ArcDescritor delegua_descritor_logico = {"lógico", NULL, NULL};
+
+void delegua_arc_definir_descritor(void* p, const ArcDescritor* descritor) {
+    ArcCabecalho* c = cabecalho_valido(p);
+    if (c) c->tipo = descritor;
+}
 
 const ArcDescritor* delegua_arc_descritor(const void* p, int* gerenciado) {
     ArcCabecalho* c = cabecalho_valido(p);
@@ -200,7 +206,9 @@ void delegua_texto_esquecer(const void* texto); // texto.c
 
 static void desalocar(ArcCabecalho* c) {
     // Texto liberado: o índice de caracteres guardado para o endereço deixa de valer.
-    if (c->tipo == &delegua_descritor_texto) delegua_texto_esquecer(payload_de(c));
+    if (c->tipo == &delegua_descritor_texto || c->tipo == &delegua_descritor_caractere) {
+        delegua_texto_esquecer(payload_de(c));
+    }
     // Apaga a magia: um uso após a liberação deixa de ser reconhecido como gerenciado.
     // `volatile`: sem ele, o otimizador remove escritas feitas logo antes de `free`.
     *(volatile uint32_t*)&c->magia = 0;
@@ -621,6 +629,23 @@ void delegua_arc_atribuir(void** slot, void* novo) {
     delegua_arc_liberar(antigo);
 }
 
+void delegua_arc_atribuir_texto(void** slot, void* novo) {
+    if (!slot) return;
+    if (!delegua_eh_caractere(novo)) {
+        delegua_arc_atribuir(slot, novo);
+        return;
+    }
+    void* antigo = *slot;
+    *slot = delegua_arc_texto_copiar((const char*)novo);
+    delegua_arc_liberar(antigo);
+}
+
+void* delegua_texto_sem_caractere(void* p) {
+    if (delegua_eh_caractere(p)) return delegua_arc_texto_copiar((const char*)p);
+    delegua_arc_reter(p);
+    return p;
+}
+
 int delegua_arc_eh_gerenciado(const void* p) {
     return cabecalho_valido(p) != NULL;
 }
@@ -632,6 +657,18 @@ int32_t delegua_arc_contagem(const void* p) {
 
 char* delegua_arc_texto_criar(size_t tamanho) {
     return (char*)delegua_arc_alocar(tamanho + 1, &delegua_descritor_texto);
+}
+
+char* delegua_arc_caractere_criar(const char* s) {
+    size_t tamanho = s ? strlen(s) : 0;
+    char* copia = (char*)delegua_arc_alocar(tamanho + 1, &delegua_descritor_caractere);
+    if (tamanho > 0) memcpy(copia, s, tamanho);
+    copia[tamanho] = '\0';
+    return copia;
+}
+
+int delegua_eh_caractere(const void* p) {
+    return p && delegua_arc_descritor(p, NULL) == &delegua_descritor_caractere;
 }
 
 char* delegua_arc_texto_copiar_trecho(const char* s, size_t tamanho) {
