@@ -59,4 +59,41 @@ descreverComClang('Compilador - caractere (execução)', () => {
             'caractere',
         ]);
     });
+
+    it('caractere passado a parâmetro texto vira texto; parâmetro caractere ou sem tipo o mantém', async () => {
+        const linhas = await compilarEExecutar('caractere-parametro-texto', [
+            'funcao f(t: texto) {',
+            '    escreva(tipo de t, [t])',
+            '    retorna t',
+            '}',
+            "escreva(tipo de f('a'))",
+            "var c = 'b'",
+            'f(c)',
+            'escreva(tipo de c)',
+            "funcao semTipo(x) { escreva(tipo de x) }",
+            "semTipo('z')",
+            "funcao comCaractere(x: caractere) { escreva(tipo de x) }",
+            "comCaractere('y')",
+            'classe K {',
+            '    metodo(t: texto) { escreva(tipo de t) }',
+            '}',
+            "K().metodo('q')",
+            "funcao comPadrao(t: texto = 'd') { escreva(tipo de t) }",
+            'comPadrao()',
+            'var anonima = funcao(t: texto) { retorna funcao() { retorna tipo de t } }',
+            "escreva(anonima('e')())",
+        ]);
+
+        expect(linhas).toEqual([
+            'texto ["a"]',
+            'texto',
+            'texto ["b"]',
+            'caractere',
+            'caractere',
+            'caractere',
+            'texto',
+            'texto',
+            'texto',
+        ]);
+    });
 });

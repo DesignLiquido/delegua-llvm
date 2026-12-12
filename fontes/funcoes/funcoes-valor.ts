@@ -127,7 +127,8 @@ function parametroEhPonteiroDuplo(this: CompiladorLLVM, variavel: VariavelEscopo
 /**
  * Parâmetros reatribuídos no corpo ganham um slot local, dono de uma referência própria. Sem
  * ele, a atribuição gravaria no slot de quem chamou (mudando a variável de quem chamou e sem
- * ninguém para liberar o valor novo) ou, em escalares, não teria onde gravar.
+ * ninguém para liberar o valor novo) ou, em escalares, não teria onde gravar. Parâmetros
+ * `texto` sempre ganham o slot: um `caractere` recebido vira texto (armazenarParametroArc).
  */
 function copiarParametrosReatribuidos(this: CompiladorLLVM, corpo: unknown): void {
     const reatribuidos = coletarNomesReatribuidos(corpo);
@@ -135,7 +136,7 @@ function copiarParametrosReatribuidos(this: CompiladorLLVM, corpo: unknown): voi
     for (const [nome, variavel] of this.pilhaVariaveisEscopo.topoDaPilha()) {
         const original: llvm.Value | undefined = variavel?.variavelLlvm;
         const construtor: unknown = original?.constructor;
-        if (!reatribuidos.has(nome) || construtor !== llvm.Argument) continue;
+        if (!(reatribuidos.has(nome) || variavel.converteCaractere) || construtor !== llvm.Argument) continue;
         const slot = this.criarAllocaNoBlocoEntrada(original.getType(), nome, true);
         let valor: llvm.Value = original;
         if (parametroEhPonteiroDuplo.call(this, variavel)) {
@@ -148,7 +149,7 @@ function copiarParametrosReatribuidos(this: CompiladorLLVM, corpo: unknown): voi
             const origem = this.montador.CreateSelect(omitido, slot, original, `${nome}_origem`);
             valor = this.montador.CreateLoad(ptr, origem, `${nome}_valor`);
         }
-        if (tipoEhPonteiro(valor.getType())) this.armazenarVariavelArc(slot, valor, variavel.tipo ?? 'qualquer');
+        if (tipoEhPonteiro(valor.getType())) this.armazenarParametroArc(slot, valor, variavel);
         else this.montador.CreateStore(valor, slot);
         variavel.variavelLlvm = slot;
     }
@@ -211,7 +212,8 @@ export function iniciarCapturasCorpo(this: CompiladorLLVM, corpo: unknown): void
                   ? this.montador.CreateLoad(this.montador.getPtrTy(), original, `${nome}_capturado`)
                   : original;
         if (tipoEhPonteiro(valor.getType())) {
-            this.armazenarVariavelArc(slot, valor, variavel.tipo ?? 'qualquer');
+            if (construtor === llvm.Argument) this.armazenarParametroArc(slot, valor, variavel);
+            else this.armazenarVariavelArc(slot, valor, variavel.tipo ?? 'qualquer');
         } else {
             this.montador.CreateStore(valor, slot);
         }
@@ -355,7 +357,7 @@ export async function criarValorFuncaoAnonima(this: CompiladorLLVM, construto: F
     construto.parametros.forEach((parametro, indice) => {
         mapa.set(
             parametro.nome.lexema,
-            new VariavelEscopo(funcao.getArg(indice + 1), undefined, tiposParametros[indice])
+            VariavelEscopo.deParametro(funcao.getArg(indice + 1), parametro, tiposParametros[indice])
         );
     });
     this.capturasPendentes = capturas.map((captura, indice) => ({ nome: captura.nome, tipo: captura.tipo, indice }));

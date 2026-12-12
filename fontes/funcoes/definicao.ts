@@ -38,11 +38,7 @@ export async function compilarDeclaracaoDefinicaoFuncao(this: CompiladorLLVM, de
     // objeto LLVM da função é criado.
     for (const [indice, parametro] of declaracao.funcao.parametros.entries()) {
         // Parâmetro sem tipo é `qualquer` (ptr*, valor etiquetado): todo uso deve concordar.
-        const variavelEscopo = new VariavelEscopo(
-            objetoLlvmFuncao.getArg(indice),
-            undefined,
-            parametro.tipoDado ?? 'qualquer'
-        );
+        const variavelEscopo = VariavelEscopo.deParametro(objetoLlvmFuncao.getArg(indice), parametro);
         mapaVariaveis.set(parametro.nome.lexema, variavelEscopo);
     }
 

@@ -1,6 +1,7 @@
 import llvm, { APInt, ConstantInt } from '@designliquido/llvm-bindings';
 import { tipoEhPonteiro } from './ajudantes';
 import type { CompiladorLLVM } from './compilador-llvm';
+import type { VariavelEscopo } from './variavel-escopo';
 
 /**
  * Emissão de operações ARC (ver bibliotecas/arc.h) no IR gerado. Implementado como mixin de
@@ -257,6 +258,27 @@ export function armazenarVariavelArc(this: CompiladorLLVM, slot: llvm.Value, val
     // (o ponto de entrada o libera ao terminar; ver globais.ts).
     if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
     this.atribuirDonoArc(slot, valor);
+}
+
+/**
+ * Grava o valor recebido por um parâmetro no seu slot local dono. Parâmetro `texto` que recebe
+ * um `caractere` guarda uma cópia como texto, como o interpretador (o tipo só é conhecido em
+ * tempo de execução: `caractere` é normalizado para `texto` na compilação).
+ */
+export function armazenarParametroArc(
+    this: CompiladorLLVM,
+    slot: llvm.Value,
+    valor: llvm.Value,
+    parametro: VariavelEscopo
+): void {
+    const quadro = this.quadroArcAtual();
+    if (!parametro.converteCaractere || !quadro || !tipoEhPonteiro(valor.getType())) {
+        this.armazenarVariavelArc(slot, valor, parametro.tipo ?? 'qualquer');
+        return;
+    }
+    if (!quadro.slots.includes(slot) && !this.globaisArc.has(slot)) quadro.slots.push(slot);
+    const ptr = this.montador.getPtrTy();
+    this.montador.CreateCall(funcaoArc(this, 'delegua_arc_atribuir_texto', [ptr, ptr]), [slot, valor]);
 }
 
 // Verdadeiro se `slot` é uma variável local dona de referência na função atual, ou um global
@@ -588,6 +610,7 @@ declare module './compilador-llvm' {
         registrarTemporarioArc: typeof registrarTemporarioArc;
         liberarTemporariosInstrucaoArc: typeof liberarTemporariosInstrucaoArc;
         armazenarVariavelArc: typeof armazenarVariavelArc;
+        armazenarParametroArc: typeof armazenarParametroArc;
         slotEhDonoArc: typeof slotEhDonoArc;
         armazenarCampoArc: typeof armazenarCampoArc;
         consumirTemporarioArc: typeof consumirTemporarioArc;
@@ -617,6 +640,7 @@ export const membrosArc = {
     registrarTemporarioArc,
     liberarTemporariosInstrucaoArc,
     armazenarVariavelArc,
+    armazenarParametroArc,
     slotEhDonoArc,
     armazenarCampoArc,
     consumirTemporarioArc,

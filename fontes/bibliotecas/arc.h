@@ -81,6 +81,9 @@ void delegua_arc_liberar(void* p);
 
 // *slot = novo, retendo `novo` antes de liberar o valor anterior (seguro com *slot == novo).
 void delegua_arc_atribuir(void** slot, void* novo);
+// Como delegua_arc_atribuir, para parâmetros `texto`: um `caractere` vira uma cópia como texto
+// (+1, dona do slot), como o interpretador faz ao passar um caractere a um parâmetro `texto`.
+void delegua_arc_atribuir_texto(void** slot, void* novo);
 
 // 1 se `p` tem cabeçalho ARC válido (inclui imortais), 0 caso contrário.
 int delegua_arc_eh_gerenciado(const void* p);

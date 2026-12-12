@@ -101,6 +101,11 @@ export function normalizarTiposReais(raiz: unknown): void {
             if (typeof valor === 'string') {
                 if (chave.startsWith('tipo') && padraoTipoReal.test(valor)) {
                     padraoTipoReal.lastIndex = 0;
+                    // Parâmetro `caractere`: continua aceitando o caractere como está (ver
+                    // VariavelEscopo.converteCaractere), ao contrário do parâmetro `texto`.
+                    if (chave === 'tipoDado' && valor === 'caractere') {
+                        (atual as Record<string, unknown>).declaradoComoCaractere = true;
+                    }
                     (atual as Record<string, unknown>)[chave] = normalizarTipoReal(valor);
                 }
                 padraoTipoReal.lastIndex = 0;

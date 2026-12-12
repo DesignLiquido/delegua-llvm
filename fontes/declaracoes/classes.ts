@@ -195,7 +195,7 @@ export async function compilarDeclaracaoClasse(this: CompiladorLLVM, declaracao:
         for (const [indice, parametro] of metodo.funcao.parametros.entries()) {
             const argLlvm = objetoLlvmFuncao.getArg(indice + 1);
             // Parâmetro sem tipo é `qualquer` (ptr*, valor etiquetado).
-            mapaVariaveis.set(parametro.nome.lexema, new VariavelEscopo(argLlvm, undefined, parametro.tipoDado ?? 'qualquer'));
+            mapaVariaveis.set(parametro.nome.lexema, VariavelEscopo.deParametro(argLlvm, parametro));
         }
 
         this.pilhaVariaveisEscopo.empilhar(mapaVariaveis);
