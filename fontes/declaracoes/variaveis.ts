@@ -353,15 +353,23 @@ export async function compilarDeclaracaoVarMultiplo(this: CompiladorLLVM, declar
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoVar: typeof compilarDeclaracaoVar;
+        visitarDeclaracaoVar: typeof compilarDeclaracaoVar;
         compilarDeclaracaoConst: typeof compilarDeclaracaoConst;
+        visitarDeclaracaoConst: typeof compilarDeclaracaoConst;
         compilarDeclaracaoConstMultiplo: typeof compilarDeclaracaoConstMultiplo;
+        visitarDeclaracaoConstMultiplo: typeof compilarDeclaracaoConstMultiplo;
         compilarDeclaracaoVarMultiplo: typeof compilarDeclaracaoVarMultiplo;
+        visitarDeclaracaoVarMultiplo: typeof compilarDeclaracaoVarMultiplo;
     }
 }
 
 export const membrosVariaveis = {
     compilarDeclaracaoVar,
+    visitarDeclaracaoVar: compilarDeclaracaoVar,
     compilarDeclaracaoConst,
+    visitarDeclaracaoConst: compilarDeclaracaoConst,
     compilarDeclaracaoConstMultiplo,
+    visitarDeclaracaoConstMultiplo: compilarDeclaracaoConstMultiplo,
     compilarDeclaracaoVarMultiplo,
+    visitarDeclaracaoVarMultiplo: compilarDeclaracaoVarMultiplo,
 };

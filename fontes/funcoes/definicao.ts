@@ -309,19 +309,25 @@ export async function compilarExpressaoFuncaoConstruto(this: CompiladorLLVM, exp
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
+        visitarDeclaracaoDefinicaoFuncao: typeof compilarDeclaracaoDefinicaoFuncao;
         declararPrototipoFuncao: typeof declararPrototipoFuncao;
         compilarCorpoFuncao: typeof compilarCorpoFuncao;
         inferirTipoRetornoCorpo: typeof inferirTipoRetornoCorpo;
         compilarExpressaoRetornar: typeof compilarExpressaoRetornar;
+        visitarExpressaoRetornar: typeof compilarExpressaoRetornar;
         compilarExpressaoFuncaoConstruto: typeof compilarExpressaoFuncaoConstruto;
+        visitarExpressaoFuncaoConstruto: typeof compilarExpressaoFuncaoConstruto;
     }
 }
 
 export const membrosDefinicao = {
     compilarDeclaracaoDefinicaoFuncao,
+    visitarDeclaracaoDefinicaoFuncao: compilarDeclaracaoDefinicaoFuncao,
     declararPrototipoFuncao,
     compilarCorpoFuncao,
     inferirTipoRetornoCorpo,
     compilarExpressaoRetornar,
+    visitarExpressaoRetornar: compilarExpressaoRetornar,
     compilarExpressaoFuncaoConstruto,
+    visitarExpressaoFuncaoConstruto: compilarExpressaoFuncaoConstruto,
 };

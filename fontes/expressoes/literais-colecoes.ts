@@ -205,15 +205,21 @@ export async function compilarExpressaoListaCompreensao(this: CompiladorLLVM, li
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoVetor: typeof compilarExpressaoVetor;
+        visitarExpressaoVetor: typeof compilarExpressaoVetor;
         elementosVetorSaoQualquer: typeof elementosVetorSaoQualquer;
         compilarExpressaoDicionario: typeof compilarExpressaoDicionario;
+        visitarExpressaoDicionario: typeof compilarExpressaoDicionario;
         compilarExpressaoListaCompreensao: typeof compilarExpressaoListaCompreensao;
+        visitarExpressaoListaCompreensao: typeof compilarExpressaoListaCompreensao;
     }
 }
 
 export const membrosLiteraisColecoes = {
     compilarExpressaoVetor,
+    visitarExpressaoVetor: compilarExpressaoVetor,
     elementosVetorSaoQualquer,
     compilarExpressaoDicionario,
+    visitarExpressaoDicionario: compilarExpressaoDicionario,
     compilarExpressaoListaCompreensao,
+    visitarExpressaoListaCompreensao: compilarExpressaoListaCompreensao,
 };

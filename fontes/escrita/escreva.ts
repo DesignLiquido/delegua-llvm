@@ -203,7 +203,9 @@ export function formatoNumericoPeloTipoLlvm(this: CompiladorLLVM, tipo: llvm.Typ
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoEscreva: typeof compilarDeclaracaoEscreva;
+        visitarDeclaracaoEscreva: typeof compilarDeclaracaoEscreva;
         compilarDeclaracaoEscrevaMesmaLinha: typeof compilarDeclaracaoEscrevaMesmaLinha;
+        visitarDeclaracaoEscrevaMesmaLinha: typeof compilarDeclaracaoEscrevaMesmaLinha;
         ehLeituraDeDicionario: typeof ehLeituraDeDicionario;
         formatoNumericoPeloTipoLlvm: typeof formatoNumericoPeloTipoLlvm;
     }
@@ -211,7 +213,9 @@ declare module '../compilador-llvm' {
 
 export const membrosEscreva = {
     compilarDeclaracaoEscreva,
+    visitarDeclaracaoEscreva: compilarDeclaracaoEscreva,
     compilarDeclaracaoEscrevaMesmaLinha,
+    visitarDeclaracaoEscrevaMesmaLinha: compilarDeclaracaoEscrevaMesmaLinha,
     ehLeituraDeDicionario,
     formatoNumericoPeloTipoLlvm,
 };

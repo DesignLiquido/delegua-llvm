@@ -533,6 +533,7 @@ export async function carregarArgumentoLogicoComoInteiro(this: CompiladorLLVM, a
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoDeChamada: typeof compilarExpressaoDeChamada;
+        visitarExpressaoDeChamada: typeof compilarExpressaoDeChamada;
         agruparArgumentosVariadicos: typeof agruparArgumentosVariadicos;
         resolverPonteiroDeFuncao: typeof resolverPonteiroDeFuncao;
         compilarLambda: typeof compilarLambda;
@@ -546,6 +547,7 @@ declare module '../compilador-llvm' {
 
 export const membrosChamadas = {
     compilarExpressaoDeChamada,
+    visitarExpressaoDeChamada: compilarExpressaoDeChamada,
     agruparArgumentosVariadicos,
     resolverPonteiroDeFuncao,
     compilarLambda,

@@ -1,80 +1,24 @@
 import {
     Lexador,
     AvaliadorSintatico,
-    AcessoElementoMatriz,
-    AcessoIndiceVariavel,
-    AcessoMetodoOuPropriedade,
-    Agrupamento,
-    AtribuicaoMultipla,
-    AtribuicaoPorIndice,
-    AtribuicaoPorIndicesMatriz,
-    Atribuir,
-    Binario,
     Bloco,
     CabecalhoPrograma,
-    Chamada,
-    Classe,
     Comentario,
-    Const,
-    Constante,
-    ConstMultiplo,
-    Continua,
-    DefinirValor,
-    Dicionario,
-    Enquanto,
-    Escolha,
-    Escreva,
-    EscrevaMesmaLinha,
     Expressao,
     ExpressaoRegular,
     Falhar,
-    Fazer,
     FimPara,
-    FormatacaoEscrita,
     FuncaoConstruto,
     FuncaoDeclaracao,
-    Importar,
     InicioAlgoritmo,
     Isto,
-    Leia,
-    Literal,
-    Logico,
-    Para,
-    ParaCada,
-    Retorna,
-    Se,
-    Super,
-    Sustar,
-    TendoComo,
     Tente,
-    TipoDe,
-    Tupla,
-    Unario,
-    Var,
-    Variavel,
-    VarMultiplo,
-    Vetor,
     Declaracao,
-    AcessoMetodo,
-    AcessoPropriedade,
-    ArgumentoReferenciaFuncao,
-    ReferenciaFuncao,
     Separador,
-    Elvis,
-    EnquantoComoConstruto,
-    FazerComoConstruto,
-    ImportarComoConstruto,
-    ListaCompreensao,
-    ParaCadaComoConstruto,
-    ParaComoConstruto,
-    SeTernario,
-    AcessoIntervaloVariavel,
-    TuplaN,
     AjudaComoConstruto,
     ComentarioComoConstruto,
     TextoDocumentacao,
     Ajuda,
-    Extensao,
     InterfaceDeclaracao,
 } from '@designliquido/delegua';
 import { ConstrutoInterface, ParametroInterface, VisitanteDeleguaInterface } from '@designliquido/delegua/interfaces';
@@ -360,16 +304,10 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
     }
 
-    // ─── Auxiliares de depuração DWARF ───────────────────────────────────────
-
-    // ─────────────────────────────────────────────────────────────────────────
-
     /**
-     * Implementações úteis padrão para visitantes que eram esboços.
-     *
-     * Observação: as implementações aqui buscam oferecer comportamento útil
-     * e conservador (traversal/armazenamento/carregamento), não suporte completo
-     * a todas as construções complexas (ex.: métodos, indexações complexas, classes).
+     * Visitantes simples. Os demais visitantes de VisitanteDeleguaInterface são implementados
+     * nos arquivos dos mixins (`visitarX: compilarX` nos objetos `membros...`), instalados no
+     * protótipo pelo Object.assign no fim deste arquivo.
      */
 
     async visitarDeclaracaoCabecalhoPrograma(_: CabecalhoPrograma): Promise<any> {
@@ -377,21 +315,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoClasse(declaracao: Classe): Promise<any> {
-        return this.compilarDeclaracaoClasse(declaracao);
-    }
-
     async visitarDeclaracaoComentario(_: Comentario): Promise<any> {
         // Comentários não são tratados no LLVM.
         return Promise.resolve();
-    }
-
-    async visitarDeclaracaoConst(declaracao: Const): Promise<any> {
-        return this.compilarDeclaracaoConst(declaracao);
-    }
-
-    async visitarDeclaracaoConstMultiplo(declaracao: ConstMultiplo): Promise<any> {
-        return this.compilarDeclaracaoConstMultiplo(declaracao);
     }
 
     async visitarDeclaracaoDeExpressao(declaracao: Expressao): Promise<any> {
@@ -400,29 +326,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoEnquanto(declaracao: Enquanto): Promise<any> {
-        return this.compilarDeclaracaoEnquanto(declaracao);
-    }
-
-    async visitarDeclaracaoEscrevaMesmaLinha(declaracao: EscrevaMesmaLinha): Promise<any> {
-        return this.compilarDeclaracaoEscrevaMesmaLinha(declaracao);
-    }
-
-    async visitarDeclaracaoFazer(declaracao: Fazer): Promise<any> {
-        return this.compilarDeclaracaoFazer(declaracao);
-    }
-
     async visitarDeclaracaoAjuda(_: Ajuda): Promise<any> {
         // Sistema de ajuda em tempo de execução não tem mapeamento em IR.
         return Promise.resolve();
-    }
-
-    async visitarDeclaracaoExtensao(declaracao: Extensao): Promise<any> {
-        return this.compilarDeclaracaoExtensao(declaracao);
-    }
-
-    async visitarDeclaracaoImportar(declaracao: Importar): Promise<any> {
-        return this.compilarDeclaracaoImportar(declaracao);
     }
 
     async visitarDeclaracaoInterface(_: InterfaceDeclaracao): Promise<any> {
@@ -435,17 +341,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoParaCada(declaracao: ParaCada): Promise<any> {
-        return this.compilarDeclaracaoParaCada(declaracao);
-    }
-
     async visitarDeclaracaoTextoDocumentacao(_: TextoDocumentacao): Promise<any> {
         // Docstrings não geram IR.
         return Promise.resolve();
-    }
-
-    async visitarDeclaracaoTendoComo(declaracao: TendoComo): Promise<any> {
-        return this.compilarDeclaracaoTendoComo(declaracao);
     }
 
     async visitarDeclaracaoTente(declaracao: Tente): Promise<any> {
@@ -454,56 +352,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarDeclaracaoVarMultiplo(declaracao: VarMultiplo): Promise<any> {
-        return this.compilarDeclaracaoVarMultiplo(declaracao);
-    }
-
     /** Contador para nomes únicos das variáveis temporárias criadas pelo compilador. */
     protected contadorTemporarias = 0;
-
-    async visitarExpressaoAtribuicaoMultipla(expressao: AtribuicaoMultipla): Promise<any> {
-        return this.compilarExpressaoAtribuicaoMultipla(expressao);
-    }
-
-    async visitarExpressaoDeAtribuicao(expressao: Atribuir): Promise<any> {
-        return this.compilarExpressaoDeAtribuicao(expressao);
-    }
-
-    async visitarExpressaoAcessoIndiceVariavel(expressao: AcessoIndiceVariavel): Promise<any> {
-        return this.compilarExpressaoAcessoIndiceVariavel(expressao);
-    }
-
-    async visitarExpressaoAcessoElementoMatriz(expressao: AcessoElementoMatriz): Promise<any> {
-        return this.compilarExpressaoAcessoElementoMatriz(expressao);
-    }
-
-    async visitarExpressaoAcessoMetodo(expressao: AcessoMetodo): Promise<any> {
-        return this.compilarExpressaoAcessoMetodo(expressao);
-    }
-
-    async visitarExpressaoAcessoMetodoOuPropriedade(expressao: AcessoMetodoOuPropriedade): Promise<any> {
-        return this.compilarExpressaoAcessoMetodoOuPropriedade(expressao);
-    }
-
-    async visitarExpressaoAcessoPropriedade(expressao: AcessoPropriedade): Promise<any> {
-        return this.compilarExpressaoAcessoPropriedade(expressao);
-    }
-
-    async visitarExpressaoArgumentoReferenciaFuncao(expressao: ArgumentoReferenciaFuncao): Promise<any> {
-        return this.compilarExpressaoArgumentoReferenciaFuncao(expressao);
-    }
-
-    async visitarExpressaoAtribuicaoPorIndice(expressao: AtribuicaoPorIndice): Promise<any> {
-        return this.compilarExpressaoAtribuicaoPorIndice(expressao);
-    }
-
-    async visitarExpressaoAtribuicaoPorIndicesMatriz(expressao: AtribuicaoPorIndicesMatriz): Promise<any> {
-        return this.compilarExpressaoAtribuicaoPorIndicesMatriz(expressao);
-    }
-
-    async visitarExpressaoDefinirValor(expressao: DefinirValor): Promise<any> {
-        return this.compilarExpressaoDefinirValor(expressao);
-    }
 
     async visitarExpressaoDeleguaFuncao(expressao: FuncaoConstruto): Promise<any> {
         // Função anônima usada como valor (ver visitarExpressaoFuncaoConstruto).
@@ -511,25 +361,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return this.criarValorFuncaoAnonima(expressao);
     }
 
-    async visitarExpressaoDicionario(expressao: Dicionario): Promise<any> {
-        return this.compilarExpressaoDicionario(expressao);
-    }
-
-    async visitarExpressaoAcessoIntervaloVariavel(expressao: AcessoIntervaloVariavel): Promise<any> {
-        return this.compilarExpressaoAcessoIntervaloVariavel(expressao);
-    }
-
     async visitarExpressaoAjuda(_: AjudaComoConstruto): Promise<any> {
         // Sistema de ajuda em tempo de execução não tem mapeamento em IR.
         return Promise.resolve();
-    }
-
-    async visitarExpressaoElvis(expressao: Elvis): Promise<any> {
-        return this.compilarExpressaoElvis(expressao);
-    }
-
-    async visitarExpressaoEnquanto(expressao: EnquantoComoConstruto): Promise<any> {
-        return this.compilarExpressaoEnquanto(expressao);
     }
 
     async visitarExpressaoExpressaoRegular(expressao: ExpressaoRegular): Promise<RegExp> {
@@ -543,25 +377,9 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve();
     }
 
-    async visitarExpressaoFazer(expressao: FazerComoConstruto): Promise<any> {
-        return this.compilarExpressaoFazer(expressao);
-    }
-
     async visitarExpressaoFimPara(_: FimPara): Promise<any> {
         // Marca fim de for; sem geração direta de IR.
         return Promise.resolve();
-    }
-
-    async visitarExpressaoFormatacaoEscrita(declaracao: FormatacaoEscrita): Promise<any> {
-        return this.compilarExpressaoFormatacaoEscrita(declaracao);
-    }
-
-    async visitarExpressaoFuncaoConstruto(expressao: FuncaoConstruto): Promise<any> {
-        return this.compilarExpressaoFuncaoConstruto(expressao);
-    }
-
-    async visitarExpressaoImportar(expressao: ImportarComoConstruto): Promise<any> {
-        return this.compilarExpressaoImportar(expressao);
     }
 
     async visitarExpressaoIsto(_: Isto): Promise<any> {
@@ -569,68 +387,8 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return Promise.resolve(istoEscopo ?? null);
     }
 
-    async visitarExpressaoLeia(expressao: Leia): Promise<llvm.Value> {
-        return this.compilarExpressaoLeia(expressao);
-    }
-
-    async visitarExpressaoListaCompreensao(listaCompreensao: ListaCompreensao): Promise<any> {
-        return this.compilarExpressaoListaCompreensao(listaCompreensao);
-    }
-
-    async visitarExpressaoLogica(expressao: Logico): Promise<any> {
-        return this.compilarExpressaoLogica(expressao);
-    }
-
-    async visitarExpressaoPara(expressao: ParaComoConstruto): Promise<any> {
-        return this.compilarExpressaoPara(expressao);
-    }
-
-    async visitarExpressaoParaCada(expressao: ParaCadaComoConstruto): Promise<any> {
-        return this.compilarExpressaoParaCada(expressao);
-    }
-
-    async visitarExpressaoReferenciaFuncao(expressao: ReferenciaFuncao): Promise<any> {
-        return this.compilarExpressaoReferenciaFuncao(expressao);
-    }
-
-    async visitarExpressaoRetornar(declaracao: Retorna): Promise<any> {
-        return this.compilarExpressaoRetornar(declaracao);
-    }
-
     async visitarExpressaoSeparador(_: Separador): Promise<any> {
         return Promise.resolve();
-    }
-
-    async visitarExpressaoSeTernario(expressao: SeTernario): Promise<any> {
-        return this.compilarExpressaoSeTernario(expressao);
-    }
-
-    async visitarExpressaoSuper(expressao: Super): Promise<any> {
-        return this.compilarExpressaoSuper(expressao);
-    }
-
-    async visitarExpressaoSustar(declaracao?: Sustar): Promise<any> {
-        return this.compilarExpressaoSustar(declaracao);
-    }
-
-    async visitarExpressaoTupla(expressao: Tupla): Promise<any> {
-        return this.compilarExpressaoTupla(expressao);
-    }
-
-    async visitarExpressaoTuplaN(expressao: TuplaN): Promise<any> {
-        return this.compilarExpressaoTuplaN(expressao);
-    }
-
-    async visitarExpressaoTipoDe(expressao: TipoDe): Promise<any> {
-        return this.compilarExpressaoTipoDe(expressao);
-    }
-
-    async visitarExpressaoUnaria(expressao: Unario): Promise<llvm.Value> {
-        return this.compilarExpressaoUnaria(expressao);
-    }
-
-    async visitarExpressaoVetor(expressao: Vetor): Promise<any> {
-        return this.compilarExpressaoVetor(expressao);
     }
 
     protected async visitarCorpoFuncao(
@@ -639,34 +397,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         parametrosDebug?: Array<{ arg: llvm.Value; nome: string; tipo: string; argNo: number; linha: number }>
     ) {
         return this.compilarCorpoFuncao(funcaoConstruto, objetoLlvmFuncao, parametrosDebug);
-    }
-
-    async visitarDeclaracaoDefinicaoFuncao(declaracao: FuncaoDeclaracao): Promise<void> {
-        return this.compilarDeclaracaoDefinicaoFuncao(declaracao);
-    }
-
-    async visitarDeclaracaoEscolha(declaracao: Escolha): Promise<any> {
-        return this.compilarDeclaracaoEscolha(declaracao);
-    }
-
-    async visitarDeclaracaoEscreva(declaracao: Escreva): Promise<any> {
-        return this.compilarDeclaracaoEscreva(declaracao);
-    }
-
-    async visitarDeclaracaoPara(declaracao: Para): Promise<Promise<any> | void> {
-        return this.compilarDeclaracaoPara(declaracao);
-    }
-
-    async visitarDeclaracaoSe(declaracao: Se): Promise<any> {
-        return this.compilarDeclaracaoSe(declaracao);
-    }
-
-    async visitarDeclaracaoVar(declaracao: Var): Promise<any> {
-        return this.compilarDeclaracaoVar(declaracao);
-    }
-
-    async visitarExpressaoAgrupamento(expressao: Agrupamento): Promise<any> {
-        return this.compilarExpressaoAgrupamento(expressao);
     }
 
     static readonly BIBLIOTECA_NATIVA_PACOTE = 'nativo';
@@ -742,10 +472,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         return { valor: valorLlvm, tipo: tipo };
     }
 
-    async visitarExpressaoBinaria(expressao: Binario): Promise<any> {
-        return this.compilarExpressaoBinaria(expressao);
-    }
-
     async visitarExpressaoBloco(declaracao: Bloco): Promise<any> {
         for (const instrucao of declaracao.declaracoes) {
             await instrucao.aceitar(this);
@@ -755,10 +481,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
 
     visitarExpressaoComentario(_: ComentarioComoConstruto): Promise<any> | void {
         return Promise.resolve();
-    }
-
-    async visitarExpressaoContinua(_: Continua): Promise<any> {
-        return this.compilarExpressaoContinua(_);
     }
 
     protected resolverArgumentoChamada(argumento: ConstrutoInterface, tipoParametro: string) {
@@ -789,18 +511,6 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
         }
 
         return argumento;
-    }
-
-    async visitarExpressaoDeChamada(expressao: Chamada): Promise<any> {
-        return this.compilarExpressaoDeChamada(expressao);
-    }
-
-    async visitarExpressaoDeVariavel(expressao: Variavel | Constante): Promise<VariavelEscopo> {
-        return this.compilarExpressaoDeVariavel(expressao);
-    }
-
-    visitarExpressaoLiteral(expressao: Literal): Promise<llvm.Value> {
-        return this.compilarExpressaoLiteral(expressao);
     }
 
     /**

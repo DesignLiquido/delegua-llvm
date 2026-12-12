@@ -107,15 +107,21 @@ export async function compilarExpressaoTuplaN(this: CompiladorLLVM, expressao: T
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoAcessoIntervaloVariavel: typeof compilarExpressaoAcessoIntervaloVariavel;
+        visitarExpressaoAcessoIntervaloVariavel: typeof compilarExpressaoAcessoIntervaloVariavel;
         compilarIntervaloTempoExecucao: typeof compilarIntervaloTempoExecucao;
         compilarExpressaoTupla: typeof compilarExpressaoTupla;
+        visitarExpressaoTupla: typeof compilarExpressaoTupla;
         compilarExpressaoTuplaN: typeof compilarExpressaoTuplaN;
+        visitarExpressaoTuplaN: typeof compilarExpressaoTuplaN;
     }
 }
 
 export const membrosIntervalosETuplas = {
     compilarExpressaoAcessoIntervaloVariavel,
+    visitarExpressaoAcessoIntervaloVariavel: compilarExpressaoAcessoIntervaloVariavel,
     compilarIntervaloTempoExecucao,
     compilarExpressaoTupla,
+    visitarExpressaoTupla: compilarExpressaoTupla,
     compilarExpressaoTuplaN,
+    visitarExpressaoTuplaN: compilarExpressaoTuplaN,
 };

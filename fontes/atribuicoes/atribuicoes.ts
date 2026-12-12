@@ -526,9 +526,12 @@ declare module '../compilador-llvm' {
         compilarAtribuicaoComposta: typeof compilarAtribuicaoComposta;
         incrementarOuDecrementarMembro: typeof incrementarOuDecrementarMembro;
         compilarExpressaoAtribuicaoMultipla: typeof compilarExpressaoAtribuicaoMultipla;
+        visitarExpressaoAtribuicaoMultipla: typeof compilarExpressaoAtribuicaoMultipla;
         compilarExpressaoDeAtribuicao: typeof compilarExpressaoDeAtribuicao;
+        visitarExpressaoDeAtribuicao: typeof compilarExpressaoDeAtribuicao;
         resolverGepPropriedadeAlvo: typeof resolverGepPropriedadeAlvo;
         compilarExpressaoDefinirValor: typeof compilarExpressaoDefinirValor;
+        visitarExpressaoDefinirValor: typeof compilarExpressaoDefinirValor;
     }
 }
 
@@ -542,7 +545,10 @@ export const membrosAtribuicoes = {
     compilarAtribuicaoComposta,
     incrementarOuDecrementarMembro,
     compilarExpressaoAtribuicaoMultipla,
+    visitarExpressaoAtribuicaoMultipla: compilarExpressaoAtribuicaoMultipla,
     compilarExpressaoDeAtribuicao,
+    visitarExpressaoDeAtribuicao: compilarExpressaoDeAtribuicao,
     resolverGepPropriedadeAlvo,
     compilarExpressaoDefinirValor,
+    visitarExpressaoDefinirValor: compilarExpressaoDefinirValor,
 };

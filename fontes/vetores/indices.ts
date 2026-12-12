@@ -465,9 +465,13 @@ export function carregarPonteiroElementosVetor(this: CompiladorLLVM, nomeVetor: 
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoAcessoIndiceVariavel: typeof compilarExpressaoAcessoIndiceVariavel;
+        visitarExpressaoAcessoIndiceVariavel: typeof compilarExpressaoAcessoIndiceVariavel;
         compilarExpressaoAcessoElementoMatriz: typeof compilarExpressaoAcessoElementoMatriz;
+        visitarExpressaoAcessoElementoMatriz: typeof compilarExpressaoAcessoElementoMatriz;
         compilarExpressaoAtribuicaoPorIndice: typeof compilarExpressaoAtribuicaoPorIndice;
+        visitarExpressaoAtribuicaoPorIndice: typeof compilarExpressaoAtribuicaoPorIndice;
         compilarExpressaoAtribuicaoPorIndicesMatriz: typeof compilarExpressaoAtribuicaoPorIndicesMatriz;
+        visitarExpressaoAtribuicaoPorIndicesMatriz: typeof compilarExpressaoAtribuicaoPorIndicesMatriz;
         verificarIndiceLeituraVetor: typeof verificarIndiceLeituraVetor;
         carregarPonteiroElementosVetor: typeof carregarPonteiroElementosVetor;
     }
@@ -475,9 +479,13 @@ declare module '../compilador-llvm' {
 
 export const membrosIndices = {
     compilarExpressaoAcessoIndiceVariavel,
+    visitarExpressaoAcessoIndiceVariavel: compilarExpressaoAcessoIndiceVariavel,
     compilarExpressaoAcessoElementoMatriz,
+    visitarExpressaoAcessoElementoMatriz: compilarExpressaoAcessoElementoMatriz,
     compilarExpressaoAtribuicaoPorIndice,
+    visitarExpressaoAtribuicaoPorIndice: compilarExpressaoAtribuicaoPorIndice,
     compilarExpressaoAtribuicaoPorIndicesMatriz,
+    visitarExpressaoAtribuicaoPorIndicesMatriz: compilarExpressaoAtribuicaoPorIndicesMatriz,
     verificarIndiceLeituraVetor,
     carregarPonteiroElementosVetor,
 };

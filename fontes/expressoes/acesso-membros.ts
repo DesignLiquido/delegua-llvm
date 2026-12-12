@@ -179,13 +179,19 @@ export async function compilarExpressaoAcessoPropriedade(this: CompiladorLLVM, e
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoAcessoMetodo: typeof compilarExpressaoAcessoMetodo;
+        visitarExpressaoAcessoMetodo: typeof compilarExpressaoAcessoMetodo;
         compilarExpressaoAcessoMetodoOuPropriedade: typeof compilarExpressaoAcessoMetodoOuPropriedade;
+        visitarExpressaoAcessoMetodoOuPropriedade: typeof compilarExpressaoAcessoMetodoOuPropriedade;
         compilarExpressaoAcessoPropriedade: typeof compilarExpressaoAcessoPropriedade;
+        visitarExpressaoAcessoPropriedade: typeof compilarExpressaoAcessoPropriedade;
     }
 }
 
 export const membrosAcessoMembros = {
     compilarExpressaoAcessoMetodo,
+    visitarExpressaoAcessoMetodo: compilarExpressaoAcessoMetodo,
     compilarExpressaoAcessoMetodoOuPropriedade,
+    visitarExpressaoAcessoMetodoOuPropriedade: compilarExpressaoAcessoMetodoOuPropriedade,
     compilarExpressaoAcessoPropriedade,
+    visitarExpressaoAcessoPropriedade: compilarExpressaoAcessoPropriedade,
 };

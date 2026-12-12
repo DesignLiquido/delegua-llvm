@@ -61,11 +61,15 @@ export async function compilarExpressaoImportar(this: CompiladorLLVM, expressao:
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoImportar: typeof compilarDeclaracaoImportar;
+        visitarDeclaracaoImportar: typeof compilarDeclaracaoImportar;
         compilarExpressaoImportar: typeof compilarExpressaoImportar;
+        visitarExpressaoImportar: typeof compilarExpressaoImportar;
     }
 }
 
 export const membrosImportacao = {
     compilarDeclaracaoImportar,
+    visitarDeclaracaoImportar: compilarDeclaracaoImportar,
     compilarExpressaoImportar,
+    visitarExpressaoImportar: compilarExpressaoImportar,
 };

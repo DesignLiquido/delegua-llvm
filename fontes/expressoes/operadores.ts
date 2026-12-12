@@ -409,15 +409,23 @@ export async function compilarExpressaoAgrupamento(this: CompiladorLLVM, express
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoBinaria: typeof compilarExpressaoBinaria;
+        visitarExpressaoBinaria: typeof compilarExpressaoBinaria;
         compilarExpressaoLogica: typeof compilarExpressaoLogica;
+        visitarExpressaoLogica: typeof compilarExpressaoLogica;
         compilarExpressaoUnaria: typeof compilarExpressaoUnaria;
+        visitarExpressaoUnaria: typeof compilarExpressaoUnaria;
         compilarExpressaoAgrupamento: typeof compilarExpressaoAgrupamento;
+        visitarExpressaoAgrupamento: typeof compilarExpressaoAgrupamento;
     }
 }
 
 export const membrosOperadores = {
     compilarExpressaoBinaria,
+    visitarExpressaoBinaria: compilarExpressaoBinaria,
     compilarExpressaoLogica,
+    visitarExpressaoLogica: compilarExpressaoLogica,
     compilarExpressaoUnaria,
+    visitarExpressaoUnaria: compilarExpressaoUnaria,
     compilarExpressaoAgrupamento,
+    visitarExpressaoAgrupamento: compilarExpressaoAgrupamento,
 };

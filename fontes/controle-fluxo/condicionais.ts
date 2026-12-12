@@ -441,7 +441,9 @@ export async function compilarExpressaoElvis(this: CompiladorLLVM, expressao: El
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoSe: typeof compilarDeclaracaoSe;
+        visitarDeclaracaoSe: typeof compilarDeclaracaoSe;
         compilarDeclaracaoEscolha: typeof compilarDeclaracaoEscolha;
+        visitarDeclaracaoEscolha: typeof compilarDeclaracaoEscolha;
         escolhaPodeUsarSwitchNativo: typeof escolhaPodeUsarSwitchNativo;
         construirComparacaoCaso: typeof construirComparacaoCaso;
         criarBlocosCasosEscolha: typeof criarBlocosCasosEscolha;
@@ -450,13 +452,17 @@ declare module '../compilador-llvm' {
         avaliarRamoTernario: typeof avaliarRamoTernario;
         obterTipoValorTernario: typeof obterTipoValorTernario;
         compilarExpressaoSeTernario: typeof compilarExpressaoSeTernario;
+        visitarExpressaoSeTernario: typeof compilarExpressaoSeTernario;
         compilarExpressaoElvis: typeof compilarExpressaoElvis;
+        visitarExpressaoElvis: typeof compilarExpressaoElvis;
     }
 }
 
 export const membrosCondicionais = {
     compilarDeclaracaoSe,
+    visitarDeclaracaoSe: compilarDeclaracaoSe,
     compilarDeclaracaoEscolha,
+    visitarDeclaracaoEscolha: compilarDeclaracaoEscolha,
     escolhaPodeUsarSwitchNativo,
     construirComparacaoCaso,
     criarBlocosCasosEscolha,
@@ -465,5 +471,7 @@ export const membrosCondicionais = {
     avaliarRamoTernario,
     obterTipoValorTernario,
     compilarExpressaoSeTernario,
+    visitarExpressaoSeTernario: compilarExpressaoSeTernario,
     compilarExpressaoElvis,
+    visitarExpressaoElvis: compilarExpressaoElvis,
 };

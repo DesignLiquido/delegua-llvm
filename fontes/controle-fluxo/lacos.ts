@@ -453,25 +453,37 @@ export async function compilarExpressaoContinua(this: CompiladorLLVM, _: Continu
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoEnquanto: typeof compilarDeclaracaoEnquanto;
+        visitarDeclaracaoEnquanto: typeof compilarDeclaracaoEnquanto;
         compilarDeclaracaoFazer: typeof compilarDeclaracaoFazer;
+        visitarDeclaracaoFazer: typeof compilarDeclaracaoFazer;
         compilarDeclaracaoPara: typeof compilarDeclaracaoPara;
+        visitarDeclaracaoPara: typeof compilarDeclaracaoPara;
         compilarDeclaracaoParaCada: typeof compilarDeclaracaoParaCada;
+        visitarDeclaracaoParaCada: typeof compilarDeclaracaoParaCada;
         extrairNomesVariaveisIteracao: typeof extrairNomesVariaveisIteracao;
         criarVariavelEscopoIteracao: typeof criarVariavelEscopoIteracao;
         executarCorpoParaCada: typeof executarCorpoParaCada;
         compilarExpressaoSustar: typeof compilarExpressaoSustar;
+        visitarExpressaoSustar: typeof compilarExpressaoSustar;
         compilarExpressaoContinua: typeof compilarExpressaoContinua;
+        visitarExpressaoContinua: typeof compilarExpressaoContinua;
     }
 }
 
 export const membrosLacos = {
     compilarDeclaracaoEnquanto,
+    visitarDeclaracaoEnquanto: compilarDeclaracaoEnquanto,
     compilarDeclaracaoFazer,
+    visitarDeclaracaoFazer: compilarDeclaracaoFazer,
     compilarDeclaracaoPara,
+    visitarDeclaracaoPara: compilarDeclaracaoPara,
     compilarDeclaracaoParaCada,
+    visitarDeclaracaoParaCada: compilarDeclaracaoParaCada,
     extrairNomesVariaveisIteracao,
     criarVariavelEscopoIteracao,
     executarCorpoParaCada,
     compilarExpressaoSustar,
+    visitarExpressaoSustar: compilarExpressaoSustar,
     compilarExpressaoContinua,
+    visitarExpressaoContinua: compilarExpressaoContinua,
 };

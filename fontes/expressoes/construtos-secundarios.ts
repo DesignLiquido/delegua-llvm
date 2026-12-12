@@ -112,27 +112,47 @@ export async function compilarExpressaoReferenciaFuncao(this: CompiladorLLVM, ex
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoExtensao: typeof compilarDeclaracaoExtensao;
+        visitarDeclaracaoExtensao: typeof compilarDeclaracaoExtensao;
         compilarDeclaracaoTendoComo: typeof compilarDeclaracaoTendoComo;
+        visitarDeclaracaoTendoComo: typeof compilarDeclaracaoTendoComo;
         compilarExpressaoArgumentoReferenciaFuncao: typeof compilarExpressaoArgumentoReferenciaFuncao;
+        visitarExpressaoArgumentoReferenciaFuncao: typeof compilarExpressaoArgumentoReferenciaFuncao;
         compilarExpressaoEnquanto: typeof compilarExpressaoEnquanto;
+        visitarExpressaoEnquanto: typeof compilarExpressaoEnquanto;
         compilarExpressaoFazer: typeof compilarExpressaoFazer;
+        visitarExpressaoFazer: typeof compilarExpressaoFazer;
         compilarExpressaoFormatacaoEscrita: typeof compilarExpressaoFormatacaoEscrita;
+        visitarExpressaoFormatacaoEscrita: typeof compilarExpressaoFormatacaoEscrita;
         compilarExpressaoLeia: typeof compilarExpressaoLeia;
+        visitarExpressaoLeia: typeof compilarExpressaoLeia;
         compilarExpressaoPara: typeof compilarExpressaoPara;
+        visitarExpressaoPara: typeof compilarExpressaoPara;
         compilarExpressaoParaCada: typeof compilarExpressaoParaCada;
+        visitarExpressaoParaCada: typeof compilarExpressaoParaCada;
         compilarExpressaoReferenciaFuncao: typeof compilarExpressaoReferenciaFuncao;
+        visitarExpressaoReferenciaFuncao: typeof compilarExpressaoReferenciaFuncao;
     }
 }
 
 export const membrosConstrutosSecundarios = {
     compilarDeclaracaoExtensao,
+    visitarDeclaracaoExtensao: compilarDeclaracaoExtensao,
     compilarDeclaracaoTendoComo,
+    visitarDeclaracaoTendoComo: compilarDeclaracaoTendoComo,
     compilarExpressaoArgumentoReferenciaFuncao,
+    visitarExpressaoArgumentoReferenciaFuncao: compilarExpressaoArgumentoReferenciaFuncao,
     compilarExpressaoEnquanto,
+    visitarExpressaoEnquanto: compilarExpressaoEnquanto,
     compilarExpressaoFazer,
+    visitarExpressaoFazer: compilarExpressaoFazer,
     compilarExpressaoFormatacaoEscrita,
+    visitarExpressaoFormatacaoEscrita: compilarExpressaoFormatacaoEscrita,
     compilarExpressaoLeia,
+    visitarExpressaoLeia: compilarExpressaoLeia,
     compilarExpressaoPara,
+    visitarExpressaoPara: compilarExpressaoPara,
     compilarExpressaoParaCada,
+    visitarExpressaoParaCada: compilarExpressaoParaCada,
     compilarExpressaoReferenciaFuncao,
+    visitarExpressaoReferenciaFuncao: compilarExpressaoReferenciaFuncao,
 };

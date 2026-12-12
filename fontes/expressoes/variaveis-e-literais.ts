@@ -136,8 +136,11 @@ export function resolverPonteiroDireto(this: CompiladorLLVM, resolvido: any): ll
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarExpressaoLiteral: typeof compilarExpressaoLiteral;
+        visitarExpressaoLiteral: typeof compilarExpressaoLiteral;
         compilarExpressaoDeVariavel: typeof compilarExpressaoDeVariavel;
+        visitarExpressaoDeVariavel: typeof compilarExpressaoDeVariavel;
         compilarExpressaoTipoDe: typeof compilarExpressaoTipoDe;
+        visitarExpressaoTipoDe: typeof compilarExpressaoTipoDe;
         variavelDeclarada: typeof variavelDeclarada;
         resolverPonteiroDireto: typeof resolverPonteiroDireto;
     }
@@ -145,8 +148,11 @@ declare module '../compilador-llvm' {
 
 export const membrosVariaveisELiterais = {
     compilarExpressaoLiteral,
+    visitarExpressaoLiteral: compilarExpressaoLiteral,
     compilarExpressaoDeVariavel,
+    visitarExpressaoDeVariavel: compilarExpressaoDeVariavel,
     compilarExpressaoTipoDe,
+    visitarExpressaoTipoDe: compilarExpressaoTipoDe,
     variavelDeclarada,
     resolverPonteiroDireto,
 };

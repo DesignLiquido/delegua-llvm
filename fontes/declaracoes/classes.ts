@@ -289,13 +289,17 @@ export async function compilarExpressaoSuper(this: CompiladorLLVM, expressao: Su
 declare module '../compilador-llvm' {
     interface CompiladorLLVM {
         compilarDeclaracaoClasse: typeof compilarDeclaracaoClasse;
+        visitarDeclaracaoClasse: typeof compilarDeclaracaoClasse;
         tipoRetornoMetodo: typeof tipoRetornoMetodo;
         compilarExpressaoSuper: typeof compilarExpressaoSuper;
+        visitarExpressaoSuper: typeof compilarExpressaoSuper;
     }
 }
 
 export const membrosDeclaracoesClasses = {
     compilarDeclaracaoClasse,
+    visitarDeclaracaoClasse: compilarDeclaracaoClasse,
     tipoRetornoMetodo,
     compilarExpressaoSuper,
+    visitarExpressaoSuper: compilarExpressaoSuper,
 };
