@@ -121,4 +121,46 @@ describe('Analisador Semântico (Fase 1)', () => {
 
         expect(ir).toContain('define');
     });
+
+    it('deve rejeitar inicializador incompatível em declarações var e const com tipo anotado (issue #1555)', async () => {
+        const compilador = new CompiladorLLVM();
+
+        await expect(
+            compilador.compilar([
+                'funcao f() { retorna "a" }',
+                'tente {',
+                '    var x: inteiro = f()',
+                '    escreva(x)',
+                '} pegue (erro) {',
+                '    escreva("pegou")',
+                '}',
+            ])
+        ).rejects.toThrow(
+            "Erro semântico: Variável 'x' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."
+        );
+
+        await expect(
+            compilador.compilar(['const b: inteiro = "b"'])
+        ).rejects.toThrow(
+            "Erro semântico: Constante 'b' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."
+        );
+
+        await expect(
+            compilador.compilar(['var d: lógico = 1'])
+        ).rejects.toThrow(
+            "Erro semântico: Variável 'd' é do tipo 'lógico' e não pode receber um valor do tipo 'número'."
+        );
+
+        await expect(
+            compilador.compilar(['var m: caractere = "mn"'])
+        ).rejects.toThrow(
+            "Erro semântico: Variável 'm' é do tipo 'caractere' e não pode receber um valor do tipo 'texto'."
+        );
+
+        await expect(
+            compilador.compilar(['classe P { }', 'var h: inteiro = P()'])
+        ).rejects.toThrow(
+            "Erro semântico: Variável 'h' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'."
+        );
+    });
 });

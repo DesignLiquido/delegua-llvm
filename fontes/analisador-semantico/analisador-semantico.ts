@@ -142,6 +142,7 @@ export class AnalisadorSemanticoLLVM {
     private pilhaEscopos: Array<Map<string, string>> = [];
     private funcoesDeclaradas: Map<string, FuncaoDeclaracao> = new Map();
     private classesDeclaradas: Set<string> = new Set();
+    private interfacesDeclaradas: Set<string> = new Set();
     private propriedadesClasses: Map<string, Map<string, string>> = new Map();
     private metodosClasses: Map<string, Map<string, string>> = new Map();
     private superClasses: Map<string, string> = new Map();
@@ -156,6 +157,7 @@ export class AnalisadorSemanticoLLVM {
         this.pilhaEscopos = [new Map()];
         this.funcoesDeclaradas = new Map();
         this.classesDeclaradas = new Set(['Excecao']);
+        this.interfacesDeclaradas = new Set();
         this.propriedadesClasses = new Map([['Excecao', new Map([['mensagem', 'texto']])]]);
         this.metodosClasses = new Map();
         this.superClasses = new Map();
@@ -235,6 +237,16 @@ export class AnalisadorSemanticoLLVM {
                     mapaMetodos.set(metodo.simbolo.lexema, this.tipoRetornoFuncao(metodo.funcao));
                 }
                 this.metodosClasses.set(nomeClasse, mapaMetodos);
+            } else if (declaracao instanceof InterfaceDeclaracao) {
+                const nomeInterface = declaracao.simbolo.lexema;
+                this.interfacesDeclaradas.add(nomeInterface);
+                const mapaMetodos = new Map<string, string>();
+                for (const metodo of declaracao.metodos ?? []) {
+                    if (metodo?.nome?.lexema) {
+                        mapaMetodos.set(metodo.nome.lexema, normalizarNomeTipo(metodo.tipoRetorno));
+                    }
+                }
+                this.metodosClasses.set(nomeInterface, mapaMetodos);
             } else if (declaracao instanceof FuncaoDeclaracao) {
                 this.funcoesDeclaradas.set(declaracao.simbolo.lexema, declaracao);
                 const tipoRetorno = this.tipoRetornoFuncao(declaracao.funcao);
@@ -301,6 +313,8 @@ export class AnalisadorSemanticoLLVM {
                         `Expressão do tipo 'vazio' não pode ser atribuída à variável '${declaracao.simbolo.lexema}'.`,
                         declaracao.simbolo
                     );
+                } else {
+                    this.validarTipoInicializadorDeclaracao(declaracao, tipoInic);
                 }
                 const tipoDeclarado = declaracao.tipoExplicito ? normalizarNomeTipo(declaracao.tipo) : 'qualquer';
                 const tipoFinal =
@@ -733,7 +747,9 @@ export class AnalisadorSemanticoLLVM {
 
         if (OPERADORES_COMPARACAO_ORDEM.has(operador)) {
             const ambosNumericos = tipoEhNumerico(tipoEsquerda) && tipoEhNumerico(tipoDireita);
-            const ambosTextos = tipoEsquerda === 'texto' && tipoDireita === 'texto';
+            const ambosTextos =
+                (tipoEsquerda === 'texto' || tipoEsquerda === 'caractere') &&
+                (tipoDireita === 'texto' || tipoDireita === 'caractere');
             if (!ambosNumericos && !ambosTextos) {
                 this.registrarErro(
                     `Comparação '${lexema}' inválida entre '${tipoEsquerda}' e '${tipoDireita}'.`,
@@ -748,6 +764,8 @@ export class AnalisadorSemanticoLLVM {
                 if (
                     tipoEsquerda === 'texto' ||
                     tipoDireita === 'texto' ||
+                    tipoEsquerda === 'caractere' ||
+                    tipoDireita === 'caractere' ||
                     tipoEsquerda === 'nulo' ||
                     tipoDireita === 'nulo' ||
                     tipoEhVetor(tipoEsquerda) ||
@@ -846,16 +864,89 @@ export class AnalisadorSemanticoLLVM {
         }
     }
 
+    private validarTipoInicializadorDeclaracao(declaracao: Var | Const, tipoInic: string): void {
+        if (!declaracao.tipoExplicito) return;
+
+        const anotacaoOriginal: string = (declaracao as any).anotacaoOriginal ?? declaracao.tipo;
+        const tipoDeclarado = normalizarNomeTipo(declaracao.tipo);
+        const tipoValor = normalizarNomeTipo(tipoInic);
+
+        if (
+            tipoDeclarado === 'qualquer' ||
+            tipoValor === 'qualquer' ||
+            tipoValor === 'vazio' ||
+            tipoValor === 'nulo'
+        ) {
+            return;
+        }
+
+        if (tipoDeclarado.startsWith('função') || tipoDeclarado.startsWith('funcao')) {
+            return;
+        }
+
+        if (this.interfacesDeclaradas.has(tipoDeclarado) && this.classesDeclaradas.has(tipoValor)) {
+            return;
+        }
+
+        const descricao = declaracao instanceof Const ? 'Constante' : 'Variável';
+
+        // Um texto literal de exatamente um caractere é aceito em `caractere` (issue #1537).
+        if (anotacaoOriginal === 'caractere') {
+            const textoDeUmaLetra =
+                tipoValor === 'texto' &&
+                declaracao.inicializador instanceof Literal &&
+                [...String(declaracao.inicializador.valor)].length === 1;
+            if (tipoValor === 'caractere' || textoDeUmaLetra) {
+                return;
+            }
+            this.registrarErro(
+                `${descricao} '${declaracao.simbolo.lexema}' é do tipo 'caractere' e não pode receber um valor do tipo '${tipoValor}'.`,
+                declaracao.simbolo
+            );
+            return;
+        }
+
+        if (this.tipoCompativelComEsperado(tipoValor, tipoDeclarado)) {
+            return;
+        }
+
+        const tipoExibido = anotacaoOriginal === 'real' ? 'real' : tipoDeclarado;
+        this.registrarErro(
+            `${descricao} '${declaracao.simbolo.lexema}' é do tipo '${tipoExibido}' e não pode receber um valor do tipo '${tipoValor}'.`,
+            declaracao.simbolo
+        );
+    }
+
+    private ehSubclasse(nomeClasse: string, nomeSuper: string): boolean {
+        let atual: string | undefined = nomeClasse;
+        while (atual) {
+            if (atual === nomeSuper) return true;
+            atual = this.superClasses.get(atual);
+        }
+        return false;
+    }
+
     private tipoCompativelComEsperado(tipoRecebido: string, tipoEsperado: string): boolean {
         if (tipoRecebido === 'qualquer' || tipoEsperado === 'qualquer') return true;
         if (tipoRecebido === tipoEsperado) return true;
         if (tipoEhNumerico(tipoEsperado) && tipoEhNumerico(tipoRecebido)) return true;
+        if (tipoEsperado === 'texto' && tipoRecebido === 'caractere') return true;
         if (tipoEsperado === 'ponteiro' && tipoEhPonteiroOuReferencia(tipoRecebido)) return true;
+        if (tipoRecebido === 'ponteiro' && tipoEhPonteiroOuReferencia(tipoEsperado)) return true;
         if (tipoEsperado.startsWith('opaco:') && (tipoRecebido === 'nulo' || tipoRecebido === 'texto')) return true;
+        if (tipoRecebido.startsWith('opaco:') && tipoEsperado === 'texto') return true;
+        if (tipoEhDicionario(tipoEsperado) && tipoEhDicionario(tipoRecebido)) return true;
+        if (this.classesDeclaradas.has(tipoEsperado) && this.classesDeclaradas.has(tipoRecebido)) {
+            return this.ehSubclasse(tipoRecebido, tipoEsperado);
+        }
         if (tipoEhVetor(tipoEsperado) && tipoEhVetor(tipoRecebido)) {
             const elemEsp = normalizarNomeTipo(tipoElementoVetor(tipoEsperado));
             const elemRec = normalizarNomeTipo(tipoElementoVetor(tipoRecebido));
-            return elemEsp === 'qualquer' || elemRec === 'qualquer' || elemEsp === elemRec;
+            return (
+                elemEsp === 'qualquer' ||
+                elemRec === 'qualquer' ||
+                this.tipoCompativelComEsperado(elemRec, elemEsp)
+            );
         }
         return false;
     }
@@ -865,7 +956,9 @@ export class AnalisadorSemanticoLLVM {
 
         if (construto instanceof Literal) {
             if (typeof construto.valor === 'boolean') return 'lógico';
-            if (typeof construto.valor === 'string') return 'texto';
+            if (typeof construto.valor === 'string') {
+                return (construto as any).delimitadorTexto === "'" ? 'caractere' : 'texto';
+            }
             if (construto.valor === null) return 'nulo';
             return normalizarNomeTipo(construto.tipo);
         }
@@ -1044,7 +1137,7 @@ export class AnalisadorSemanticoLLVM {
             const tipoMetodoClasse = this.obterTipoMetodoClasse(tipoObjeto, nomeMetodo);
             if (tipoMetodoClasse) return tipoMetodoClasse;
 
-            if (tipoObjeto === 'qualquer') return 'qualquer';
+            if (tipoObjeto === 'qualquer' || entidade instanceof AcessoMetodoOuPropriedade) return 'qualquer';
         }
 
         const tipoBruto = normalizarNomeTipo((entidade as any).tipo);
