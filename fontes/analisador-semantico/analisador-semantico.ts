@@ -72,7 +72,7 @@ import {
     TIPOS_RETORNO_METODOS_DICIONARIO,
     TIPOS_RETORNO_METODOS_TEXTO,
 } from '../ajudantes';
-import { definicoesModulos } from '../definicoes-modulos';
+import { definicoesModulos } from '../definicoes-modulos/index';
 import { ErroCompilador } from '../erros/erro-compilador';
 import { AcessoNomeavel } from '../interfaces';
 

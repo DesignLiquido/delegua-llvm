@@ -117,6 +117,16 @@ describe('cadeia de ferramentas', () => {
         expect(obterBibliotecasParaCompilacao([], '/b', 'windows').flagsLink).toEqual([]);
     });
 
+    it('reserva 16 MiB de pilha nos executáveis do Windows ligados sem o zig', () => {
+        const msvc = resolverCadeiaFerramentas({ ...naMaquina, existeNoPath: semZig });
+        const zig = resolverCadeiaFerramentas({ ...naMaquina, compiladorC: 'zig cc' });
+        const linux = resolverCadeiaFerramentas({ ...naMaquina, alvo: 'linux-amd64', existeNoPath: semZig });
+        expect(comandoLigar(msvc, 'p.ll', [], [], 'p.exe', [])[1]).toContain('-Wl,/STACK:16777216');
+        expect(comandoLigar(msvc, 'p.ll', [], [], 'p.dll', [], true)[1].join(' ')).not.toContain('STACK');
+        expect(comandoLigar(zig, 'p.ll', [], [], 'p.exe', [])[1].join(' ')).not.toMatch(/stack/i);
+        expect(comandoLigar(linux, 'p.ll', [], [], 'p', [])[1].join(' ')).not.toMatch(/stack/i);
+    });
+
     it('remove o data layout do IR apenas na compilação cruzada', () => {
         const ir = 'target datalayout = "e-m:w"\ntarget triple = "x"\n';
         const cruzada = resolverCadeiaFerramentas({ ...naMaquina, alvo: 'linux-amd64', existeNoPath: semZig });

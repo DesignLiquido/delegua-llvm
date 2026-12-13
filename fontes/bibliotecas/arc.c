@@ -355,9 +355,41 @@ static void lista_liberar(ListaCabecalhos* lista) {
 
 #define LIMIAR_RAIZES 10000
 
+// Cada coleta percorre o que é alcançável a partir das raízes, o que num programa com muitos
+// objetos vivos (uma árvore sintática, um vetor grande) pode ser quase todo o heap. Com um
+// limiar fixo, o custo total cresceria com o tamanho do heap vezes o número de coletas. O
+// limiar acompanha então os objetos vivos vistos na última coleta (nunca abaixo de
+// LIMIAR_RAIZES): o trabalho de cada coleta fica proporcional às raízes acumuladas.
+static size_t arc_limiar_raizes = LIMIAR_RAIZES;
+static size_t arc_visitados_coleta = 0;
+
 static ListaCabecalhos arc_raizes = {0};
 static int arc_coletando = 0;
 static int arc_coleta_pendente = 0;
+// Objetos mortos (rc = 0) que esperam no buffer de raízes para serem desalocados. Com o limiar
+// adaptativo, o buffer pode passar muito tempo sem coleta: ao chegar a LIMIAR_RAIZES / 2 mortos, o
+// buffer é compactado (sem percorrer o grafo), e a memória deles volta logo.
+static size_t arc_raizes_mortas = 0;
+static int arc_limpeza_pendente = 0;
+
+static void limpar_raizes_mortas(void) {
+    arc_limpeza_pendente = 0;
+    arc_raizes_mortas = 0;
+    size_t mantidas = 0;
+    for (size_t i = 0; i < arc_raizes.tamanho; i++) {
+        ArcCabecalho* c = arc_raizes.itens[i];
+        if (tem(c, MARCA_DESTRUIDO)) {
+            desmarcar(c, MARCA_BUFERIZADO);
+            desalocar(c);
+        } else if (cor(c) != COR_ROXO) {
+            // Retido de novo depois de entrar no buffer: deixou de ser candidato.
+            desmarcar(c, MARCA_BUFERIZADO);
+        } else {
+            arc_raizes.itens[mantidas++] = c;
+        }
+    }
+    arc_raizes.tamanho = mantidas;
+}
 
 static void possivel_raiz(ArcCabecalho* c) {
     if (cor(c) == COR_ROXO) return;
@@ -365,7 +397,7 @@ static void possivel_raiz(ArcCabecalho* c) {
     if (tem(c, MARCA_BUFERIZADO)) return;
     marcar(c, MARCA_BUFERIZADO);
     lista_empilhar(&arc_raizes, c);
-    if (arc_raizes.tamanho >= LIMIAR_RAIZES) arc_coleta_pendente = 1;
+    if (arc_raizes.tamanho >= arc_limiar_raizes) arc_coleta_pendente = 1;
 }
 
 // Visita os filhos gerenciados (mortais) de `c`, chamando `acao` com o cabeçalho de cada um.
@@ -398,6 +430,7 @@ static void marcar_cinza(ArcCabecalho* raiz, ListaCabecalhos* pilha) {
     while ((c = lista_desempilhar(pilha))) {
         if (cor(c) == COR_CINZA) continue;
         pintar(c, COR_CINZA);
+        arc_visitados_coleta++;
         visitar_filhos(c, acao_cinza, pilha);
     }
 }
@@ -457,11 +490,14 @@ void delegua_arc_coletar_ciclos(void) {
     if (arc_coletando) return;
     arc_coletando = 1;
     arc_coleta_pendente = 0;
+    arc_limpeza_pendente = 0;
+    arc_raizes_mortas = 0;
 
     // Raízes desta coleta; as que surgirem durante os destrutores vão para um buffer novo.
     ListaCabecalhos raizes = arc_raizes;
     arc_raizes = (ListaCabecalhos){0};
     ListaCabecalhos pilha = {0}, pilha_preta = {0}, lixo = {0};
+    arc_visitados_coleta = 0;
 
     // 1. Marcar cinza a partir das raízes ainda candidatas.
     for (size_t i = 0; i < raizes.tamanho; i++) {
@@ -497,6 +533,8 @@ void delegua_arc_coletar_ciclos(void) {
     }
     for (size_t i = 0; i < lixo.tamanho; i++) desalocar(lixo.itens[i]);
     arc_ciclos_coletados += (int64_t)lixo.tamanho;
+    size_t vivos = arc_visitados_coleta > lixo.tamanho ? arc_visitados_coleta - lixo.tamanho : 0;
+    arc_limiar_raizes = vivos > LIMIAR_RAIZES ? vivos : LIMIAR_RAIZES;
 
     lista_liberar(&raizes);
     lista_liberar(&pilha);
@@ -542,6 +580,7 @@ static void registrar_depuracao(void) {
 void* delegua_arc_alocar(size_t tamanho, const ArcDescritor* descritor) {
     // Ponto seguro para a coleta: nenhum destrutor em andamento.
     if (arc_coleta_pendente) delegua_arc_coletar_ciclos();
+    else if (arc_limpeza_pendente && !arc_coletando) limpar_raizes_mortas();
     ArcCabecalho* c = (ArcCabecalho*)calloc(1, sizeof(ArcCabecalho) + tamanho);
     if (!c) sem_memoria(tamanho);
     c->rc = 1;
@@ -588,6 +627,7 @@ static void destruir(ArcCabecalho* c) {
     pintar(c, COR_PRETO);
     if (tem(c, MARCA_BUFERIZADO)) {
         marcar(c, MARCA_DESTRUIDO);
+        if (!arc_coletando && ++arc_raizes_mortas >= LIMIAR_RAIZES / 2) arc_limpeza_pendente = 1;
         return;
     }
     desalocar(c);

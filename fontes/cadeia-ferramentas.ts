@@ -106,6 +106,18 @@ export function comandoCompilarObjeto(
 }
 
 /** Comando para gerar o binário (executável ou biblioteca dinâmica) a partir do IR e dos objetos. */
+// Pilha dos executáveis: o `zig cc` reserva 16 MiB em todos os alvos, e o Linux e o macOS dão
+// 8 MiB à linha de execução principal; o ligador do Windows, sem indicação, só 1 MiB. Programas
+// muito recursivos (um interpretador interpretando outro, por exemplo) estouravam a pilha
+// conforme o compilador C usado. Fora do zig, os executáveis do Windows reservam o mesmo que ele.
+export const PILHA_EXECUTAVEL_WINDOWS = 16 * 1024 * 1024;
+
+function flagsPilha(cadeia: CadeiaFerramentas, bibliotecaDinamica: boolean): string[] {
+    if (bibliotecaDinamica || cadeia.ehZig || cadeia.alvo.sistema !== 'windows') return [];
+    if (cadeia.alvo.triplo.includes('msvc')) return [`-Wl,/STACK:${PILHA_EXECUTAVEL_WINDOWS}`];
+    return [`-Wl,--stack,${PILHA_EXECUTAVEL_WINDOWS}`];
+}
+
 export function comandoLigar(
     cadeia: CadeiaFerramentas,
     arquivoIr: string,
@@ -132,6 +144,7 @@ export function comandoLigar(
             ...argumentosAlvo(cadeia),
             ...avisos,
             ...flagsBiblioteca,
+            ...flagsPilha(cadeia, bibliotecaDinamica),
             ...flagsOtimizacao,
             arquivoIr,
             ...objetos,

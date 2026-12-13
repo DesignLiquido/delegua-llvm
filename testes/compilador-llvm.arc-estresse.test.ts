@@ -133,7 +133,9 @@ descrever('ARC - estresse', () => {
         // pessoas, destruída de uma vez no fim (sem recursão: antes estourava a pilha de C).
         // Cada elo vivo são 3 alocações (pessoa, nome, vetor de amigos); os vetores substituídos
         // por `p.amigos = [...]` e os textos das chaves precisam ser liberados durante o laço.
-        expect(resultado.pico).toBeLessThan(3 * n + 2000);
+        // Folga: até 5 mil objetos mortos (LIMIAR_RAIZES / 2, em arc.c) podem esperar no buffer
+        // de raízes candidatas antes de serem desalocados.
+        expect(resultado.pico).toBeLessThan(3 * n + 7000);
     }, 600000);
 
     it('ciclos pai ↔ filho coletados durante a execução', async () => {

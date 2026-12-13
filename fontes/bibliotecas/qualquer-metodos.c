@@ -591,6 +591,21 @@ static int tipo_vetor(const char* tipo, size_t* comprimento_elemento) {
     return 0;
 }
 
+static int elemento_compativel(const char* tipo, const void* valor);
+
+// Vetor de valores (inteiro, número, longo ou lógico, sem ponteiros): todos os elementos têm a
+// mesma etiqueta, dada pela disposição, e a compatibilidade com `tipo` sai dela, sem percorrer
+// nem empacotar os elementos. Devolve 1 ou 0, ou -1 se for preciso olhar elemento a elemento
+// (vetor de ponteiros gerenciados).
+static int vetor_de_valores_compativel(const char* tipo, const Vetor* v) {
+    if (v->gerenciado) return -1;
+    if (v->tamanho == 0) return 1;
+    void* primeiro = elemento_vetor(v, 0);
+    int compativel = elemento_compativel(tipo, primeiro);
+    delegua_arc_liberar(primeiro);
+    return compativel;
+}
+
 // `valor` cabe num elemento do tipo `tipo` (valorCompativelComTipo do núcleo, para os tipos que
 // o tempo de execução distingue).
 static int elemento_compativel(const char* tipo, const void* valor) {
@@ -602,6 +617,8 @@ static int elemento_compativel(const char* tipo, const void* valor) {
         char interno[96];
         snprintf(interno, sizeof interno, "%.*s", (int)comprimento, tipo);
         const Vetor* v = (const Vetor*)valor;
+        int rapido = vetor_de_valores_compativel(interno, v);
+        if (rapido >= 0) return rapido;
         for (int i = 0; i < v->tamanho; i++) {
             void* elemento = elemento_vetor(v, i);
             int compativel = elemento_compativel(interno, elemento);
@@ -622,6 +639,9 @@ static int elemento_compativel(const char* tipo, const void* valor) {
 // escreve a mensagem e devolve 1, ou devolve 0.
 static int descrever_incompatibilidade(const char* nome, const char* tipo_elemento, const Vetor* v,
                                        char* mensagem, size_t tamanho) {
+    // Vetor de valores compatível: nada a descrever. Incompatível: o primeiro elemento já é o
+    // incompatível, e o laço abaixo o encontra na primeira volta.
+    if (vetor_de_valores_compativel(tipo_elemento, v) == 1) return 0;
     for (int i = 0; i < v->tamanho; i++) {
         void* elemento = elemento_vetor(v, i);
         int encontrado = 0;
