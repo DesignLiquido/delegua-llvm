@@ -1,4 +1,6 @@
 /// <reference types="jest" />
+import { CompiladorLLVM } from '../fontes/compilador-llvm';
+import { ErroCompilador } from '../fontes/erros/erro-compilador';
 import { descreverComClang, usarCompilacaoEExecucao } from './utilitarios/compilar-executar';
 
 // Declarações `var`/`const` com tipo anotado: conferência do tipo do inicializador (Delégua 1.30.1,
@@ -24,36 +26,25 @@ descreverComClang('Compilador - declarações tipadas (execução)', () => {
         expect(linhas).toEqual(['2 3 4 a z c nulo']);
     });
 
-    it('inicializador certamente incompatível lança a exceção do núcleo', async () => {
-        const casos = [
-            'var a: inteiro = "a"',
-            'const b: inteiro = "b"',
-            'var c: real = "3.5"',
-            'var d: lógico = 1',
-            'const e1: texto = verdadeiro',
-            'var f: inteiro = [1, 2]',
-            'var g: texto = {"a": 1}',
-            'var h: inteiro = P()',
-            "var k: inteiro = 'k'",
-            'var m: caractere = "mn"',
+    it('inicializador incompatível é rejeitado pelo analisador semântico (issue #1555)', async () => {
+        const casos: Array<[string[], string]> = [
+            [['var a: inteiro = "a"'], "Erro semântico: Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
+            [['const b: inteiro = "b"'], "Erro semântico: Constante 'b' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'."],
+            [['var c: real = "3.5"'], "Erro semântico: Variável 'c' é do tipo 'real' e não pode receber um valor do tipo 'texto'."],
+            [['var d: lógico = 1'], "Erro semântico: Variável 'd' é do tipo 'lógico' e não pode receber um valor do tipo 'número'."],
+            [['const e1: texto = verdadeiro'], "Erro semântico: Constante 'e1' é do tipo 'texto' e não pode receber um valor do tipo 'lógico'."],
+            [['var f: inteiro = [1, 2]'], "Erro semântico: Variável 'f' é do tipo 'inteiro' e não pode receber um valor do tipo 'número[]'."],
+            [['var g: texto = {"a": 1}'], "Erro semântico: Variável 'g' é do tipo 'texto' e não pode receber um valor do tipo 'dicionário'."],
+            [['classe P { }', 'var h: inteiro = P()'], "Erro semântico: Variável 'h' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'."],
+            [["var k: inteiro = 'k'"], "Erro semântico: Variável 'k' é do tipo 'inteiro' e não pode receber um valor do tipo 'caractere'."],
+            [['var m: caractere = "mn"'], "Erro semântico: Variável 'm' é do tipo 'caractere' e não pode receber um valor do tipo 'texto'."],
         ];
-        const linhas = await compilarEExecutar('declaracoes-tipadas-incompativeis', [
-            'classe P { }',
-            ...casos.map((caso) => `tente { ${caso} } pegue (erro) { escreva(erro) }`),
-        ]);
 
-        expect(linhas).toEqual([
-            "Variável 'a' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'.",
-            "Constante 'b' é do tipo 'inteiro' e não pode receber um valor do tipo 'texto'.",
-            "Variável 'c' é do tipo 'real' e não pode receber um valor do tipo 'texto'.",
-            "Variável 'd' é do tipo 'lógico' e não pode receber um valor do tipo 'número'.",
-            "Constante 'e1' é do tipo 'texto' e não pode receber um valor do tipo 'lógico'.",
-            "Variável 'f' é do tipo 'inteiro' e não pode receber um valor do tipo 'vetor'.",
-            "Variável 'g' é do tipo 'texto' e não pode receber um valor do tipo 'dicionário'.",
-            "Variável 'h' é do tipo 'inteiro' e não pode receber um valor do tipo 'P'.",
-            "Variável 'k' é do tipo 'inteiro' e não pode receber um valor do tipo 'caractere'.",
-            "Variável 'm' é do tipo 'caractere' e não pode receber um valor do tipo 'texto'.",
-        ]);
+        for (const [codigo, mensagemEsperada] of casos) {
+            const compilador = new CompiladorLLVM();
+            await expect(compilador.compilar(codigo)).rejects.toThrow(ErroCompilador);
+            await expect(compilador.compilar(codigo)).rejects.toThrow(mensagemEsperada);
+        }
     });
 
     it('declarações sem inicializador valem nulo e aceitam valores depois', async () => {
