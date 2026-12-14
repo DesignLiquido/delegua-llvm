@@ -196,4 +196,21 @@ describe('Compilador - parâmetros variádicos', () => {
         expect(resultado).toMatch(/call [^(]*@media\(ptr [^,)]*\)/);
         expect(resultado).toMatch(/call [^(]*@R_rota\(ptr [^,]*, ptr [^,]*, ptr [^,)]*\)/);
     });
+
+    it('compara resultado de chamada de parâmetro de função (ArgumentoReferenciaFuncao) com número', async () => {
+        const compilador = new CompiladorLLVM();
+        const resultado = await compilador.compilar([
+            'funcao ordenar(a, b, comparar) {',
+            '    se comparar(a, b) <= 0 {',
+            '        retorna a',
+            '    }',
+            '    retorna b',
+            '}',
+        ]);
+
+        expect(resultado).toBeTruthy();
+        expect(resultado).toContain('delegua_funcao_chamar');
+        expect(resultado).toContain('delegua_qualquer_comparar');
+        expect(resultado).not.toContain('sitofp ptr');
+    });
 });

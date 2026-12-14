@@ -5,6 +5,7 @@ import {
     AcessoMetodoOuPropriedade,
     AcessoPropriedade,
     Agrupamento,
+    ArgumentoReferenciaFuncao,
     Binario,
     Chamada,
     FuncaoConstruto,
@@ -41,6 +42,7 @@ export function resolverTipoDeConstruto(this: CompiladorLLVM, construto: Constru
         case Unario:
             return resolverTipoUnario.call(this, construto as Unario);
         case FuncaoConstruto:
+        case ArgumentoReferenciaFuncao:
             // Valor de função (funcoes-valor.ts): objeto gerenciado, como um `qualquer`.
             return 'qualquer';
         case Agrupamento:
@@ -173,11 +175,26 @@ function resolverTipoChamada(this: CompiladorLLVM, chamada: Chamada): string {
     }
 
     // Função declarada dentro de outra: é um valor de função, com resultado `qualquer`.
-    if (entidade.constructor === ReferenciaFuncao && referenciaEhValorDeFuncao.call(this, entidade as ReferenciaFuncao)) {
+    const construtorEntidade = entidade.constructor;
+    if (construtorEntidade === ReferenciaFuncao) {
+        if (referenciaEhValorDeFuncao.call(this, entidade as ReferenciaFuncao)) {
+            return 'qualquer';
+        }
+        return entidade.tipo ?? chamada.tipo;
+    }
+
+    // Argumento de função ou expressão arbitrária (ex.: comparar(a, b), f(1)(2), vetor[0](x)):
+    // chamadas.ts chama via chamarValorFuncao, cujo retorno é sempre `qualquer` (ptr).
+    if (
+        construtorEntidade === ArgumentoReferenciaFuncao ||
+        (construtorEntidade !== Variavel &&
+            construtorEntidade !== AcessoMetodo &&
+            construtorEntidade !== AcessoMetodoOuPropriedade)
+    ) {
         return 'qualquer';
     }
 
-    return entidade.tipo;
+    return entidade.tipo ?? chamada.tipo;
 }
 
 /**
