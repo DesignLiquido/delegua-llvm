@@ -18,6 +18,14 @@ const MAPA_MODULOS: Map<string, BibliotecaCompilacao> = new Map([
     ['fisica', { arquivosC: ['fisica.c'], flagsLink: ['-lm'] }],
     ['estatistica', { arquivosC: ['estatistica.c'], flagsLink: ['-lm'] }],
     ['arquivos', { arquivosC: ['arquivos.c'], flagsLink: [] }],
+    [
+        'biblioteca',
+        {
+            arquivosC: ['biblioteca.c', 'biblioteca_abi.c'],
+            flagsLink: [],
+            flagsLinkPorSistema: { linux: ['-ldl'] },
+        },
+    ],
     ['csv', { arquivosC: ['csv.c'], flagsLink: [] }],
     ['json', { arquivosC: ['json.c'], flagsLink: [] }],
     // WinHTTP (parte do sistema) no Windows; libcurl nos demais sistemas.

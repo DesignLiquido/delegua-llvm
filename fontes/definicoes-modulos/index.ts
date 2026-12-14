@@ -1,6 +1,7 @@
 import { DefinicaoModulo } from './tipos';
 import { moduloArgumentos } from './argumentos';
 import { moduloArquivos } from './arquivos';
+import { moduloBiblioteca } from './biblioteca';
 import { moduloCriptografia } from './criptografia';
 import { moduloCsv } from './csv';
 import { moduloDados } from './dados';
@@ -18,6 +19,7 @@ export * from './tipos';
 export {
     moduloArgumentos,
     moduloArquivos,
+    moduloBiblioteca,
     moduloCriptografia,
     moduloCsv,
     moduloDados,
@@ -37,6 +39,7 @@ export const definicoesModulos: { [nomeModulo: string]: DefinicaoModulo } = Obje
     [
         moduloArgumentos,
         moduloArquivos,
+        moduloBiblioteca,
         moduloCriptografia,
         moduloCsv,
         moduloDados,

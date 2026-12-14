@@ -1,6 +1,7 @@
 import {
     moduloArgumentos,
     moduloArquivos,
+    moduloBiblioteca,
     moduloCriptografia,
     moduloCsv,
     moduloDados,
@@ -21,6 +22,7 @@ export const registrarModuloMatematica = registradorDeModulo(moduloMatematica);
 export const registrarModuloFisica = registradorDeModulo(moduloFisica);
 export const registrarModuloEstatistica = registradorDeModulo(moduloEstatistica);
 export const registrarModuloArquivos = registradorDeModulo(moduloArquivos);
+export const registrarModuloBiblioteca = registradorDeModulo(moduloBiblioteca);
 export const registrarModuloCsv = registradorDeModulo(moduloCsv);
 export const registrarModuloJson = registradorDeModulo(moduloJson);
 export const registrarModuloHttp = registradorDeModulo(moduloHttp);
@@ -40,6 +42,7 @@ declare module '../compilador-llvm' {
         registrarModuloFisica: typeof registrarModuloFisica;
         registrarModuloEstatistica: typeof registrarModuloEstatistica;
         registrarModuloArquivos: typeof registrarModuloArquivos;
+        registrarModuloBiblioteca: typeof registrarModuloBiblioteca;
         registrarModuloCsv: typeof registrarModuloCsv;
         registrarModuloJson: typeof registrarModuloJson;
         registrarModuloHttp: typeof registrarModuloHttp;
@@ -58,6 +61,7 @@ export const membrosRegistroModulos = {
     registrarModuloFisica,
     registrarModuloEstatistica,
     registrarModuloArquivos,
+    registrarModuloBiblioteca,
     registrarModuloCsv,
     registrarModuloJson,
     registrarModuloHttp,

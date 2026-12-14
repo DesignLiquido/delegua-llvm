@@ -365,9 +365,12 @@ export async function gerarCodigoPrograma(
         (d) => !(d instanceof FuncaoDeclaracao) && !(d instanceof Classe)
     );
     if (bibliotecaDinamica) {
+        let temIniciador = false;
         if (outrasDeclaracoes.length > 0) {
             await this.compilarCorpoEntrada('delegua_iniciar_biblioteca', outrasDeclaracoes, false);
+            temIniciador = true;
         }
+        emitirRegistroBiblioteca.call(this, declaracoesFuncoes, temIniciador);
     } else {
         await this.criarPontoEntrada(outrasDeclaracoes);
     }
@@ -376,6 +379,58 @@ export async function gerarCodigoPrograma(
     await this.preencherAcessosQualquer();
     this.preencherParaTextoClasses();
     this.preencherTrampolins();
+}
+
+/**
+ * Emite `void delegua_registrar_biblioteca(void)` para bibliotecas dinâmicas (`--biblioteca`).
+ * Registra cada função de nível superior com seu trampolim uniforme (`qualquer`) na tabela ABI
+ * de `biblioteca_exportacao.c` e executa `delegua_iniciar_biblioteca`, se presente.
+ */
+function emitirRegistroBiblioteca(
+    this: CompiladorLLVM,
+    declaracoesFuncoes: FuncaoDeclaracao[],
+    temIniciador: boolean
+): void {
+    const tipoVoid = llvm.Type.getVoidTy(this.contexto);
+    const tipoRegistro = llvm.FunctionType.get(tipoVoid, [], false);
+    const funcaoRegistro = llvm.Function.Create(
+        tipoRegistro,
+        llvm.Function.LinkageTypes.ExternalLinkage,
+        'delegua_registrar_biblioteca',
+        this.modulo
+    );
+
+    const bloco = llvm.BasicBlock.Create(this.contexto, 'entrada', funcaoRegistro);
+    this.montador.SetInsertPoint(bloco);
+
+    const ptr = this.montador.getPtrTy();
+    const registrarExportacao = this.obterFuncaoRuntime(
+        'delegua_abi_registrar_exportacao',
+        tipoVoid,
+        [ptr, ptr]
+    );
+
+    const nomesRegistrados = new Set<string>();
+    for (const declaracao of declaracoesFuncoes) {
+        const nome = declaracao.simbolo?.lexema;
+        if (!nome || nome.startsWith('__') || nomesRegistrados.has(nome)) continue;
+        const funcaoLlvm = this.modulo.getFunction(nome);
+        if (!funcaoLlvm) continue;
+        nomesRegistrados.add(nome);
+
+        const trampolim = this.obterTrampolimFuncaoNomeada(funcaoLlvm, declaracao);
+        const nomePtr = this.montador.CreateGlobalStringPtr(nome, `abi_nome_${nome}`);
+        this.montador.CreateCall(registrarExportacao, [nomePtr, trampolim]);
+    }
+
+    if (temIniciador) {
+        const iniciador = this.modulo.getFunction('delegua_iniciar_biblioteca');
+        if (iniciador) {
+            this.montador.CreateCall(iniciador, []);
+        }
+    }
+
+    this.montador.CreateRetVoid();
 }
 
 /**

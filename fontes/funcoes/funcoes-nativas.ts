@@ -358,6 +358,7 @@ export function criarFuncaoNativa(this: CompiladorLLVM, modulosImportados?: Set<
         ['fisica', () => this.registrarModuloFisica()],
         ['estatistica', () => this.registrarModuloEstatistica()],
         ['arquivos', () => this.registrarModuloArquivos()],
+        ['biblioteca', () => this.registrarModuloBiblioteca()],
         ['csv', () => this.registrarModuloCsv()],
         ['json', () => this.registrarModuloJson()],
         ['http', () => this.registrarModuloHttp()],

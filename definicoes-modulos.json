@@ -347,6 +347,59 @@
                 }
             }
         },
+        "biblioteca": {
+            "documentacao": "Carregamento dinâmico em tempo de execução de bibliotecas compiladas com `delegua-llvm --biblioteca` (.dll, .so, .dylib).\n\n```delegua\nvar biblioteca = importar(\"biblioteca\")\nvar id = biblioteca.abrir(\"pacotes/llvm/matematica/lib/windows-amd64/matematica-windows-amd64.dll\")\nse id > 0 {\n    var r = biblioteca.chamar(id, \"seno\", [0])\n    escreva(r)\n    biblioteca.fechar(id)\n}\n```",
+            "membros": {
+                "abrir": {
+                    "argumentos": [
+                        {
+                            "nome": "caminho",
+                            "tipo": "texto"
+                        }
+                    ],
+                    "tipoRetorno": "inteiro",
+                    "documentacao": "Abre a biblioteca dinâmica no caminho informado e executa sua inicialização. Retorna um identificador >= 1 em caso de sucesso, ou 0 se falhar ou não expuser a ABI esperada."
+                },
+                "simbolos": {
+                    "argumentos": [
+                        {
+                            "nome": "id",
+                            "tipo": "inteiro"
+                        }
+                    ],
+                    "tipoRetorno": "texto[]",
+                    "documentacao": "Retorna a lista de nomes de funções exportadas pela biblioteca."
+                },
+                "chamar": {
+                    "argumentos": [
+                        {
+                            "nome": "id",
+                            "tipo": "inteiro"
+                        },
+                        {
+                            "nome": "nome",
+                            "tipo": "texto"
+                        },
+                        {
+                            "nome": "argumentos",
+                            "tipo": "qualquer[]"
+                        }
+                    ],
+                    "tipoRetorno": "qualquer",
+                    "documentacao": "Invoca a função `nome` da biblioteca `id` com os argumentos informados, convertendo valores pela ABI."
+                },
+                "fechar": {
+                    "argumentos": [
+                        {
+                            "nome": "id",
+                            "tipo": "inteiro"
+                        }
+                    ],
+                    "tipoRetorno": "lógico",
+                    "documentacao": "Descarrega a biblioteca dinâmica associada a `id`."
+                }
+            }
+        },
         "criptografia": {
             "documentacao": "Dispersões (_hashes_), codificações, cifras educacionais, AES-256-GCM e RSA. Resultados binários são retornados em hexadecimal; chaves RSA, em formato PEM.\n\n```delegua\nvar criptografia = importar(\"criptografia\")\nescreva(criptografia.sha256(\"Olá Mundo\"))\n```",
             "membros": {

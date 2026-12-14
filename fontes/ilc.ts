@@ -383,6 +383,15 @@ async function principal() {
             cadeia.alvo.triplo
         );
 
+        if (bibliotecaDinamica) {
+            for (const extra of ['biblioteca_abi.c', 'biblioteca_exportacao.c']) {
+                const caminhoExtra = path.join(bibliotecasDir, extra);
+                if (!arquivosC.includes(caminhoExtra)) {
+                    arquivosC.push(caminhoExtra);
+                }
+            }
+        }
+
         // Adiciona flags -l para bibliotecas estrangeiras referenciadas via @definicao
         // e para bibliotecas do sistema declaradas por pacotes ("nativo.bibliotecas").
         for (const lib of [...compilador.bibliotecasEstrangeiras, ...compilador.bibliotecasNativasPacotes]) {

@@ -393,8 +393,12 @@ export async function criarValorFuncaoAnonima(this: CompiladorLLVM, construto: F
     return valor;
 }
 
-/** Valor de função (+1) para uma função nomeada (do programa ou embutida). */
-export function criarValorFuncaoNomeada(this: CompiladorLLVM, funcao: llvm.Function, declaracao?: unknown): llvm.Value {
+/** Trampolim uniforme (qualquer) para uma função nomeada (do programa ou embutida). */
+export function obterTrampolimFuncaoNomeada(
+    this: CompiladorLLVM,
+    funcao: llvm.Function,
+    declaracao?: unknown
+): llvm.Function {
     let trampolim = this.trampolinsFuncoesNomeadas.get(funcao);
     if (!trampolim) {
         const funcaoDeclarada = declaracao instanceof FuncaoDeclaracao ? declaracao.funcao : undefined;
@@ -413,6 +417,12 @@ export function criarValorFuncaoNomeada(this: CompiladorLLVM, funcao: llvm.Funct
         );
         this.trampolinsFuncoesNomeadas.set(funcao, trampolim);
     }
+    return trampolim;
+}
+
+/** Valor de função (+1) para uma função nomeada (do programa ou embutida). */
+export function criarValorFuncaoNomeada(this: CompiladorLLVM, funcao: llvm.Function, declaracao?: unknown): llvm.Value {
+    const trampolim = obterTrampolimFuncaoNomeada.call(this, funcao, declaracao);
     return criarObjetoFuncao.call(this, trampolim, 0);
 }
 
@@ -598,6 +608,7 @@ declare module '../compilador-llvm' {
         criarAllocaNuloTrampolim: typeof criarAllocaNuloTrampolim;
         criarValorFuncaoAnonima: typeof criarValorFuncaoAnonima;
         criarValorFuncaoNomeada: typeof criarValorFuncaoNomeada;
+        obterTrampolimFuncaoNomeada: typeof obterTrampolimFuncaoNomeada;
         encerrarCapturasCorpo: typeof encerrarCapturasCorpo;
         iniciarCapturasCorpo: typeof iniciarCapturasCorpo;
         preencherTrampolins: typeof preencherTrampolins;
@@ -611,6 +622,7 @@ export const membrosFuncoesValor = {
     criarAllocaNuloTrampolim,
     criarValorFuncaoAnonima,
     criarValorFuncaoNomeada,
+    obterTrampolimFuncaoNomeada,
     encerrarCapturasCorpo,
     iniciarCapturasCorpo,
     preencherTrampolins,
