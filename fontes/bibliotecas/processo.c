@@ -10,6 +10,7 @@
 #else
     #include <errno.h>
     #include <fcntl.h>
+    #include <signal.h>
     #include <sys/types.h>
     #include <sys/wait.h>
     #include <unistd.h>
@@ -315,7 +316,12 @@ static int executar_interno(char* programa, Vetor* argumentos, char* diretorio, 
         CloseHandle(leitura);
     }
 
+    // Ignora Ctrl+C no processo pai enquanto aguarda um filho interativo: o filho
+    // (ex.: subshell de `pacote ambiente shell`) recebe o sinal normalmente, e o pai
+    // não morre deixando o subshell órfão disputando o console.
+    if (!captura) SetConsoleCtrlHandler(NULL, TRUE);
     WaitForSingleObject(informacoes.hProcess, INFINITE);
+    if (!captura) SetConsoleCtrlHandler(NULL, FALSE);
     DWORD codigo = (DWORD)-1;
     GetExitCodeProcess(informacoes.hProcess, &codigo);
     CloseHandle(informacoes.hProcess);
@@ -407,10 +413,16 @@ static int executar_interno(char* programa, Vetor* argumentos, char* diretorio, 
     } while (lidosErro < 0 && errno == EINTR);
     close(canalErro[0]);
 
+    void (*anteriorSigint)(int) = SIG_DFL;
+    if (!captura) anteriorSigint = signal(SIGINT, SIG_IGN);
     int estado = 0;
     while (waitpid(pid, &estado, 0) < 0) {
-        if (errno != EINTR) return -1;
+        if (errno != EINTR) {
+            if (!captura) signal(SIGINT, anteriorSigint);
+            return -1;
+        }
     }
+    if (!captura) signal(SIGINT, anteriorSigint);
     if (lidosErro > 0) return -1;
     if (WIFEXITED(estado)) return WEXITSTATUS(estado);
     if (WIFSIGNALED(estado)) return 128 + WTERMSIG(estado);
