@@ -7,6 +7,9 @@
 #ifdef _WIN32
     #include <windows.h>
     #include <io.h>
+    #ifndef STATUS_CONTROL_C_EXIT
+        #define STATUS_CONTROL_C_EXIT ((DWORD)0xC000013AL)
+    #endif
 #else
     #include <errno.h>
     #include <fcntl.h>
@@ -326,6 +329,10 @@ static int executar_interno(char* programa, Vetor* argumentos, char* diretorio, 
     GetExitCodeProcess(informacoes.hProcess, &codigo);
     CloseHandle(informacoes.hProcess);
     CloseHandle(informacoes.hThread);
+    // No Windows, Ctrl+C encerra o filho com STATUS_CONTROL_C_EXIT (0xC000013A), que
+    // viraria um inteiro negativo e confundiria chamadores que verificam `< 0`.
+    // Normaliza para 130 (128 + SIGINT), igual ao comportamento em sistemas Unix.
+    if (codigo == STATUS_CONTROL_C_EXIT) return 130;
     return (int)codigo;
 }
 
