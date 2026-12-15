@@ -38,6 +38,12 @@ se processo.ultimoCodigoSaida() != 0 {
             tipoRetorno: 'lógico',
             documentacao: 'Se o descritor (0: entrada, 1: saída, 2: erro) é um terminal que interpreta sequências ANSI (cores, retorno de carro, apagar linha). No Windows, ativa o processamento dessas sequências no console.',
         },
+        lerTecla: {
+            funcaoC: 'delegua_processo_ler_tecla',
+            argumentos: [],
+            tipoRetorno: 'texto',
+            documentacao: 'Lê uma única tecla da entrada padrão em modo bruto (sem eco e sem aguardar Enter). Retorna "cima", "baixo", "esquerda", "direita", "enter", "esc", "ctrl+c", "backspace", "tab", "espaco", o caractere digitado, ou "" em fim de entrada.',
+        },
         sistemaOperacional: {
             funcaoC: 'delegua_processo_sistema_operacional',
             argumentos: [],
