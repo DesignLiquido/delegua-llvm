@@ -15,6 +15,11 @@ void  delegua_processo_escrever_sem_quebra(char* texto);
 // Windows, ativa o processamento de sequências do console (restaurado ao terminar).
 int   delegua_processo_eh_terminal(int descritor);
 
+// Lê uma única tecla da entrada padrão em modo bruto (sem eco e sem aguardar Enter).
+// Retorna "cima", "baixo", "esquerda", "direita", "enter", "esc", "ctrl+c", "backspace",
+// "tab", "espaco", o caractere digitado, ou "" em fim de entrada.
+char* delegua_processo_ler_tecla(void);
+
 // Sistema operacional para o qual o programa foi compilado:
 // "windows", "darwin", "linux", "freebsd", "wasm" ou "desconhecido".
 char* delegua_processo_sistema_operacional(void);

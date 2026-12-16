@@ -31,6 +31,7 @@ const DIVERGENCIAS_CONHECIDAS = [
     'estatistica: só node: covar, moda',
     'fisica: só node: mrufh, mruv',
     'matematica: só node: absoluto, aleatorio, arredondar, arredondarParaCima, comprimentoVetor, cossenoHiperbolico, ehImpar, ehPar, fatorial, fun1, fun1R, fun2, fun2R, gerarPontosAbscissa, linspace, logaritmoBase10, logaritmoBase2, numeroOcorrencias, pontoMedio, pontosAleatorios, produto, raizCubica, senoHiperbolico, sinal, somaElementosMatriz, somatorio, tangenteHiperbolica',
+    'processo: só llvm: lerTecla',
     'tempo: só node: agora, ano, carimboDeTempoUnixParaData, dia, diaDaSemana, diferencaEmDias, formatarData, horas, mes, milissegundos, minutos, nomeDiaDaSemana, segundos, semanaDoAno, tempo, textoIso8601ParaData, textoParaData',
 ];
 

@@ -6,6 +6,7 @@
 
 #ifdef _WIN32
     #include <windows.h>
+    #include <conio.h>
     #include <io.h>
     #ifndef STATUS_CONTROL_C_EXIT
         #define STATUS_CONTROL_C_EXIT ((DWORD)0xC000013AL)
@@ -14,8 +15,10 @@
     #include <errno.h>
     #include <fcntl.h>
     #include <signal.h>
+    #include <sys/select.h>
     #include <sys/types.h>
     #include <sys/wait.h>
+    #include <termios.h>
     #include <unistd.h>
 #endif
 
@@ -138,6 +141,81 @@ int delegua_processo_eh_terminal(int descritor) {
     const char* termo = getenv("TERM");
     if (termo && strcmp(termo, "dumb") == 0) return 0;
     return 1;
+#endif
+}
+
+static char* normalizar_byte_tecla(int c) {
+    if (c == 3) { DELEGUA_TEXTO_ESTATICO(literal, "ctrl+c"); return DELEGUA_TEXTO(literal); }
+    if (c == 13 || c == 10) { DELEGUA_TEXTO_ESTATICO(literal, "enter"); return DELEGUA_TEXTO(literal); }
+    if (c == 27) { DELEGUA_TEXTO_ESTATICO(literal, "esc"); return DELEGUA_TEXTO(literal); }
+    if (c == 8 || c == 127) { DELEGUA_TEXTO_ESTATICO(literal, "backspace"); return DELEGUA_TEXTO(literal); }
+    if (c == 9) { DELEGUA_TEXTO_ESTATICO(literal, "tab"); return DELEGUA_TEXTO(literal); }
+    if (c == 32) { DELEGUA_TEXTO_ESTATICO(literal, "espaco"); return DELEGUA_TEXTO(literal); }
+    char caractere = (char)c;
+    return delegua_arc_texto_copiar_trecho(&caractere, 1);
+}
+
+char* delegua_processo_ler_tecla(void) {
+    fflush(stdout);
+#ifdef _WIN32
+    if (!_isatty(0)) {
+        int c = getchar();
+        if (c == EOF) { DELEGUA_TEXTO_ESTATICO(vazio, ""); return DELEGUA_TEXTO(vazio); }
+        return normalizar_byte_tecla(c);
+    }
+    int c = _getch();
+    if (c == 0 || c == 0xE0) {
+        int codigo = _getch();
+        if (codigo == 72) { DELEGUA_TEXTO_ESTATICO(literal, "cima"); return DELEGUA_TEXTO(literal); }
+        if (codigo == 80) { DELEGUA_TEXTO_ESTATICO(literal, "baixo"); return DELEGUA_TEXTO(literal); }
+        if (codigo == 75) { DELEGUA_TEXTO_ESTATICO(literal, "esquerda"); return DELEGUA_TEXTO(literal); }
+        if (codigo == 77) { DELEGUA_TEXTO_ESTATICO(literal, "direita"); return DELEGUA_TEXTO(literal); }
+        { DELEGUA_TEXTO_ESTATICO(vazio, ""); return DELEGUA_TEXTO(vazio); }
+    }
+    return normalizar_byte_tecla(c);
+#else
+    struct termios original;
+    int alterouModo = 0;
+    if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &original) == 0) {
+        struct termios bruto = original;
+        bruto.c_lflag &= (tcflag_t)~(ICANON | ECHO | ISIG);
+        bruto.c_cc[VMIN] = 1;
+        bruto.c_cc[VTIME] = 0;
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &bruto) == 0) {
+            alterouModo = 1;
+        }
+    }
+    unsigned char c = 0;
+    ssize_t lidos = read(STDIN_FILENO, &c, 1);
+    char* resultado = NULL;
+    if (lidos <= 0) {
+        DELEGUA_TEXTO_ESTATICO(vazio, "");
+        resultado = DELEGUA_TEXTO(vazio);
+    } else if (c == 27) {
+        fd_set conjunto;
+        FD_ZERO(&conjunto);
+        FD_SET(STDIN_FILENO, &conjunto);
+        struct timeval espera = {0, 50000};
+        if (select(STDIN_FILENO + 1, &conjunto, NULL, NULL, &espera) > 0) {
+            unsigned char seq[2] = {0, 0};
+            if (read(STDIN_FILENO, &seq[0], 1) == 1 && (seq[0] == '[' || seq[0] == 'O') && read(STDIN_FILENO, &seq[1], 1) == 1) {
+                if (seq[1] == 'A') { DELEGUA_TEXTO_ESTATICO(literal, "cima"); resultado = DELEGUA_TEXTO(literal); }
+                else if (seq[1] == 'B') { DELEGUA_TEXTO_ESTATICO(literal, "baixo"); resultado = DELEGUA_TEXTO(literal); }
+                else if (seq[1] == 'D') { DELEGUA_TEXTO_ESTATICO(literal, "esquerda"); resultado = DELEGUA_TEXTO(literal); }
+                else if (seq[1] == 'C') { DELEGUA_TEXTO_ESTATICO(literal, "direita"); resultado = DELEGUA_TEXTO(literal); }
+            }
+        }
+        if (!resultado) {
+            DELEGUA_TEXTO_ESTATICO(literal, "esc");
+            resultado = DELEGUA_TEXTO(literal);
+        }
+    } else {
+        resultado = normalizar_byte_tecla((int)c);
+    }
+    if (alterouModo) {
+        tcsetattr(STDIN_FILENO, TCSANOW, &original);
+    }
+    return resultado;
 #endif
 }
 
