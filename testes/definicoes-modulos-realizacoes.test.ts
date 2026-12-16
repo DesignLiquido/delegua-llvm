@@ -16,8 +16,8 @@ import { gerarDefinicoesModulosJson } from '../fontes/definicoes-modulos/publica
  * consciente, registrada aqui.
  */
 
-/** Módulos que só o llvm tem (no node, `dados` e `http` não publicam `delegua-modulo`). */
-const MODULOS_SO_LLVM = ['dados', 'http'];
+/** Módulos que só o llvm tem (`biblioteca` é exclusivo de bibliotecas nativas; no node, `dados` e `http` não publicam `delegua-modulo`). */
+const MODULOS_SO_LLVM = ['biblioteca', 'dados', 'http'];
 
 /** Módulos que só o node tem. */
 const MODULOS_SO_NODE = ['brasil', 'entidades', 'imagens', 'yaml'];
