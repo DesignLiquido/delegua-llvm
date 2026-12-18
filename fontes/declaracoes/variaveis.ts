@@ -128,6 +128,12 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
                 : this.obterTipoLlvm(tipoVariavel);
         const allocaSemValor = this.criarAllocaNoBlocoEntrada(tipoLlvmSemValor, declaracao.simbolo.lexema, true);
         this.armazenarVariavelArc(allocaSemValor, llvm.Constant.getNullValue(tipoLlvmSemValor), tipoVariavel);
+        this.emitirDeclaracaoVariavelDebug(
+            allocaSemValor,
+            declaracao.simbolo.lexema,
+            tipoVariavel,
+            (declaracao.simbolo as any).linha ?? 0
+        );
         const variavelSemValor = new VariavelEscopo(allocaSemValor, declaracao, tipoVariavel);
         variavelSemValor.tipoExplicito = !!declaracao.tipoExplicito;
         variavelSemValor.converteCaractere = declaracao.tipoExplicito && anotadoComoTexto(tipoVariavel, declaracao);
@@ -169,6 +175,12 @@ export async function compilarDeclaracaoVar(this: CompiladorLLVM, declaracao: Va
             true
         );
         this.armazenarVariavelArc(allocaVariavel, objetoPtr, tipoVariavel);
+        this.emitirDeclaracaoVariavelDebug(
+            allocaVariavel,
+            declaracao.simbolo.lexema,
+            tipoVariavel,
+            (declaracao.simbolo as any).linha ?? 0
+        );
         const topoDaPilha = this.pilhaVariaveisEscopo.topoDaPilha();
         topoDaPilha.set(declaracao.simbolo.lexema, new VariavelEscopo(allocaVariavel, undefined, tipoVariavel));
         return Promise.resolve();

@@ -207,13 +207,22 @@ export async function compilarDeclaracaoClasse(this: CompiladorLLVM, declaracao:
         this.criarSubprogramaDebug(objetoLlvmFuncao, metodo.simbolo.lexema, linhaMetodo, this.obterArquivoDebugParaHash(hashMetodo));
         // Prepara parâmetros do método para debug info; arg 0 é 'isto' (self).
         const parametrosDebugMetodo = this.construtorDebug
-            ? metodo.funcao.parametros.map((parametro, indice) => ({
-                  arg: objetoLlvmFuncao.getArg(indice + 1),
-                  nome: parametro.nome.lexema,
-                  tipo: parametro.tipoDado ?? 'qualquer',
-                  argNo: indice + 2,
-                  linha: linhaMetodo,
-              }))
+            ? [
+                  {
+                      arg: selfArg,
+                      nome: 'isto',
+                      tipo: nomeClasse,
+                      argNo: 1,
+                      linha: linhaMetodo,
+                  },
+                  ...metodo.funcao.parametros.map((parametro, indice) => ({
+                      arg: objetoLlvmFuncao.getArg(indice + 1),
+                      nome: parametro.nome.lexema,
+                      tipo: parametro.tipoDado ?? 'qualquer',
+                      argNo: indice + 2,
+                      linha: linhaMetodo,
+                  })),
+              ]
             : undefined;
         await this.visitarCorpoFuncao(metodo.funcao, objetoLlvmFuncao, parametrosDebugMetodo);
         this.finalizarSubprogramaDebug();

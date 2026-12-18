@@ -111,6 +111,7 @@ export function iniciarDepuracao(
     this.construtorDebug = null;
     this.arquivoDebug = null;
     this.unidadeCompilacaoDebug = null;
+    this.cacheTiposDebug = new Map();
     if (emitirDebug && nomeArquivoFonte) {
         this.construtorDebug = new llvm.DIBuilder(this.modulo);
         const dirEntradaNorm = (diretorioArquivoFonte ?? '.').replace(/\\/g, '/');

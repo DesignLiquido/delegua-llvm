@@ -239,6 +239,7 @@ export class CompiladorLLVM implements VisitanteDeleguaInterface {
     // Mapa de hashArquivo → caminho absoluto e cache de DIFile por hash.
     protected mapaHashParaCaminho: Map<number, string> = new Map();
     protected cacheArquivosDebug: Map<number, llvm.DIFile> = new Map();
+    protected cacheTiposDebug: Map<string, llvm.DIType> = new Map();
     // DIFile da função sendo compilada no momento (trocado em criarSubprogramaDebug).
     protected arquivoDebugFuncaoAtual: llvm.DIFile | null = null;
 
