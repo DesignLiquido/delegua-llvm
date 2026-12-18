@@ -40,7 +40,10 @@
       "program": "${input:caminhoExecutavel}",
       "args": [],
       "cwd": "${workspaceFolder}",
-      "sourceLanguages": ["c"]
+      "sourceLanguages": ["c"],
+      "initCommands": [
+        "settings set target.process.thread.step-avoid-regexp ^delegua_"
+      ]
     }
   ],
   "inputs": [

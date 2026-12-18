@@ -20,6 +20,7 @@ import {
     comandoLigar,
     descreverComando,
     prepararIrParaAlvo,
+    programaDisponivel,
     resolverCadeiaFerramentas,
 } from './cadeia-ferramentas';
 
@@ -399,7 +400,7 @@ async function principal() {
         }
 
         const arquivosObj: string[] = [];
-        const nivelOtimizacaoC = emitirDebug ? '-O0' : '-O2';
+        const nivelOtimizacaoC = emitirDebug ? ['-O0', '-gdwarf-4'] : '-O2';
         // Flags extras para o compilador C (objetos do tempo de execução e ligação), ex.:
         const comFlagsExtras = ([programa, argumentos]: [string, string[]]): [string, string[]] => [
             programa,
@@ -480,6 +481,17 @@ async function principal() {
             }
         }
         const flagsOtimizacao = emitirDebug ? ['-O0', '-gdwarf-4'] : ['-O2'];
+        if (
+            emitirDebug &&
+            cadeia.alvo.sistema === 'windows' &&
+            !cadeia.ehZig &&
+            !flagsExtrasC.some((flag) => flag.startsWith('-fuse-ld=')) &&
+            programaDisponivel('lld-link')
+        ) {
+            // Microsoft link.exe trunca nomes de seções COFF para 8 bytes (.debug_i, .debug_l),
+            // impedindo o LLDB/CodeLLDB de ler DWARF; lld-link preserva os nomes completos.
+            flagsOtimizacao.push('-fuse-ld=lld');
+        }
         executarFerramenta(
             comFlagsExtras(
                 comandoLigar(cadeia, irParaCompilacao, arquivosObj, flagsLink, caminhoBinario, flagsOtimizacao, bibliotecaDinamica)

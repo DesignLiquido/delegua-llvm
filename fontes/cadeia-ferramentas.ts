@@ -95,14 +95,15 @@ export function comandoCompilarObjeto(
     cadeia: CadeiaFerramentas,
     arquivoC: string,
     objeto: string,
-    otimizacao: string,
+    otimizacao: string | string[],
     diretoriosInclusao: string[] = [],
     bibliotecaDinamica: boolean = false
 ): [string, string[]] {
     const [programa, ...prefixo] = cadeia.compiladorC;
+    const flagsOtimizacao = Array.isArray(otimizacao) ? otimizacao : [otimizacao];
     const inclusoes = diretoriosInclusao.flatMap((diretorio) => ['-I', diretorio]);
     const pic = bibliotecaDinamica && cadeia.alvo.sistema !== 'windows' ? ['-fPIC'] : [];
-    return [programa, [...prefixo, ...argumentosAlvo(cadeia), otimizacao, ...pic, ...inclusoes, '-c', arquivoC, '-o', objeto]];
+    return [programa, [...prefixo, ...argumentosAlvo(cadeia), ...flagsOtimizacao, ...pic, ...inclusoes, '-c', arquivoC, '-o', objeto]];
 }
 
 /** Comando para gerar o binário (executável ou biblioteca dinâmica) a partir do IR e dos objetos. */
